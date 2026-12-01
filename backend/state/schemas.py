@@ -5,6 +5,7 @@ from typing import Annotated, Self
 
 import networkx as nx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 PositiveCount = Annotated[int, Field(strict=True, gt=0)]
@@ -131,9 +132,20 @@ class Workflow(Schema):
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:
+        self.build_dag()
+        return self
+
+    def build_dag(self) -> nx.DiGraph:
+        """Build the structural DAG using the same rules as snapshot validation."""
         tasks = {task.id: task for task in self.tasks}
         if len(tasks) != len(self.tasks):
-            raise ValueError("task IDs must be unique")
+            seen: set[str] = set()
+            for index, task in enumerate(self.tasks):
+                if task.id in seen:
+                    raise PydanticCustomError(
+                        "duplicate_task_id", "task IDs must be unique", {"path": ("tasks", index, "id")}
+                    )
+                seen.add(task.id)
 
         graph = nx.DiGraph()
         graph.add_nodes_from(tasks)
@@ -143,11 +155,15 @@ class Workflow(Schema):
                 producers_by_artifact.setdefault(output.artifact_id, set()).add(task.id)
 
         contracted_inputs: set[tuple[str, str]] = set()
-        for contract in self.contracts:
+        for index, contract in enumerate(self.contracts):
             producer = tasks.get(contract.producer_task_id)
             consumer = tasks.get(contract.consumer_task_id)
             if producer is None or consumer is None:
-                raise ValueError("dependency references an unknown task")
+                endpoint = "producer_task_id" if producer is None else "consumer_task_id"
+                raise PydanticCustomError(
+                    "unknown_task", "dependency references an unknown task",
+                    {"path": ("contracts", index, endpoint)},
+                )
             for references in (producer.outputs, consumer.inputs):
                 reference = contract.reference
                 if not any(
@@ -158,19 +174,40 @@ class Workflow(Schema):
                     )
                     for item in references
                 ):
-                    raise ValueError("dependency reference must match producer outputs and consumer inputs")
-            graph.add_edge(producer.id, consumer.id)
+                    raise PydanticCustomError(
+                        "invalid_contract_scope",
+                        "dependency reference must match producer outputs and consumer inputs",
+                        {"path": ("contracts", index, "reference")},
+                    )
+            if not graph.has_edge(producer.id, consumer.id):
+                graph.add_edge(producer.id, consumer.id, contracts=[])
+            graph.edges[producer.id, consumer.id]["contracts"].append(contract)
             contracted_inputs.add((consumer.id, contract.reference.artifact_id))
 
-        for task in self.tasks:
-            for reference in task.inputs:
+        for task_index, task in enumerate(self.tasks):
+            for input_index, reference in enumerate(task.inputs):
                 producers = producers_by_artifact.get(reference.artifact_id, set())
-                if producers - {task.id} and (task.id, reference.artifact_id) not in contracted_inputs:
-                    raise ValueError("input produced by another task requires a dependency contract")
+                candidates = producers - {task.id}
+                if candidates and (task.id, reference.artifact_id) not in contracted_inputs:
+                    if len(candidates) > 1:
+                        raise PydanticCustomError(
+                            "ambiguous_producer",
+                            "input produced by multiple tasks requires an explicit producer contract",
+                            {"path": ("tasks", task_index, "inputs", input_index)},
+                        )
+                    raise PydanticCustomError(
+                        "missing_contract", "input produced by another task requires a dependency contract",
+                        {"path": ("tasks", task_index, "inputs", input_index)},
+                    )
 
         if not nx.is_directed_acyclic_graph(graph):
-            raise ValueError("workflow dependencies must form a DAG")
-        return self
+            cycle = nx.find_cycle(graph)
+            cycle_path = " -> ".join([source for source, _ in cycle] + [cycle[-1][1]])
+            raise PydanticCustomError(
+                "dependency_cycle", "workflow dependencies must form a DAG: {cycle}",
+                {"path": ("contracts",), "cycle": cycle_path},
+            )
+        return graph
 
 
 class ArtifactPresence(StrEnum):

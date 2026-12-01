@@ -25,3 +25,17 @@
 - Confirm canonical field names and whether nested paths need a formal syntax.
 - Freeze adapter capability and authorization checks with the execution engine.
 - Confirm budget semantics, comparable observation points, and the recovery tie-break and no-progress signature in the applicable implementation module.
+
+## Module 3
+
+- Keep planner JSON separate from execution authority. Registered Pydantic argument schemas validate literals, and the registry owns risk, reversibility, and required authorizations. Registered predicate names are data and are never evaluated as code.
+- Use strict planner task IDs beginning with an ASCII letter, followed by up to 63 ASCII letters, digits, underscores, or hyphens. Retain the existing identifier format for persisted workflow snapshots.
+- Bind each produced input to one producer per consumer and logical artifact. Preserve all field or predicate contracts for that binding. Use lexicographic task IDs to break topological ties.
+- Require explicit, current findings to consider a dependency ready. Missing findings, expired findings, and UNCERTAIN findings block readiness. Application wiring will provide current verifier findings and enforce authorization.
+- Keep impact analysis separate from recovery policy. Direct consumers and uncertain consumers are distinct from descendants that may require checks. No stored task status or validity changes as part of impact analysis.
+
+## Module 3 review corrections
+
+- Readiness compares each finding's scoped state identity with a separately supplied current identity. Missing or mismatched identities block readiness. Scoped fingerprints preserve verified inputs across confirmed unrelated changes. Predicate-bearing checks must include condition state in their fingerprints.
+- Predicate field dependencies are optional, trusted registry metadata. An absent declaration means the predicate's scope is unknown. A known or possible predicate change requires verification even when the contract's value fields are unchanged.
+- Keep state identities and predicate metadata in the runtime interface. The Module 2 SQLite schema and persisted records are unaffected.
