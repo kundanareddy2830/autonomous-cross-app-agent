@@ -4,13 +4,16 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from backend.agent.dependencies import DependencyGraph, InputVerification
+from backend.agent.dependencies import CurrentInputStates, DependencyGraph, InputVerification, StateIdentity
 from backend.agent.plans import MAX_PLAN_BYTES, PlanValidationError, validate_plan
 from backend.ppae.impact import ArtifactChange, ImpactReport, analyze_impact
 from backend.state.schemas import ExecutionStatus, ReversibilityClassification, RiskClassification, ValidityStatus, Workflow
 from backend.tools.registry import ToolRegistry, ToolSpec
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
+REPORT_STATE = StateIdentity(subject="drive:report-1:read", fingerprint="revenue=50000")
+CURRENCY_STATE = StateIdentity(subject=REPORT_STATE.subject, fingerprint="currency=INR")
+PRECONDITION_STATE = StateIdentity(subject="read:exists:drive:report-1", fingerprint="present")
 
 
 class ObjectArguments(BaseModel):
@@ -80,10 +83,11 @@ def report_plan():
     ])
 
 
-def findings(validity=ValidityStatus.VALID, *, observed_at=NOW, fresh_until=None):
+def findings(validity=ValidityStatus.VALID, *, observed_at=NOW, fresh_until=None, state=REPORT_STATE):
     return InputVerification(
         validity=validity, observed_at=observed_at,
         fresh_until=fresh_until or (NOW + timedelta(minutes=1)), evidence_ids=("verified-input",),
+        state=state,
     )
 
 
@@ -216,7 +220,10 @@ def test_same_ready_set_for_independent_tasks(report_plan, registry):
     ) == ("independent", "read")
 
 
-@pytest.mark.parametrize("state", ["parent_uncertain", "missing", "stale", "future", "input_uncertain", "verified"])
+@pytest.mark.parametrize("state", [
+    "parent_uncertain", "missing", "stale", "future", "input_uncertain",
+    "superseded", "replaced_object", "missing_current_state", "unbound", "verified",
+])
 def test_readiness_requires_verified_parent_and_fresh_contract_findings(report_plan, registry, state):
     plan = validate(report_plan, registry)
     statuses = status_map(
@@ -224,7 +231,8 @@ def test_readiness_requires_verified_parent_and_fresh_contract_findings(report_p
         validity=ValidityStatus.UNCERTAIN if state == "parent_uncertain" else ValidityStatus.VALID,
     )
     revenue, currency = plan.graph.contracts_between("read", "analyze")
-    checks = {revenue: findings(), currency: findings()}
+    checks = {revenue: findings(), currency: findings(state=CURRENCY_STATE)}
+    current = {revenue: REPORT_STATE, currency: CURRENCY_STATE}
     if state == "missing":
         del checks[revenue]
     elif state == "stale":
@@ -233,11 +241,23 @@ def test_readiness_requires_verified_parent_and_fresh_contract_findings(report_p
         checks[revenue] = findings(observed_at=NOW + timedelta(seconds=1))
     elif state == "input_uncertain":
         checks[revenue] = findings(ValidityStatus.UNCERTAIN)
-    ready = plan.graph.ready_tasks(statuses, contract_checks=checks, input_checks={}, as_of=NOW)
+    elif state == "superseded":
+        current[revenue] = StateIdentity(subject=REPORT_STATE.subject, fingerprint="revenue=60000")
+    elif state == "replaced_object":
+        current[revenue] = StateIdentity(subject="drive:report-2:read", fingerprint=REPORT_STATE.fingerprint)
+    elif state == "missing_current_state":
+        del current[revenue]
+    elif state == "unbound":
+        checks[revenue] = findings(state=None)
+    ready = plan.graph.ready_tasks(
+        statuses, contract_checks=checks, input_checks={}, as_of=NOW,
+        current_states=CurrentInputStates(contracts=current),
+    )
     assert ready == (("independent", "analyze") if state == "verified" else ("independent",))
 
 
-def test_external_inputs_and_preconditions_both_require_verification(registry):
+@pytest.mark.parametrize("superseded", [None, "input", "precondition"])
+def test_external_inputs_and_preconditions_both_require_current_verification(registry, superseded):
     plan = validate(payload([
         task("read", "drive.read", inputs=(ref("source", "date"),), preconditions=("exists",)),
     ]), registry)
@@ -245,14 +265,28 @@ def test_external_inputs_and_preconditions_both_require_verification(registry):
     states = status_map(plan.workflow)
     external, = graph.external_inputs("read")
     input_checks = {("read", external): findings()}
-    preconditions = {("read", "exists"): findings()}
-    assert graph.ready_tasks(states, contract_checks={}, input_checks=input_checks, as_of=NOW) == ()
+    precondition = ("read", "exists")
+    preconditions = {precondition: findings(state=PRECONDITION_STATE)}
+    input_state = REPORT_STATE
+    precondition_state = PRECONDITION_STATE
+    if superseded == "input":
+        input_state = StateIdentity(subject=REPORT_STATE.subject, fingerprint="date=2026-12-02")
+    elif superseded == "precondition":
+        precondition_state = StateIdentity(subject=PRECONDITION_STATE.subject, fingerprint="missing")
+    current = CurrentInputStates(
+        inputs={("read", external): input_state}, preconditions={precondition: precondition_state},
+    )
     assert graph.ready_tasks(
-        states, contract_checks={}, input_checks={}, precondition_checks=preconditions, as_of=NOW,
+        states, contract_checks={}, input_checks=input_checks, current_states=current, as_of=NOW,
     ) == ()
     assert graph.ready_tasks(
-        states, contract_checks={}, input_checks=input_checks, precondition_checks=preconditions, as_of=NOW,
-    ) == ("read",)
+        states, contract_checks={}, input_checks={}, precondition_checks=preconditions,
+        current_states=current, as_of=NOW,
+    ) == ()
+    assert graph.ready_tasks(
+        states, contract_checks={}, input_checks=input_checks, precondition_checks=preconditions,
+        current_states=current, as_of=NOW,
+    ) == (("read",) if superseded is None else ())
 
 
 def test_relevant_change_preserves_independent_completed_work(report_plan, registry):
@@ -273,8 +307,51 @@ def test_unrelated_field_and_repaired_unchanged_output_are_preserved(report_plan
     graph = validate(report_plan, registry).graph
     unrelated = ArtifactChange(artifact_id="report", kind="changed", changed_fields=("title",))
     repaired = ArtifactChange(artifact_id="summary", producer_task_id="analyze", kind="unchanged")
-    assert analyze_impact(graph, unrelated) == ImpactReport()
+    metadata = ToolRegistry(
+        (), predicates=("is_current",), predicate_dependencies={"is_current": frozenset({"date"})},
+    )
+    assert analyze_impact(graph, unrelated, registry=metadata) == ImpactReport()
     assert analyze_impact(graph, repaired) == ImpactReport()
+
+
+@pytest.mark.parametrize("known_fields,changed_field,uncertain", [
+    (None, "title", True),
+    (frozenset({"status"}), "status", True),
+    (frozenset({"status"}), "title", False),
+])
+def test_predicate_dependency_scope_controls_uncertain_impact(report_plan, registry, known_fields, changed_field, uncertain):
+    plan = validate(report_plan, registry)
+    metadata = ToolRegistry(
+        (), predicates=("is_current",),
+        predicate_dependencies=None if known_fields is None else {"is_current": known_fields},
+    )
+    result = analyze_impact(plan.graph, ArtifactChange(
+        artifact_id="report", kind="changed", changed_fields=(changed_field,),
+    ), registry=metadata)
+    assert result == (
+        ImpactReport(uncertain=("analyze",), potentially_affected=("publish",))
+        if uncertain else ImpactReport()
+    )
+
+
+def test_scoped_finding_survives_an_unrelated_edit_but_not_a_changed_condition(report_plan, registry):
+    plan = validate(report_plan, registry)
+    graph = plan.graph
+    revenue, currency = graph.contracts_between("read", "analyze")
+    statuses = status_map(plan.workflow, completed=("read",))
+    verified = StateIdentity(subject=REPORT_STATE.subject, fingerprint="revenue=50000;current=true")
+    checks = {revenue: findings(state=verified), currency: findings(state=CURRENCY_STATE)}
+    original = {"revenue": 50000, "current": True, "title": "old"}
+    for report, expected in [
+        (original | {"title": "new"}, ("independent", "analyze")),
+        (original | {"current": False}, ("independent",)),
+    ]:
+        fingerprint = f"revenue={report['revenue']};current={str(report['current']).lower()}"
+        current = StateIdentity(subject=REPORT_STATE.subject, fingerprint=fingerprint)
+        assert graph.ready_tasks(
+            statuses, contract_checks=checks, input_checks={}, as_of=NOW,
+            current_states=CurrentInputStates(contracts={revenue: current, currency: CURRENCY_STATE}),
+        ) == expected
 
 
 def test_whole_artifact_contract_matches_any_confirmed_change(registry):

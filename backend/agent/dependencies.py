@@ -1,6 +1,7 @@
 """Deterministic dependency queries over a structurally validated workflow."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Self
 
@@ -24,6 +25,20 @@ InputKey = tuple[str, ArtifactReference]
 PredicateKey = tuple[str, str]
 
 
+class StateIdentity(Schema):
+    """Identity and fingerprint of the exact state relevant to a check."""
+
+    subject: Identifier
+    fingerprint: Identifier
+
+
+@dataclass(frozen=True, slots=True)
+class CurrentInputStates:
+    contracts: Mapping[DependencyContract, StateIdentity] = field(default_factory=dict)
+    inputs: Mapping[InputKey, StateIdentity] = field(default_factory=dict)
+    preconditions: Mapping[PredicateKey, StateIdentity] = field(default_factory=dict)
+
+
 class InputVerification(Schema):
     """A trusted verifier's finding for one input, contract, or precondition."""
 
@@ -31,6 +46,7 @@ class InputVerification(Schema):
     observed_at: AwareDatetime
     fresh_until: AwareDatetime
     evidence_ids: tuple[Identifier, ...] = Field(min_length=1)
+    state: StateIdentity | None = None
 
     @model_validator(mode="after")
     def validate_window(self) -> Self:
@@ -38,8 +54,13 @@ class InputVerification(Schema):
             raise ValueError("freshness deadline precedes observation")
         return self
 
-    def supports_readiness(self, as_of: datetime) -> bool:
-        return self.validity is ValidityStatus.VALID and self.observed_at <= as_of < self.fresh_until
+    def supports_readiness(self, as_of: datetime, current_state: StateIdentity | None) -> bool:
+        return (
+            self.validity is ValidityStatus.VALID
+            and self.observed_at <= as_of < self.fresh_until
+            and current_state is not None
+            and self.state == current_state
+        )
 
 
 class DependencyGraph:
@@ -123,15 +144,17 @@ class DependencyGraph:
         contract_checks: Mapping[DependencyContract, InputVerification],
         input_checks: Mapping[InputKey, InputVerification],
         as_of: datetime,
+        current_states: CurrentInputStates | None = None,
         precondition_checks: Mapping[PredicateKey, InputVerification] | None = None,
     ) -> tuple[str, ...]:
         """Return candidates for scheduling using only current, trusted findings."""
         if as_of.utcoffset() is None:
             raise ValueError("readiness requires a timezone-aware time")
         precondition_checks = precondition_checks or {}
+        current_states = current_states or CurrentInputStates()
 
-        def current(check: InputVerification | None) -> bool:
-            return check is not None and check.supports_readiness(as_of)
+        def current(check: InputVerification | None, state: StateIdentity | None) -> bool:
+            return check is not None and check.supports_readiness(as_of, state)
 
         ready = []
         for task_id in self.topological_order():
@@ -148,12 +171,21 @@ class DependencyGraph:
                 for parent_id in self.parents(task_id)
             ):
                 continue
-            if not all(current(contract_checks.get(contract)) for contract in self._incoming[task_id]):
+            if not all(
+                current(contract_checks.get(contract), current_states.contracts.get(contract))
+                for contract in self._incoming[task_id]
+            ):
                 continue
-            if not all(current(input_checks.get((task_id, ref))) for ref in self._external[task_id]):
+            if not all(
+                current(input_checks.get((task_id, ref)), current_states.inputs.get((task_id, ref)))
+                for ref in self._external[task_id]
+            ):
                 continue
             if all(
-                current(precondition_checks.get((task_id, predicate)))
+                current(
+                    precondition_checks.get((task_id, predicate)),
+                    current_states.preconditions.get((task_id, predicate)),
+                )
                 for predicate in self._tasks[task_id].preconditions
             ):
                 ready.append(task_id)

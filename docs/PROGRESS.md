@@ -47,3 +47,7 @@ Merged the approved pytest workflow through GitHub PR #1. Its pull request check
 Added strict planner JSON validation, trusted tool metadata and argument checking, shared structural DAG validation, deterministic traversal and verified-input readiness. Impact analysis separates directly affected consumers, uncertain consumers, and potential descendants without modifying stored workflow state. No external tools or hosted models are called. Module 2's SQLite schema and record formats were preserved.
 
 Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 103 tests passed in 6.71 seconds, including 45 new cases. `git diff --check` passed. Module 3 requires independent review before merge. Proposed Module 4 covers resettable simulator adapters, observed tool outcomes, capability metadata, and evaluator-side fault and side-effect logs.
+
+### Module 3 independent review corrections
+
+Bound readiness findings to current scoped observations for contracts, external inputs, and preconditions. Impact analysis now requires revalidation for unknown or affected predicate scopes while preserving independent work. The full suite passed, 113 tests in 6.57 seconds, including 10 additional cases. PR #2 remains open for review.

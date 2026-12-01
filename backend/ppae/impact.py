@@ -7,6 +7,7 @@ from pydantic import model_validator
 
 from backend.agent.dependencies import DependencyGraph
 from backend.state.schemas import ArtifactReference, Identifier, Schema
+from backend.tools.registry import ToolRegistry
 
 
 class ChangeKind(StrEnum):
@@ -48,7 +49,9 @@ def _relevant(reference: ArtifactReference, change: ArtifactChange) -> bool:
     )
 
 
-def analyze_impact(graph: DependencyGraph, artifact_change: ArtifactChange) -> ImpactReport:
+def analyze_impact(
+    graph: DependencyGraph, artifact_change: ArtifactChange, *, registry: ToolRegistry | None = None,
+) -> ImpactReport:
     """Classify direct matches and possible propagation without changing task state."""
     change = artifact_change
     producers = graph.producers(change.artifact_id)
@@ -62,18 +65,29 @@ def analyze_impact(graph: DependencyGraph, artifact_change: ArtifactChange) -> I
     order = graph.topological_order()
     for task_id in order:
         scoped_refs = [
-            (contract.reference, change.producer_task_id is None and len(producers) > 1)
+            (contract.reference, contract.condition, change.producer_task_id is None and len(producers) > 1)
             for contract in graph.incoming_contracts(task_id)
             if change.producer_task_id in (None, contract.producer_task_id)
         ]
         if change.producer_task_id is None:
-            scoped_refs.extend((ref, False) for ref in graph.external_inputs(task_id))
-        for reference, ambiguous_source in scoped_refs:
-            if reference.artifact_id != change.artifact_id or not _relevant(reference, change):
+            scoped_refs.extend((ref, None, False) for ref in graph.external_inputs(task_id))
+        for reference, condition, ambiguous_source in scoped_refs:
+            if reference.artifact_id != change.artifact_id:
+                continue
+            relevant_fields = _relevant(reference, change)
+            predicate_fields = registry.predicate_fields(condition) if registry and condition else None
+            predicate_uncertain = condition is not None and (
+                predicate_fields is None
+                or bool(predicate_fields and (
+                    change.changed_fields is None or not predicate_fields.isdisjoint(change.changed_fields)
+                ))
+            )
+            if not relevant_fields and not predicate_uncertain:
                 continue
             if (
                 ambiguous_source or change.kind is ChangeKind.UNKNOWN
                 or (change.kind is ChangeKind.CHANGED and reference.fields and change.changed_fields is None)
+                or not relevant_fields
             ):
                 uncertain.add(task_id)
             else:

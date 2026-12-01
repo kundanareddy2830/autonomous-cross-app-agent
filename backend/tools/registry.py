@@ -1,7 +1,7 @@
 """Application-owned tool metadata and argument validation."""
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from pydantic import BaseModel, JsonValue
@@ -19,9 +19,15 @@ class ToolSpec:
 
 
 class ToolRegistry:
-    def __init__(self, tools: Iterable[ToolSpec], *, predicates: Iterable[str] = ()) -> None:
+    def __init__(
+        self, tools: Iterable[ToolSpec], *, predicates: Iterable[str] = (),
+        predicate_dependencies: Mapping[str, frozenset[str]] | None = None,
+    ) -> None:
         self._tools: dict[str, ToolSpec] = {}
         self._predicates = frozenset(predicates)
+        self._predicate_dependencies = dict(predicate_dependencies or {})
+        if not self._predicate_dependencies.keys() <= self._predicates:
+            raise ValueError("predicate dependencies require registered predicates")
         for tool in tools:
             if not tool.name or tool.name in self._tools:
                 raise ValueError("registry tool names must be nonempty and unique")
@@ -34,6 +40,9 @@ class ToolRegistry:
 
     def supports_predicate(self, name: str) -> bool:
         return name in self._predicates
+
+    def predicate_fields(self, name: str) -> frozenset[str] | None:
+        return self._predicate_dependencies.get(name)
 
     def validate_arguments(self, name: str, arguments: dict[str, JsonValue]) -> BaseModel:
         schema = self.resolve(name).argument_schema
