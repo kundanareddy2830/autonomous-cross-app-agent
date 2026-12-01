@@ -337,3 +337,22 @@ def test_superseded_readback_cannot_resolve_unknown_effect(session):
     session.store.append_evidence(session.workflow.id, linked)
     with pytest.raises(ValueError, match="superseded"):
         session.store.record_verified_effect(send.outcome.operation, "not_applied", (linked.id,))
+
+
+def test_replaced_draft_cannot_disprove_send_after_timeout(session):
+    session.draft()
+    session.run("mail-probe", "before-send", object_id=DRAFT)
+    send = session.run("send", "send", fault=FaultKind.TIMEOUT_AFTER_COMMIT, object_id=DRAFT)
+    with pytest.raises(ValueError, match="send lifecycle"):
+        session.harness.modify_artifact(DRAFT, {"status": "draft"})
+    session.harness.delete_artifact(DRAFT)
+    replacement = session.prepare(
+        "draft", "replace-draft", creation_key="verification-draft", title="Replacement",
+        recipients=["finance@example.test"], body="fixture",
+    )
+    with pytest.raises(ValueError, match="unresolved dispatch"):
+        session.runtime.execute(replacement)
+    session.run("mail-probe", "after-delete", object_id=DRAFT)
+    assert session.verifier.reconcile_effect(session.store, send.outcome.operation, as_of=now()) is None
+    assert any(item.request.operation == send.outcome.operation
+               for item in session.store.load_for_restart(session.workflow.id).unresolved_attempts)
