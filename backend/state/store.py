@@ -377,6 +377,43 @@ class StateStore:
             raise ValueError("no matching dispatch")
         return attempt
 
+    def _check_readback_origin(
+        self, connection: sqlite3.Connection, attempt: AttemptRecord, evidence: Evidence,
+    ) -> None:
+        origin = evidence.readback_origin
+        if origin is None:
+            return
+        identity = attempt.request.operation
+        if (origin.workflow_id, origin.logical_operation_id) == (
+            identity.workflow_id, identity.logical_operation_id,
+        ):
+            raise ValueError("effect requires an independent read-back operation")
+        attempts = self._attempts(connection, origin.workflow_id)
+        for probe in attempts:
+            if (
+                probe.request.operation.logical_operation_id != origin.logical_operation_id
+                or probe.request.operation.attempt != origin.attempt or probe.request.tool != origin.tool
+                or probe.outcome is None or probe.outcome.status != ToolOutcomeStatus.REPORTED_SUCCESS
+                or probe.dispatched_at < attempt.dispatched_at
+            ):
+                continue
+            if any(
+                item.id == origin.evidence_id and item.readback_origin is None
+                and item.model_copy(update={
+                    "id": evidence.id, "operation_id": evidence.operation_id, "readback_origin": origin,
+                }) == evidence
+                for item in probe.outcome.observations
+            ):
+                if any(
+                    candidate is not probe and candidate.request.tool == origin.tool
+                    and candidate.request.arguments == probe.request.arguments
+                    and candidate.dispatched_at >= probe.dispatched_at
+                    for candidate in attempts
+                ):
+                    raise ValueError("effect read-back was superseded by another probe")
+                return
+        raise ValueError("effect evidence does not match a durable read-back")
+
     def record_verified_effect(
         self, identity: OperationIdentity, status: EffectVerification, evidence_ids: tuple[str, ...]
     ) -> None:
@@ -417,6 +454,7 @@ class StateStore:
                     raise ValueError("verification requires evidence for this operation after dispatch")
                 if evidence.fresh_until is not None and evidence.fresh_until <= now:
                     raise ValueError("verification evidence is stale")
+                self._check_readback_origin(connection, attempt, evidence)
                 observations.append(evidence)
             if verifier(attempt, tuple(observations)) is not status:
                 raise ValueError("trusted verifier did not authorize the finding")

@@ -149,6 +149,7 @@ _specs = (
     _spec("files", "list", FileListArgs),
     _spec("files", "write", FileWriteArgs, risk=Risk.LOCAL_WRITE, reversibility=Reversibility.REVERSIBLE),
     _spec("python", "summarize", SummaryArgs, risk=Risk.LOCAL_WRITE, reversibility=Reversibility.REVERSIBLE),
+    _spec("python", "read", ObjectArgs),
 )
 
 CATALOG = {spec.tool.name: spec for spec in _specs}

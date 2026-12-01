@@ -73,3 +73,11 @@ Run the scripted offline example with `python -m experiments.planning_demo`. It 
 The bounded focused suite passed 25 tests in 2.88 seconds. The complete local suite finished in 10.53 seconds with 160 passed and one skipped. The existing symlink fixture was skipped because Windows denied symlink creation. There were no added dependencies or live provider calls.
 
 Module 5 requires independent review before merge. Remaining work includes symbolic argument binding, runtime authorization and verification, and durable storage of planning records if needed later.
+
+## December 1, 2026 — Module 6 verification
+
+Merged approved Module 5 through PR #4, synchronized main, and verified its push-triggered pytest run. Created `module-6-verification` from the merge.
+
+Added trusted read-back selection, scoped readiness findings, predicate checks, and independent postcondition verification. The verifier reconciles simulated Gmail send timeouts only when a fresh durable read establishes the draft state. It performs no dispatch and cannot inspect evaluator state. Added optional provenance to evidence without migrating SQLite.
+
+Bounded sequential testing passed 19 focused tests in 5.77 seconds. The full suite finished with 179 passed and one skipped in 12.37 seconds. Windows denied creation of the existing symlink fixture. Module 6 requires review before merge.

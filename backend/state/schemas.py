@@ -215,6 +215,21 @@ class ArtifactPresence(StrEnum):
     MISSING = "missing"
 
 
+class ObservedArtifactIdentity(Schema):
+    app: Identifier
+    object_id: Identifier
+    version: Identifier | None = None
+    fingerprint: Identifier | None = None
+
+
+class ReadBackOrigin(Schema):
+    workflow_id: Identifier
+    logical_operation_id: Identifier
+    attempt: PositiveCount
+    evidence_id: Identifier
+    tool: Identifier
+
+
 class Evidence(Schema):
     id: Identifier
     source: Identifier
@@ -225,6 +240,8 @@ class Evidence(Schema):
     fresh_until: AwareDatetime | None = None
     operation_id: Identifier | None = None
     presence: ArtifactPresence = ArtifactPresence.PRESENT
+    observed_identity: ObservedArtifactIdentity | None = None
+    readback_origin: ReadBackOrigin | None = None
 
     @model_validator(mode="after")
     def validate_freshness(self) -> Self:
@@ -232,6 +249,10 @@ class Evidence(Schema):
             raise ValueError("freshness deadline precedes observation")
         if self.presence == ArtifactPresence.MISSING and self.observed_values:
             raise ValueError("missing artifacts cannot have observed field values")
+        if self.observed_identity is not None:
+            has_revision = bool(self.observed_identity.version or self.observed_identity.fingerprint)
+            if has_revision != (self.presence == ArtifactPresence.PRESENT):
+                raise ValueError("only present observations carry artifact revisions")
         return self
 
 
