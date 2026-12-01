@@ -210,6 +210,7 @@ class ToolRequest(Schema):
     operation: OperationIdentity
     tool: Identifier
     arguments: dict[Identifier, JsonValue] = Field(default_factory=dict)
+    effect_target: Identifier | None = None
 
 
 class ToolOutcomeStatus(StrEnum):

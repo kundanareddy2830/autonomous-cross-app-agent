@@ -29,3 +29,9 @@ Added versioned SQLite runtime state, separate task status updates, evidence and
 Ran `.\.venv\Scripts\python.exe -m pytest -ra` from the repository root. All 38 tests passed in 3.33 seconds, including the 22 existing tests. `git diff --check` passed. No dependency installation was needed.
 
 Pending review: state store interfaces, phase transitions, and restart behavior. Changes are uncommitted. No push, merge, or Module 3 work was performed.
+
+## Module 2 independent review corrections
+
+Addressed the review of `15358ce16af6350153fc7b38f55d11c325212066` on `module-2-state`. SQLite now checks canonical targets across tasks and workflows before accepting external dispatch. Restart and checkpoint restoration require revalidation of completed, valid, or previously applied work, while unresolved operations remain blocked. Recording effect verification requires approval from a trusted component supplied by application wiring. No production verifier or adapter was added.
+
+Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 55 tests passed in 5.44 seconds, including 17 additional cases. `git diff --check` passed. Final review is required before merging or beginning Module 3.

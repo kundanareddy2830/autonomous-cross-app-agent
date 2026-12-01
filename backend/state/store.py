@@ -3,7 +3,7 @@
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +47,8 @@ _SECRET_VALUE = re.compile(
     re.IGNORECASE,
 )
 
+EffectVerifier = Callable[[AttemptRecord, tuple[Evidence, ...]], EffectVerification | None]
+
 
 def _safe_json(record: Schema) -> str:
     def check(value: object) -> None:
@@ -88,10 +90,11 @@ def _settled(attempt: AttemptRecord) -> bool:
 class StateStore:
     """A file-backed store. Every public operation has its own transaction."""
 
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, *, effect_verifier: EffectVerifier | None = None) -> None:
         if str(path) in {"", ":memory:"}:
             raise ValueError("the runtime store requires a database file")
         self._path = Path(path)
+        self._effect_verifier = effect_verifier
         with self._transaction(write=True) as connection:
             migrate(connection)
 
@@ -238,24 +241,35 @@ class StateStore:
             raise ValueError("an intent starts with attempt 1")
         with self._transaction(write=True) as connection:
             workflow = self._workflow(connection, operation.workflow_id)
-            if not any(task.id == operation.task_id for task in workflow.tasks):
+            task = next((task for task in workflow.tasks if task.id == operation.task_id), None)
+            if task is None:
                 raise KeyError(operation.task_id)
+            self._require_effect_target(task, request)
             _put_once(
                 connection, "INSERT INTO intents VALUES (?, ?, ?, ?)",
                 (workflow.id, operation.logical_operation_id, _safe_json(request), _now().isoformat()),
             )
 
     @staticmethod
+    def _require_effect_target(task: Task, request: ToolRequest) -> None:
+        if task.risk == RiskClassification.EXTERNAL_EFFECT and request.effect_target is None:
+            raise ValueError("external dispatch requires a canonical effect target")
+
+    @staticmethod
     def _attempts(
-        connection: sqlite3.Connection, workflow_id: str, operation_id: str | None = None
+        connection: sqlite3.Connection, workflow_id: str | None, operation_id: str | None = None,
+        *, conflicting_only: bool = False,
     ) -> tuple[AttemptRecord, ...]:
         rows = connection.execute(
             """SELECT i.payload AS request, a.attempt, a.dispatched_at, a.outcome, v.payload AS verified
                FROM attempts a JOIN intents i USING (workflow_id, operation_id)
                LEFT JOIN verifications v USING (workflow_id, operation_id, attempt)
-               WHERE a.workflow_id = ? AND (? IS NULL OR a.operation_id = ?)
-               ORDER BY a.operation_id, a.attempt""",
-            (workflow_id, operation_id, operation_id),
+               WHERE (? IS NULL OR a.workflow_id = ?) AND (? IS NULL OR a.operation_id = ?)
+                 AND (NOT ? OR json_extract(v.payload, '$.status') = ? OR
+                      (v.payload IS NULL AND coalesce(json_extract(a.outcome, '$.status'), '') <> ?))
+               ORDER BY a.workflow_id, a.operation_id, a.attempt""",
+            (workflow_id, workflow_id, operation_id, operation_id,
+             conflicting_only, EffectVerification.APPLIED, ToolOutcomeStatus.CONFIRMED_FAILURE),
         )
         records = []
         for row in rows:
@@ -294,15 +308,33 @@ class StateStore:
                     raise ValueError("prior dispatch must be confirmed to have had no effect")
             workflow = self._workflow(connection, identity.workflow_id)
             task = next(task for task in workflow.tasks if task.id == identity.task_id)
-            if task.risk == RiskClassification.EXTERNAL_EFFECT and any(
-                item.request.operation.task_id == task.id and not _settled(item)
-                for item in self._attempts(connection, workflow.id)
-            ):
-                raise ValueError("task has an unresolved dispatch")
+            self._require_effect_target(task, request)
+            if request.effect_target is not None:
+                self._check_effect_conflicts(connection, request)
             connection.execute(
                 "INSERT INTO attempts VALUES (?, ?, ?, ?, NULL)",
                 (*key, identity.attempt, _now().isoformat()),
             )
+
+    def _check_effect_conflicts(self, connection: sqlite3.Connection, request: ToolRequest) -> None:
+        for attempt in self._attempts(connection, None, conflicting_only=True):
+            prior = attempt.request
+            if prior.effect_target == request.effect_target:
+                if not _settled(attempt):
+                    raise ValueError("effect target has an unresolved dispatch")
+                raise ValueError("effect target already has a verified applied effect")
+            if prior.effect_target is None:
+                if _settled(attempt):
+                    if (prior.operation.workflow_id, prior.operation.task_id) == (
+                        request.operation.workflow_id, request.operation.task_id
+                    ):
+                        raise ValueError("task has a legacy verified applied effect")
+                    continue
+                # Pre-correction external records have no target. Their overlap cannot be ruled out.
+                workflow = self._workflow(connection, prior.operation.workflow_id)
+                if any(task.id == prior.operation.task_id and task.risk == RiskClassification.EXTERNAL_EFFECT
+                       for task in workflow.tasks):
+                    raise ValueError("legacy external dispatch has an unresolved effect target")
 
     def intent_history(self, workflow_id: str) -> tuple[IntentRecord, ...]:
         with self._transaction() as connection:
@@ -349,15 +381,27 @@ class StateStore:
         self, identity: OperationIdentity, status: EffectVerification, evidence_ids: tuple[str, ...]
     ) -> None:
         status = EffectVerification(status)
+        verifier = self._effect_verifier
+        if verifier is None:
+            raise ValueError("effect verification requires a trusted verifier")
         if not evidence_ids or len(set(evidence_ids)) != len(evidence_ids):
             raise ValueError("verification requires distinct evidence IDs")
         with self._transaction(write=True) as connection:
             attempt = self._find_attempt(connection, identity)
+            if attempt.verification is not None:
+                raise ValueError("dispatch already has an effect verification")
             if status == EffectVerification.APPLIED and attempt.outcome and (
                 attempt.outcome.status == ToolOutcomeStatus.CONFIRMED_FAILURE
             ):
                 raise ValueError("verified effect contradicts confirmed failure")
+            now = _now()
+            observations = []
+            response_observations = attempt.outcome.observations if attempt.outcome else ()
+            response_ids = {item.id for item in response_observations}
+            response_sources = {(item.source, item.observation_id) for item in response_observations}
             for evidence_id in evidence_ids:
+                if evidence_id in response_ids:
+                    raise ValueError("dispatch response cannot verify its own effect")
                 row = connection.execute(
                     "SELECT payload FROM evidence WHERE workflow_id = ? AND evidence_id = ?",
                     (identity.workflow_id, evidence_id),
@@ -365,9 +409,18 @@ class StateStore:
                 if row is None:
                     raise ValueError("verification evidence is missing from this workflow")
                 evidence = Evidence.model_validate_json(row["payload"])
-                if evidence.operation_id != identity.logical_operation_id or evidence.observed_at < attempt.dispatched_at:
+                if (evidence.source, evidence.observation_id) in response_sources:
+                    raise ValueError("dispatch response cannot verify its own effect")
+                if evidence.operation_id != identity.logical_operation_id or not (
+                    attempt.dispatched_at <= evidence.observed_at <= now
+                ):
                     raise ValueError("verification requires evidence for this operation after dispatch")
-            verification = VerifiedEffect(status=status, evidence_ids=evidence_ids, verified_at=_now())
+                if evidence.fresh_until is not None and evidence.fresh_until <= now:
+                    raise ValueError("verification evidence is stale")
+                observations.append(evidence)
+            if verifier(attempt, tuple(observations)) is not status:
+                raise ValueError("trusted verifier did not authorize the finding")
+            verification = VerifiedEffect(status=status, evidence_ids=evidence_ids, verified_at=now)
             _put_once(
                 connection, "INSERT INTO verifications VALUES (?, ?, ?, ?)",
                 (identity.workflow_id, identity.logical_operation_id, identity.attempt, _safe_json(verification)),
@@ -379,7 +432,7 @@ class StateStore:
         for task in workflow.tasks:
             if task.id in blocked:
                 task = task.model_copy(update={"status": ExecutionStatus.BLOCKED, "validity": ValidityStatus.UNCERTAIN})
-            elif task.id in reverify:
+            elif task.id in reverify or task.status == ExecutionStatus.COMPLETED or task.validity == ValidityStatus.VALID:
                 task = task.model_copy(update={"status": ExecutionStatus.VERIFYING, "validity": ValidityStatus.UNCERTAIN})
             tasks.append(task)
         return workflow.model_copy(update={"tasks": tuple(tasks)})
@@ -387,23 +440,40 @@ class StateStore:
     def load_for_restart(self, workflow_id: str) -> RestartState:
         with self._transaction() as connection:
             workflow = self._workflow(connection, workflow_id)
-            unresolved = tuple(item for item in self._attempts(connection, workflow_id) if not _settled(item))
+            attempts = self._attempts(connection, workflow_id)
+            unresolved = tuple(item for item in attempts if not _settled(item))
             blocked = {item.request.operation.task_id for item in unresolved}
             return RestartState(
-                workflow=self._unsafe_overlay(workflow, blocked, set()), unresolved_attempts=unresolved,
+                workflow=self._unsafe_overlay(workflow, blocked, self._applied_tasks(attempts)),
+                unresolved_attempts=unresolved,
             )
+
+    @staticmethod
+    def _applied_tasks(attempts: tuple[AttemptRecord, ...]) -> set[str]:
+        return {
+            item.request.operation.task_id for item in attempts
+            if item.verification is not None and item.verification.status == EffectVerification.APPLIED
+        }
 
     def create_checkpoint(self, workflow_id: str) -> Checkpoint:
         with self._transaction(write=True) as connection:
             workflow = self._workflow(connection, workflow_id)
-            attempts = [_safe_json(attempt) for attempt in self._attempts(connection, workflow_id)]
-            now = _now()
-            sequence = _put_once(
-                connection, """INSERT INTO checkpoints(workflow_id, snapshot, attempt_state, created_at)
-                                VALUES (?, ?, ?, ?)""",
-                (workflow_id, _safe_json(workflow), json.dumps(attempts), now.isoformat()),
-            )
-            return Checkpoint(sequence=sequence, workflow=workflow, created_at=now)
+            return self._save_checkpoint(connection, workflow, self._attempts(connection, workflow_id))
+
+    @staticmethod
+    def _save_checkpoint(
+        connection: sqlite3.Connection, workflow: Workflow, attempts: tuple[AttemptRecord, ...]
+    ) -> Checkpoint:
+        now = _now()
+        sequence = _put_once(
+            connection, """INSERT INTO checkpoints(workflow_id, snapshot, attempt_state, created_at)
+                           VALUES (?, ?, ?, ?)""",
+            (
+                workflow.id, _safe_json(workflow),
+                json.dumps([_safe_json(attempt) for attempt in attempts]), now.isoformat(),
+            ),
+        )
+        return Checkpoint(sequence=sequence, workflow=workflow, created_at=now)
 
     def restore_checkpoint(self, workflow_id: str, sequence: int) -> RestartState:
         with self._transaction(write=True) as connection:
@@ -415,15 +485,22 @@ class StateStore:
                 raise KeyError((workflow_id, sequence))
             snapshot = Workflow.model_validate_json(row["snapshot"])
             attempts = self._attempts(connection, workflow_id)
-            previous = {AttemptRecord.model_validate_json(value).request.operation.model_dump_json(): value
-                        for value in json.loads(row["attempt_state"])}
+            checkpoint_attempts = (
+                AttemptRecord.model_validate_json(value) for value in json.loads(row["attempt_state"])
+            )
+            previous = {
+                item.request.operation.model_dump_json(): item for item in checkpoint_attempts
+            }
             unresolved = tuple(item for item in attempts if not _settled(item))
             blocked = {item.request.operation.task_id for item in unresolved}
             changed = {
                 item.request.operation.task_id for item in attempts
-                if previous.get(item.request.operation.model_dump_json()) != _safe_json(item)
+                if previous.get(item.request.operation.model_dump_json()) != item
             }
-            restored = self._unsafe_overlay(snapshot, blocked, changed)
+            restored = self._unsafe_overlay(snapshot, blocked, changed | self._applied_tasks(attempts))
+            current = self._workflow(connection, workflow_id)
+            if current != snapshot and current != restored:
+                self._save_checkpoint(connection, current, attempts)
             self._save_workflow(connection, restored)
             return RestartState(workflow=restored, unresolved_attempts=unresolved)
 

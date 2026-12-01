@@ -1,10 +1,11 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import sqlite3
 
 import pytest
 from pydantic import ValidationError
 
 from backend.state.database import APPLICATION_ID, MIGRATIONS, SCHEMA_VERSION
+from backend.state.records import EffectVerification
 from backend.state.schemas import (
     Artifact,
     ArtifactReference,
@@ -42,22 +43,35 @@ def state(tmp_path):
     return store, path
 
 
-def request(attempt=1, operation_id="op", key="dedupe"):
+def request(attempt=1, operation_id="op", key="dedupe", *, task_id="send",
+            workflow_id="run", target="gmail/account-1/send/update-1"):
     return ToolRequest(
         operation=OperationIdentity(
-            workflow_id="run", task_id="send", logical_operation_id=operation_id,
+            workflow_id=workflow_id, task_id=task_id, logical_operation_id=operation_id,
             attempt=attempt, idempotency_key=key,
         ),
         tool="gmail.send",
+        effect_target=target,
     )
 
 
-def evidence(evidence_id, *, values=None, presence="present", operation_id="op"):
+def evidence(evidence_id, *, values=None, presence="present", operation_id="op", fresh_until=None):
     return Evidence(
         id=evidence_id, source="gmail.read", observation_id=f"obs-{evidence_id}",
         artifact={"artifact_id": "message"}, observed_values=values or {},
-        observed_at=datetime.now(UTC), operation_id=operation_id, presence=presence,
+        observed_at=datetime.now(UTC), operation_id=operation_id, presence=presence, fresh_until=fresh_until,
     )
+
+
+def fixture_verifier(_attempt, observations):
+    if len(observations) != 1:
+        return None
+    observation = observations[0]
+    if observation.presence == "missing":
+        return EffectVerification.NOT_APPLIED
+    if observation.observed_values.get("sent") is True:
+        return EffectVerification.APPLIED
+    return None
 
 
 def test_snapshot_and_independent_updates_survive_reopen(state):
@@ -154,13 +168,13 @@ def test_unknown_outcome_requires_readback_before_any_same_task_retry(state):
     store.record_intent(request())
     store.record_dispatch(request())
     store.record_outcome(ToolOutcome(operation=request().operation, status="unknown", error="timeout"))
-    reopened = StateStore(path)
+    reopened = StateStore(path, effect_verifier=fixture_verifier)
     assert reopened.load_for_restart("run").unresolved_attempts[0].outcome.status == "unknown"
     with pytest.raises(ValueError, match="confirmed to have had no effect"):
         reopened.record_dispatch(request(2))
     fresh = request(operation_id="fresh")
     reopened.record_intent(fresh)
-    with pytest.raises(ValueError, match="unresolved dispatch"):
+    with pytest.raises(ValueError, match="effect target has an unresolved dispatch"):
         reopened.record_dispatch(fresh)
     with pytest.raises(ValueError, match="verification evidence is missing"):
         reopened.record_verified_effect(request().operation, "not_applied", ("missing",))
@@ -174,19 +188,26 @@ def test_verified_effect_can_resolve_missing_outcome_after_restart(state):
     store, path = state
     store.record_intent(request())
     store.record_dispatch(request())
-    store = StateStore(path)
+    store = StateStore(path, effect_verifier=fixture_verifier)
     store.append_evidence("run", evidence("sent", values={"sent": True}))
     store.record_verified_effect(request().operation, "applied", ("sent",))
     attempt = store.attempt_history("run")[0]
     assert attempt.outcome is None
     assert attempt.verification.status == "applied"
     assert store.load_for_restart("run").unresolved_attempts == ()
+    task = store.load_for_restart("run").workflow.tasks[0]
+    assert (task.status, task.validity) == (ExecutionStatus.VERIFYING, ValidityStatus.UNCERTAIN)
     with pytest.raises(ValueError, match="confirmed to have had no effect"):
         store.record_dispatch(request(2))
+    duplicate = request(operation_id="new-id")
+    store.record_intent(duplicate)
+    with pytest.raises(ValueError, match="already has a verified applied effect"):
+        store.record_dispatch(duplicate)
 
 
 def test_checkpoint_restore_does_not_remove_attempts_evidence_or_effects(state):
     store, path = state
+    store = StateStore(path, effect_verifier=fixture_verifier)
     checkpoint = store.create_checkpoint("run")
     assert StateStore(path).checkpoint_history("run") == (checkpoint,)
     store.record_intent(request())
@@ -271,3 +292,150 @@ def test_future_runtime_schema_is_rejected(tmp_path):
         connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
     with pytest.raises(ValueError, match="unsupported runtime state schema version"):
         StateStore(path)
+
+@pytest.mark.parametrize("same_effect", [True, False])
+def test_effect_conflicts_use_targets_across_tasks(state, same_effect):
+    store, _ = state
+    plan = workflow("two-tasks")
+    store.create_workflow(plan.model_copy(update={
+        "tasks": (*plan.tasks, plan.tasks[0].model_copy(update={"id": "another"})),
+    }))
+    first = request(workflow_id=plan.id)
+    target = first.effect_target if same_effect else "gmail/account-1/send/update-2"
+    second = request(
+        operation_id="another-op", task_id="another", workflow_id=plan.id, target=target,
+    )
+    store.record_intent(first)
+    store.record_intent(second)
+    store.record_dispatch(first)
+    store.record_outcome(ToolOutcome(operation=first.operation, status="unknown", error="timeout"))
+    if same_effect:
+        with pytest.raises(ValueError, match="effect target has an unresolved dispatch"):
+            store.record_dispatch(second)
+    else:
+        store.record_dispatch(second)
+        assert len(store.attempt_history(plan.id)) == 2
+
+
+def test_effect_conflict_spans_workflows_within_one_database(state):
+    store, _ = state
+    store.create_workflow(workflow("other"))
+    first = request()
+    second = request(workflow_id="other")
+    store.record_intent(first)
+    store.record_intent(second)
+    store.record_dispatch(first)
+    with pytest.raises(ValueError, match="effect target has an unresolved dispatch"):
+        store.record_dispatch(second)
+
+
+def test_external_intent_requires_an_effect_target(state):
+    store, _ = state
+    with pytest.raises(ValueError, match="canonical effect target"):
+        store.record_intent(request(target=None))
+
+
+def test_legacy_unresolved_dispatch_is_conservative(state):
+    store, path = state
+    store.record_intent(request())
+    store.record_dispatch(request())
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE intents SET payload = json_remove(payload, '$.effect_target')")
+    reopened = StateStore(path)
+    independent = request(operation_id="new", target="gmail/account-1/send/update-2")
+    reopened.record_intent(independent)
+    with pytest.raises(ValueError, match="legacy external dispatch"):
+        reopened.record_dispatch(independent)
+
+
+@pytest.mark.parametrize("status,validity", [("completed", "UNCERTAIN"), ("pending", "VALID")])
+def test_restart_revalidates_historical_completed_or_valid_tasks(state, status, validity):
+    store, path = state
+    store.set_execution_status("run", "send", ExecutionStatus(status))
+    store.set_validity_status("run", "send", ValidityStatus(validity))
+    reopened = StateStore(path)
+    restart = reopened.load_for_restart("run")
+    assert restart.unresolved_attempts == ()
+    task = restart.workflow.tasks[0]
+    assert (task.status, task.validity) == (ExecutionStatus.VERIFYING, ValidityStatus.UNCERTAIN)
+    historical = reopened.load_workflow("run").tasks[0]
+    assert (historical.status, historical.validity) == (status, validity)
+
+
+def test_checkpoint_revalidates_completed_work_with_stale_evidence(state):
+    store, path = state
+    stale = evidence("old", values={"sent": True})
+    store.append_evidence("run", stale.model_copy(update={"fresh_until": stale.observed_at}))
+    store.set_execution_status("run", "send", ExecutionStatus.COMPLETED)
+    store.set_validity_status("run", "send", ValidityStatus.VALID)
+    checkpoint = store.create_checkpoint("run")
+    store.set_execution_status("run", "send", ExecutionStatus.FAILED)
+    reopened = StateStore(path)
+    restart = reopened.restore_checkpoint("run", checkpoint.sequence)
+    assert restart.unresolved_attempts == ()
+    task = restart.workflow.tasks[0]
+    assert (task.status, task.validity) == (ExecutionStatus.VERIFYING, ValidityStatus.UNCERTAIN)
+    original, displaced = reopened.checkpoint_history("run")
+    assert original.workflow.tasks[0].status is ExecutionStatus.COMPLETED
+    assert displaced.workflow.tasks[0].status is ExecutionStatus.FAILED
+    assert reopened.evidence_history("run")[0].id == "old"
+
+
+def test_linked_evidence_cannot_verify_without_trusted_verifier(state):
+    store, _ = state
+    store.record_intent(request())
+    store.record_dispatch(request())
+    store.append_evidence("run", evidence("probe", values={"sent": True}))
+    with pytest.raises(ValueError, match="requires a trusted verifier"):
+        store.record_verified_effect(request().operation, "applied", ("probe",))
+    assert len(store.load_for_restart("run").unresolved_attempts) == 1
+
+
+@pytest.mark.parametrize("case,pattern", [
+    ("response", "cannot verify its own effect"),
+    ("copied_response", "cannot verify its own effect"),
+    ("expired", "verification evidence is stale"),
+    ("wrong_operation", "after dispatch"),
+    ("future", "after dispatch"),
+    ("unsupported", "did not authorize"),
+    ("contradictory", "contradicts confirmed failure"),
+])
+def test_invalid_verification_transitions_are_rejected(state, case, pattern):
+    _, path = state
+    store = StateStore(path, effect_verifier=fixture_verifier)
+    store.record_intent(request())
+    store.record_dispatch(request())
+    observation = evidence("probe", values={"sent": case != "unsupported"})
+    if case in ("response", "copied_response"):
+        store.record_outcome(ToolOutcome(
+            operation=request().operation, status="reported_success", observations=(observation,),
+        ))
+        if case == "copied_response":
+            observation = observation.model_copy(update={"id": "copied"})
+            store.append_evidence("run", observation)
+    else:
+        if case == "expired":
+            observation = observation.model_copy(update={"fresh_until": observation.observed_at})
+        if case == "wrong_operation":
+            observation = observation.model_copy(update={"operation_id": "other"})
+        if case == "future":
+            observation = observation.model_copy(update={"observed_at": observation.observed_at + timedelta(days=1)})
+        if case == "contradictory":
+            store.record_outcome(ToolOutcome(
+                operation=request().operation, status="confirmed_failure", error="rejected",
+            ))
+        store.append_evidence("run", observation)
+    with pytest.raises(ValueError, match=pattern):
+        store.record_verified_effect(request().operation, "applied", (observation.id,))
+    assert store.attempt_history("run")[0].verification is None
+
+
+def test_trusted_finding_cannot_be_overwritten(state):
+    _, path = state
+    store = StateStore(path, effect_verifier=fixture_verifier)
+    store.record_intent(request())
+    store.record_dispatch(request())
+    store.append_evidence("run", evidence("probe", values={"sent": True}))
+    store.record_verified_effect(request().operation, "applied", ("probe",))
+    with pytest.raises(ValueError, match="already has an effect verification"):
+        store.record_verified_effect(request().operation, "not_applied", ("probe",))

@@ -14,6 +14,12 @@
 - An intent binds a stable tool request to a logical operation. Dispatch, reported outcome, and verified effect have separate records. Checkpoints restore workflow snapshots while preserving these records. Operation IDs are workflow-scoped and attempts are numbered from one.
 - Use standard-library SQLite with transactional migrations and a runtime application ID. The store assumes one scheduler per workflow.
 
+## Module 2 review corrections
+
+- Represent effect identity with canonical targets shared across workflows in the same runtime database. Check and insert dispatch in one write transaction. Reject a matching unresolved or already-applied target even when task IDs and logical operation IDs differ.
+- Revalidate completion and validity at restart and after checkpoint restoration. A verified applied effect is retained as history, with freshness checked separately. An unresolved dispatch blocks the task.
+- Accept a finding only when the application-configured verifier independently supports it. Keep semantic verification and adapter target derivation outside Module 2. The trusted verifier runs against already collected evidence. Existing SQLite databases retain their schema version and can load legacy targetless records.
+
 ## Open interface decisions
 
 - Confirm canonical field names and whether nested paths need a formal syntax.
