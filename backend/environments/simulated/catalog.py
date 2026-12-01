@@ -112,7 +112,11 @@ def _spec(
 ) -> AdapterSpec:
     mode = "read" if risk is Risk.READ_ONLY else "write"
     return AdapterSpec(
-        ToolSpec(f"{app}.{action}", args, risk, reversibility, frozenset({f"sim.{app}.{mode}"})),
+        ToolSpec(
+            f"{app}.{action}", args, risk, reversibility, frozenset({f"sim.{app}.{mode}"}),
+            description=f"{action.capitalize()} in the simulated {app} application.",
+            artifact_arguments=frozenset({"object_id", "report_id", "source_ids"} & args.model_fields.keys()),
+        ),
         app, action, kind,
     )
 

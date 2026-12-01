@@ -61,3 +61,15 @@ Added 20 typed simulator tools, an independent evaluator harness with determinis
 Recovered the existing work after Windows restarted during the first full-suite run. The cause of the freeze was not established. Bounded sequential tests outside the Codex sandbox passed with 22 passed and 1 skipped in the simulator suite and 135 passed and 1 skipped in the full suite. Both runs skipped the symlink fixture because local symlink creation was unavailable. The hard-link regression passed outside the sandbox.
 
 Proposed Module 5 covers a mock/cache LLM adapter and structured plan ingestion through the existing validator. Module 4 requires independent review before merging.
+
+## December 1, 2026 — Module 5 planning
+
+Merged approved Module 4 through PR #3, synchronized main, and verified the push-triggered pytest run. Created `module-5-planning` from the merge.
+
+Added the isolated workflow planner, deterministic mock, opt-in hosted adapter, validation repairs, and structured attempt records. The planner uses Module 3 to validate tooling and dependency contracts and checks permitted external artifact scopes, workflow identity, objective, and budget before returning a plan. It never persists a plan or dispatches application tools.
+
+Run the scripted offline example with `python -m experiments.planning_demo`. It validates a branching Drive, summary, Sheets, Calendar, and Gmail draft plan. No application tools or hosted model calls are made by this example.
+
+The bounded focused suite passed 25 tests in 2.88 seconds. The complete local suite finished in 10.53 seconds with 160 passed and one skipped. The existing symlink fixture was skipped because Windows denied symlink creation. There were no added dependencies or live provider calls.
+
+Module 5 requires independent review before merge. Remaining work includes symbolic argument binding, runtime authorization and verification, and durable storage of planning records if needed later.
