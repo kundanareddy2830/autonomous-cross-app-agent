@@ -27,6 +27,22 @@ def provider_id(app: str, creation_key: str) -> str:
     return f"{app}-{fingerprint(creation_key)[:24]}"
 
 
+def summarize_report(text: str) -> tuple[list[dict[str, str | int]], int]:
+    lines = text.splitlines()
+    if len(lines) < 2 or lines[0] != "category,revenue":
+        raise SimulatedRejection("expected a nonempty category,revenue report")
+    rows = []
+    total = 0
+    for line in lines[1:]:
+        category, separator, amount = line.partition(",")
+        if not separator or not category.strip() or not re.fullmatch(r"[0-9]{1,12}", amount):
+            raise SimulatedRejection("invalid report row")
+        revenue = int(amount)
+        rows.append({"category": category, "revenue": revenue})
+        total += revenue
+    return rows, total
+
+
 @dataclass(frozen=True, slots=True)
 class _Object:
     id: str
@@ -72,6 +88,7 @@ class _World:
             "title": "Quarterly sales", "text": "category,revenue\n" + "\n".join(lines), "source_ids": [],
         })
         self.objects = {report.id: report}
+        self.used_ids = {report.id}
         self.write_file("welcome.txt", "Simulator fixture\n")
 
     def path(self, raw: str) -> Path:
@@ -131,7 +148,7 @@ class _World:
     def apply(self, spec: AdapterSpec, args: dict[str, JsonValue]) -> _Observation:
         if spec.app == "files":
             return self._files(spec.action, args)
-        if spec.app == "python":
+        if spec.app == "python" and spec.action == "summarize":
             return self._summarize(args["report_id"])
         if spec.action == "search":
             return self._search(spec.app, args["query"])
@@ -170,7 +187,7 @@ class _World:
 
     def _create(self, spec: AdapterSpec, args: dict[str, JsonValue]) -> _Observation:
         object_id = provider_id(spec.app, args["creation_key"])
-        if object_id in self.objects:
+        if object_id in self.used_ids:
             raise SimulatedRejection("creation key already belongs to an object")
         if any(source not in self.objects for source in args["source_ids"]):
             raise SimulatedRejection("source reference is missing")
@@ -181,6 +198,7 @@ class _World:
             fields["status"] = "scheduled"
         created = _Object(object_id, spec.app, spec.kind, 1, fields)
         self.objects[object_id] = created
+        self.used_ids.add(object_id)
         return _Observation(created, object_id, committed=True)
 
     def _search(self, app: str, query: str) -> _Observation:
@@ -213,16 +231,7 @@ class _World:
         report = self.objects.get(report_id)
         if report is None or report.app != "drive":
             raise SimulatedRejection("report is missing from Drive")
-        lines = report.fields["text"].splitlines()
-        if len(lines) < 2 or lines[0] != "category,revenue":
-            raise SimulatedRejection("expected a nonempty category,revenue report")
-        rows = []
-        for line in lines[1:]:
-            category, separator, amount = line.partition(",")
-            if not separator or not category.strip() or not re.fullmatch(r"[0-9]{1,12}", amount):
-                raise SimulatedRejection("invalid report row")
-            rows.append({"category": category, "revenue": int(amount)})
-        total = sum(row["revenue"] for row in rows)
+        rows, total = summarize_report(report.fields["text"])
         object_id = provider_id("python", f"summary:{report_id}")
         summary = _Object(object_id, "python", "report_summary", report.version, {
             "title": f"Summary of {report.fields['title']}", "rows": rows, "total": total, "source_ids": [report_id],

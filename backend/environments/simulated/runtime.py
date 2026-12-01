@@ -11,7 +11,7 @@ from tempfile import mkdtemp
 from pydantic import JsonValue
 
 from backend.state.schemas import (
-    Artifact, ArtifactPresence, ArtifactReference, Evidence, OperationIdentity,
+    Artifact, ArtifactPresence, ArtifactReference, Evidence, ObservedArtifactIdentity, OperationIdentity,
     RiskClassification, ToolOutcome, ToolOutcomeStatus, ToolRequest,
 )
 from backend.state.store import StateStore
@@ -138,6 +138,8 @@ class SimulatorHarness:
 
     def modify_artifact(self, object_id: str, fields: dict[str, JsonValue]) -> None:
         current = self._world.objects[object_id]
+        if current.app == "gmail" and "status" in fields:
+            raise ValueError("external edits cannot change the Gmail send lifecycle")
         # The evaluator may modify fields, but preserves valid artifact shapes.
         if not fields.keys() <= current.fields.keys():
             raise ValueError("external change must target known fields")
@@ -233,6 +235,11 @@ class SimulatorHarness:
             self._last_observations[observation.artifact_id] = (observed_at, item)
         key = fingerprint(list(self._operation_key(request.operation)))[:24]
         fields = deepcopy(item.fields) if item is not None else {}
+        content_fingerprint = fingerprint(fields) if item is not None else None
+        observed_identity = ObservedArtifactIdentity(
+            app=request.tool.split(".", 1)[0], object_id=observation.artifact_id,
+            version=str(item.version) if item is not None else None, fingerprint=content_fingerprint,
+        )
         evidence = Evidence(
             id=f"sim-e-{key}", observation_id=f"sim-o-{key}", source=f"sim:{request.tool}",
             artifact=ArtifactReference(artifact_id=observation.artifact_id),
@@ -240,12 +247,13 @@ class SimulatorHarness:
             fresh_until=min(now, observed_at + timedelta(minutes=5)) if stale else observed_at + timedelta(minutes=5),
             operation_id=request.operation.logical_operation_id,
             presence=ArtifactPresence.PRESENT if item is not None else ArtifactPresence.MISSING,
+            observed_identity=observed_identity,
         )
         if item is None:
             return (evidence,), ()
         artifact = Artifact(
             id=item.id, app=item.app, object_id=item.id, kind=item.kind, version=str(item.version),
-            fingerprint=fingerprint(fields), fields=fields, observed_at=observed_at,
+            fingerprint=content_fingerprint, fields=fields, observed_at=observed_at,
             producer_task_id=request.operation.task_id if observation.committed and not stale else None,
         )
         return (evidence,), (artifact,)

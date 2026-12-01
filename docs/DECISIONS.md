@@ -53,3 +53,10 @@
 - Require planner-proposed external artifacts to match application-supplied input scopes. Annotate simulator tool arguments that carry artifact IDs so a plan cannot omit their declared inputs or producer contracts.
 - Use bounded validation repair with structured diagnostics. Abort on provider errors. Return token counters and fingerprints in reproducible attempt records when available.
 - Default to offline mock use. A hosted adapter is explicitly selected and configured through process environment variables. The offline example uses literal arguments and scripted branching; symbolic argument substitution is deferred.
+
+## Module 6
+
+- Use independent simulator read attempts from the durable runtime ledger as evidence. Keep artifact checks and predicate implementations in trusted application code.
+- Bind findings to canonical observed identity and full or scoped contents. Reject fabricated provenance, stale observations, conflicting contents, and mismatched output claims. Verify postconditions separately from transport outcomes.
+- Reconcile only the simulated Gmail send lifecycle in this module. Keep effect decisions distinct from observed postconditions and evaluator commit logs. Other ambiguous effects stay unresolved.
+- Add optional observation metadata without a SQLite migration. Add a read-only summary probe so postcondition checks can independently inspect a derived report.
