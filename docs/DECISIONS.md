@@ -39,3 +39,10 @@
 - Readiness compares each finding's scoped state identity with a separately supplied current identity. Missing or mismatched identities block readiness. Scoped fingerprints preserve verified inputs across confirmed unrelated changes. Predicate-bearing checks must include condition state in their fingerprints.
 - Predicate field dependencies are optional, trusted registry metadata. An absent declaration means the predicate's scope is unknown. A known or possible predicate change requires verification even when the contract's value fields are unchanged.
 - Keep state identities and predicate metadata in the runtime interface. The Module 2 SQLite schema and persisted records are unaffected.
+
+## Module 4
+
+- Use a seeded, resettable simulated world and a separate SQLite ledger. Require application-granted capabilities and durable dispatch for all simulator operations.
+- Use stable creation keys and provider IDs. Use expected revisions for object replacements and removals. A Gmail send is irreversible and keyed to a pre-existing draft. Simulator receipts model same-key replay within a world without promising exactly-once execution.
+- Keep fault controls and commit truth in the evaluator harness. No benchmark scheduler, scoring, live API, credentials, or general code execution is part of this module.
+- Simulate whole-sheet row replacement, bounded text documents and messages, event lifecycle, and a fixed CSV report summary. The demonstration uses explicit sequential tool calls.
