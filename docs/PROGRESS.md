@@ -39,3 +39,11 @@ Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 55 tests passed in 5.44 seco
 ### Focused retry and effect identity review
 
 Added three regression cases for confirmed no-effect failure followed by retry after restart, and applied effects across tasks and workflows with a distinct effect on the same resource still allowed. Existing tests cover UNKNOWN blocking and retry after trusted NOT_APPLIED. Clarified adapter normalization and retry semantics without changing dispatch logic. The full suite passed, 58 tests in 6.22 seconds, and `git diff --check` passed.
+
+## December 1, 2026 — Module 3 ready for review
+
+Merged the approved pytest workflow through GitHub PR #1. Its pull request check and the push-triggered run on main both passed. Started `module-3-dependencies` from the CI merge commit.
+
+Added strict planner JSON validation, trusted tool metadata and argument checking, shared structural DAG validation, deterministic traversal and verified-input readiness. Impact analysis separates directly affected consumers, uncertain consumers, and potential descendants without modifying stored workflow state. No external tools or hosted models are called. Module 2's SQLite schema and record formats were preserved.
+
+Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 103 tests passed in 6.71 seconds, including 45 new cases. `git diff --check` passed. Module 3 requires independent review before merge. Proposed Module 4 covers resettable simulator adapters, observed tool outcomes, capability metadata, and evaluator-side fault and side-effect logs.
