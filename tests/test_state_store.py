@@ -329,6 +329,60 @@ def test_effect_conflict_spans_workflows_within_one_database(state):
         store.record_dispatch(second)
 
 
+def test_confirmed_no_effect_failure_permits_retry_after_restart(state):
+    store, path = state
+    first = request()
+    store.record_intent(first)
+    store.record_dispatch(first)
+    store.record_outcome(ToolOutcome(
+        operation=first.operation, status="confirmed_failure", error="rejected before execution",
+    ))
+    reopened = StateStore(path)
+    assert reopened.load_for_restart("run").unresolved_attempts == ()
+    retry = request(2)
+    reopened.record_dispatch(retry)
+    assert tuple(attempt.request for attempt in reopened.attempt_history("run")) == (first, retry)
+
+
+@pytest.mark.parametrize("other_workflow", [False, True])
+def test_applied_effect_blocks_other_tasks_and_allows_distinct_targets(state, other_workflow):
+    _, path = state
+    store = StateStore(path, effect_verifier=fixture_verifier)
+    plan = workflow("two-tasks")
+    store.create_workflow(plan.model_copy(update={
+        "tasks": (*plan.tasks, plan.tasks[0].model_copy(update={"id": "another"})),
+    }))
+    first = request(workflow_id=plan.id)
+    store.record_intent(first)
+    store.record_dispatch(first)
+    store.append_evidence(plan.id, evidence("read-back", values={"sent": True}))
+    store.record_verified_effect(first.operation, "applied", ("read-back",))
+
+    workflow_id = "other" if other_workflow else plan.id
+    task_id = "send" if other_workflow else "another"
+    if other_workflow:
+        store.create_workflow(workflow(workflow_id))
+
+    reopened = StateStore(path)
+    duplicate = request(
+        operation_id="duplicate", key="other-key", task_id=task_id, workflow_id=workflow_id,
+        target=first.effect_target,
+    )
+    reopened.record_intent(duplicate)
+    with pytest.raises(ValueError, match="effect target already has a verified applied effect"):
+        reopened.record_dispatch(duplicate)
+
+    independent = request(
+        operation_id="independent", key="independent-key", task_id=task_id, workflow_id=workflow_id,
+        target="gmail/account-1/send/update-2",
+    )
+    reopened.record_intent(independent)
+    reopened.record_dispatch(independent)
+    dispatched = [attempt.request for attempt in reopened.attempt_history(workflow_id)]
+    assert independent in dispatched
+    assert duplicate not in dispatched
+
+
 def test_external_intent_requires_an_effect_target(state):
     store, _ = state
     with pytest.raises(ValueError, match="canonical effect target"):

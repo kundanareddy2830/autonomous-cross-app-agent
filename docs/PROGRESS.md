@@ -35,3 +35,7 @@ Pending review: state store interfaces, phase transitions, and restart behavior.
 Addressed the review of `15358ce16af6350153fc7b38f55d11c325212066` on `module-2-state`. SQLite now checks canonical targets across tasks and workflows before accepting external dispatch. Restart and checkpoint restoration require revalidation of completed, valid, or previously applied work, while unresolved operations remain blocked. Recording effect verification requires approval from a trusted component supplied by application wiring. No production verifier or adapter was added.
 
 Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 55 tests passed in 5.44 seconds, including 17 additional cases. `git diff --check` passed. Final review is required before merging or beginning Module 3.
+
+### Focused retry and effect identity review
+
+Added three regression cases for confirmed no-effect failure followed by retry after restart, and applied effects across tasks and workflows with a distinct effect on the same resource still allowed. Existing tests cover UNKNOWN blocking and retry after trusted NOT_APPLIED. Clarified adapter normalization and retry semantics without changing dispatch logic. The full suite passed, 58 tests in 6.22 seconds, and `git diff --check` passed.
