@@ -67,9 +67,7 @@ class SimulatorRuntime:
         self.__grants = grants
         self.__generation = backend._generation
 
-    def _check(
-        self, operation: OperationIdentity, tool: str, arguments: dict[str, JsonValue],
-    ) -> tuple[AdapterSpec, dict[str, JsonValue]]:
+    def require_capability(self, tool: str) -> None:
         if self.__backend._generation != self.__generation:
             raise RuntimeError("simulator session was reset")
         spec = CATALOG.get(tool)
@@ -77,6 +75,12 @@ class SimulatorRuntime:
             raise ValueError("tool is not in the simulator catalog")
         if not spec.tool.required_authorizations <= self.__grants:
             raise PermissionError("simulator tool capability was not granted")
+
+    def _check(
+        self, operation: OperationIdentity, tool: str, arguments: dict[str, JsonValue],
+    ) -> tuple[AdapterSpec, dict[str, JsonValue]]:
+        self.require_capability(tool)
+        spec = CATALOG[tool]
         workflow = self.__store.load_workflow(operation.workflow_id)
         task = next((item for item in workflow.tasks if item.id == operation.task_id), None)
         if task is None or (task.tool, task.risk, task.reversibility) != (

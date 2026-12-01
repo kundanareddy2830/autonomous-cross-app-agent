@@ -123,12 +123,31 @@ class ExecutionBudget(Schema):
     max_recoveries_per_workflow: PositiveCount = 20
 
 
+class ArtifactLocator(Schema):
+    app: Identifier
+    object_id: Identifier
+    path: Identifier | None = None
+
+
+class ArgumentBinding(Schema):
+    task_id: Identifier
+    argument: Identifier
+    reference: ArtifactReference
+    field: Identifier
+
+
+class ExecutionSetup(Schema):
+    external_artifacts: tuple[ArtifactLocator, ...] = ()
+    argument_bindings: tuple[ArgumentBinding, ...] = ()
+
+
 class Workflow(Schema):
     id: Identifier
     goal: Identifier
     tasks: Annotated[tuple[Task, ...], Field(min_length=1)]
     budget: ExecutionBudget
     contracts: tuple[DependencyContract, ...] = ()
+    execution_setup: ExecutionSetup | None = None
 
     @model_validator(mode="after")
     def validate_graph(self) -> Self:

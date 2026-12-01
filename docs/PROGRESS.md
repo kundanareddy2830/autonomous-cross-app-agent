@@ -81,3 +81,11 @@ Merged approved Module 5 through PR #4, synchronized main, and verified its push
 Added trusted read-back selection, scoped readiness findings, predicate checks, and independent postcondition verification. The verifier reconciles simulated Gmail send timeouts only when a fresh durable read establishes the draft state. It performs no dispatch and cannot inspect evaluator state. Added optional provenance to evidence without migrating SQLite.
 
 Bounded sequential testing passed 19 focused tests in 5.77 seconds. The full suite finished with 179 passed and one skipped in 12.37 seconds. Windows denied creation of the existing symlink fixture. Module 6 requires review before merge.
+
+## December 1, 2026 — Module 6 merge and Module 7 execution
+
+Added a regression for the simulated Gmail draft lifecycle after an ambiguous send. The focused suite passed 20 tests in 4.64 seconds and the full suite returned 180 passed and one skipped in 10.03 seconds. PR #5 and the subsequent main push passed GitHub Actions. Merged PR #5 and branched `module-7-execution` from the synchronized main.
+
+Added deterministic scheduling, durable budget accounting, verified argument binding, dispatch approval gates, and independent completion checks. The executor resumes matching undelivered intents, rechecks previous work, and preserves blocked ambiguous effects. The quarterly review demo (`python -m experiments.execution_demo`) completed five tasks in 17 calls including probes and prepared a Gmail draft.
+
+The bounded focused suite passed 15 tests in 15.38 seconds. The full suite returned 195 passed and one skipped in 24.05 seconds. The existing symlink fixture was skipped because Windows denied creation. Module 7 requires independent review before merge.
