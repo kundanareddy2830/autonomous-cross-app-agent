@@ -1,0 +1,45 @@
+.venv/
+venv/
+.venv*/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+credentials/
+secrets/
+api_key*
+api-key*
+.netrc
+_netrc
+*.pfx
+*.p12
+client_secret*.json
+service_account*.json
+token*.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+*.log
+*.tmp
+build/
+dist/
+*.egg-info/
+*.sqlite*
+node_modules/
+results/*
+!results/.gitkeep
+
+# Local academic references contain personal details or third-party material.
+/docs/Abstract.docx
+/docs/clear concept.docx
+/docs/batch 17.pptx
+/docs/Agent-SAMA Canada.pdf
+/docs/JARVIS-1l China + USA collaboration.pdf
