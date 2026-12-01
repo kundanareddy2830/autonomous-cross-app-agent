@@ -22,6 +22,7 @@ from .records import (
 from .schemas import (
     Artifact,
     ArtifactPresence,
+    DependencyBasis,
     Evidence,
     ExecutionStatus,
     OperationIdentity,
@@ -33,6 +34,7 @@ from .schemas import (
     ToolOutcomeStatus,
     ToolRequest,
     ValidityStatus,
+    ValidityAssessment,
     Workflow,
 )
 
@@ -138,7 +140,7 @@ class StateStore:
         with self._transaction() as connection:
             return tuple(row["id"] for row in connection.execute("SELECT id FROM workflows ORDER BY id"))
 
-    def _update_task(self, workflow_id: str, task_id: str, **changes: str) -> Task:
+    def _update_task(self, workflow_id: str, task_id: str, **changes: object) -> Task:
         with self._transaction(write=True) as connection:
             workflow = self._workflow(connection, workflow_id)
             task = next((item for item in workflow.tasks if item.id == task_id), None)
@@ -159,6 +161,35 @@ class StateStore:
         self, workflow_id: str, task_id: str, status: ExecutionStatus, validity: ValidityStatus,
     ) -> Task:
         return self._update_task(workflow_id, task_id, status=status, validity=validity)
+
+    def begin_task(self, workflow_id: str, task_id: str, input_basis: tuple[DependencyBasis, ...]) -> Task:
+        return self._update_task(
+            workflow_id, task_id, status=ExecutionStatus.RUNNING, validity=ValidityStatus.UNCERTAIN,
+            input_basis=input_basis, validity_assessment=None,
+        )
+
+    def complete_task(self, workflow_id: str, task_id: str, output_evidence_id: str) -> Task:
+        return self._update_task(
+            workflow_id, task_id, status=ExecutionStatus.COMPLETED, validity=ValidityStatus.VALID,
+            output_evidence_id=output_evidence_id, validity_assessment=None,
+        )
+
+    def record_validity_assessments(
+        self, snapshot: Workflow, assessments: dict[str, ValidityAssessment],
+    ) -> None:
+        with self._transaction(write=True) as connection:
+            current = self._workflow(connection, snapshot.id)
+            if current != snapshot:
+                raise ValueError("workflow changed during validity assessment")
+            if not assessments.keys() <= {task.id for task in current.tasks}:
+                raise ValueError("assessment refers to an unknown task")
+            tasks = tuple(
+                Task.model_validate(task.model_dump() | {
+                    "validity": assessments[task.id].validity, "validity_assessment": assessments[task.id],
+                }) if task.id in assessments else task
+                for task in current.tasks
+            )
+            self._save_workflow(connection, current.model_copy(update={"tasks": tasks}))
 
     @staticmethod
     def _append_evidence(connection: sqlite3.Connection, workflow_id: str, evidence: Evidence) -> int:

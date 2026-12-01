@@ -121,7 +121,6 @@ class RuntimeVerifier:
         except (KeyError, ValidationError):
             return None
         app = tool.split(".", 1)[0]
-        version = None
         presence = ArtifactPresence.PRESENT
         values = {}
         if tool in _CREATES:
@@ -164,13 +163,12 @@ class RuntimeVerifier:
             except SimulatedRejection:
                 return None
             object_id = provider_id("python", f"summary:{report_id}")
-            version = source.evidence.observed_identity.version
             values = {"title": f"Summary of {title}", "rows": rows, "total": total, "source_ids": [report_id]}
         else:
             return None
         return ArtifactCheck(
             reference=ArtifactReference(artifact_id=object_id), app=app, object_id=object_id,
-            expected_presence=presence, expected_values=values, expected_version=version,
+            expected_presence=presence, expected_values=values,
         )
 
     def reconcile_effect(
