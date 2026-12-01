@@ -51,3 +51,13 @@ Ran `.\.venv\Scripts\python.exe -m pytest -ra`. All 103 tests passed in 6.71 sec
 ### Module 3 independent review corrections
 
 Bound readiness findings to current scoped observations for contracts, external inputs, and preconditions. Impact analysis now requires revalidation for unknown or affected predicate scopes while preserving independent work. The full suite passed, 113 tests in 6.57 seconds, including 10 additional cases. PR #2 remains open for review.
+
+## December 1, 2026 — Module 4 simulator
+
+Merged reviewed Module 3 via PR #2, synchronized local main, and verified its 113-test local suite and push-triggered GitHub Actions run. Created `module-4-simulator` from that merge.
+
+Added 20 typed simulator tools, an independent evaluator harness with deterministic faults and commit logs, and durable intent and outcome integration. The adapter-level demonstration runs with `python -m experiments.simulator_demo`. It reads and summarizes a Drive fixture, creates a spreadsheet and a meeting, and prepares a draft.
+
+Recovered the existing work after Windows restarted during the first full-suite run. The cause of the freeze was not established. Bounded sequential tests outside the Codex sandbox passed with 22 passed and 1 skipped in the simulator suite and 135 passed and 1 skipped in the full suite. Both runs skipped the symlink fixture because local symlink creation was unavailable. The hard-link regression passed outside the sandbox.
+
+Proposed Module 5 covers a mock/cache LLM adapter and structured plan ingestion through the existing validator. Module 4 requires independent review before merging.
