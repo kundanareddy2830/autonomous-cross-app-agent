@@ -152,7 +152,10 @@ class Workflow(Schema):
                 reference = contract.reference
                 if not any(
                     item.artifact_id == reference.artifact_id
-                    and (not item.fields or set(reference.fields).issubset(item.fields))
+                    and (
+                        not item.fields
+                        or (reference.fields and set(reference.fields).issubset(item.fields))
+                    )
                     for item in references
                 ):
                     raise ValueError("dependency reference must match producer outputs and consumer inputs")
@@ -170,6 +173,11 @@ class Workflow(Schema):
         return self
 
 
+class ArtifactPresence(StrEnum):
+    PRESENT = "present"
+    MISSING = "missing"
+
+
 class Evidence(Schema):
     id: Identifier
     source: Identifier
@@ -179,11 +187,14 @@ class Evidence(Schema):
     observed_at: AwareDatetime
     fresh_until: AwareDatetime | None = None
     operation_id: Identifier | None = None
+    presence: ArtifactPresence = ArtifactPresence.PRESENT
 
     @model_validator(mode="after")
     def validate_freshness(self) -> Self:
         if self.fresh_until is not None and self.fresh_until < self.observed_at:
             raise ValueError("freshness deadline precedes observation")
+        if self.presence == ArtifactPresence.MISSING and self.observed_values:
+            raise ValueError("missing artifacts cannot have observed field values")
         return self
 
 

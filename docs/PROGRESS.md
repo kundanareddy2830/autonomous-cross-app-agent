@@ -19,3 +19,13 @@ Pending review: proposed interface decisions in DECISIONS.md. Module 2 is propos
 ## Initial Git publication preparation
 
 Configured the existing GitHub project as origin on local main. Clarified the product scope in README.md and verified ignore rules for the local environment, credentials, caches and generated outputs. Kept the supplied academic originals local. Re-ran the schema suite with 22 passing tests. Publishing the initial commit requires explicit approval.
+
+## December 1, 2026 — Module 2 ready for review
+
+Started `module-2-state` from `c2ce08e2421e3cb1466b1c01085ac609dafcc299` after checking local main, origin/main and GitHub main. The repository-local author identity was preserved.
+
+Added versioned SQLite runtime state, separate task status updates, evidence and decision history, artifact observations, and durable intent, dispatch, outcome and effect verification records. Checkpoints restore workflow snapshots while retaining the operation ledger. Restart inspection blocks tasks with unresolved dispatches. Whole-artifact validation now requires whole-object scope on both endpoints. Missing observations and field changes have explicit representations.
+
+Ran `.\.venv\Scripts\python.exe -m pytest -ra` from the repository root. All 38 tests passed in 3.33 seconds, including the 22 existing tests. `git diff --check` passed. No dependency installation was needed.
+
+Pending review: state store interfaces, phase transitions, and restart behavior. Changes are uncommitted. No push, merge, or Module 3 work was performed.
