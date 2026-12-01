@@ -60,3 +60,9 @@
 - Bind findings to canonical observed identity and full or scoped contents. Reject fabricated provenance, stale observations, conflicting contents, and mismatched output claims. Verify postconditions separately from transport outcomes.
 - Reconcile only the simulated Gmail send lifecycle in this module. Keep effect decisions distinct from observed postconditions and evaluator commit logs. Other ambiguous effects stay unresolved.
 - Add optional observation metadata without a SQLite migration. Add a read-only summary probe so postcondition checks can independently inspect a derived report.
+
+## Module 7
+
+- Persist application-owned argument bindings and external locators with each submitted workflow. The planner cannot set execution configuration. Reserve read-only probe tasks for trusted execution wiring.
+- Schedule the DAG deterministically and count every recorded action and probe against the durable call budget. Reserve budget and verify capability for independent read-back before dispatch. Require a separate application approval for irreversible operations.
+- Resume from durable intent and dispatch history. Re-observe prior results where possible, block unresolved effects, and decline redispatch or adaptive recovery. Keep transient execution events separate from durable tool and evidence records.

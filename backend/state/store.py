@@ -155,6 +155,11 @@ class StateStore:
     def set_validity_status(self, workflow_id: str, task_id: str, validity: ValidityStatus) -> Task:
         return self._update_task(workflow_id, task_id, validity=validity)
 
+    def set_task_state(
+        self, workflow_id: str, task_id: str, status: ExecutionStatus, validity: ValidityStatus,
+    ) -> Task:
+        return self._update_task(workflow_id, task_id, status=status, validity=validity)
+
     @staticmethod
     def _append_evidence(connection: sqlite3.Connection, workflow_id: str, evidence: Evidence) -> int:
         return _put_once(
