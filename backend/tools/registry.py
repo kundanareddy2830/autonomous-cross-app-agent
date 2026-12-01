@@ -16,6 +16,8 @@ class ToolSpec:
     risk: RiskClassification
     reversibility: ReversibilityClassification
     required_authorizations: frozenset[str] = frozenset()
+    description: str = ""
+    artifact_arguments: frozenset[str] = frozenset()
 
 
 class ToolRegistry:
@@ -33,10 +35,28 @@ class ToolRegistry:
                 raise ValueError("registry tool names must be nonempty and unique")
             if tool.argument_schema.model_config.get("extra") != "forbid":
                 raise ValueError("tool argument schemas must reject extra fields")
+            if not tool.artifact_arguments <= tool.argument_schema.model_fields.keys():
+                raise ValueError("artifact arguments must name declared tool fields")
             self._tools[tool.name] = tool
 
     def resolve(self, name: str) -> ToolSpec:
         return self._tools[name]
+
+    def specifications(self) -> tuple[ToolSpec, ...]:
+        return tuple(self._tools[name] for name in sorted(self._tools))
+
+    def predicate_names(self) -> tuple[str, ...]:
+        return tuple(sorted(self._predicates))
+
+    def for_planning(
+        self, grants: frozenset[str], *, allowed_tools: frozenset[str] | None = None,
+    ) -> "ToolRegistry":
+        return ToolRegistry(
+            (spec for spec in self.specifications()
+             if spec.required_authorizations <= grants
+             and (allowed_tools is None or spec.name in allowed_tools)),
+            predicates=self._predicates, predicate_dependencies=self._predicate_dependencies,
+        )
 
     def supports_predicate(self, name: str) -> bool:
         return name in self._predicates

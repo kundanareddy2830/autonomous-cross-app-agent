@@ -46,3 +46,10 @@
 - Use stable creation keys and provider IDs. Use expected revisions for object replacements and removals. A Gmail send is irreversible and keyed to a pre-existing draft. Simulator receipts model same-key replay within a world without promising exactly-once execution.
 - Keep fault controls and commit truth in the evaluator harness. No benchmark scheduler, scoring, live API, credentials, or general code execution is part of this module.
 - Simulate whole-sheet row replacement, bounded text documents and messages, event lifecycle, and a fixed CSV report summary. The demonstration uses explicit sequential tool calls.
+
+## Module 5
+
+- Keep plan generation separate from execution authorization and persistence. Restrict both the prompt tool list and Module 3 validation to the same application-granted catalog and optional tool allowlist.
+- Require planner-proposed external artifacts to match application-supplied input scopes. Annotate simulator tool arguments that carry artifact IDs so a plan cannot omit their declared inputs or producer contracts.
+- Use bounded validation repair with structured diagnostics. Abort on provider errors. Return token counters and fingerprints in reproducible attempt records when available.
+- Default to offline mock use. A hosted adapter is explicitly selected and configured through process environment variables. The offline example uses literal arguments and scripted branching; symbolic argument substitution is deferred.
