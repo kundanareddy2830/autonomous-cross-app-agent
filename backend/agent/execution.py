@@ -14,7 +14,8 @@ from backend.environments.simulated.runtime import SimulatorRuntime
 from backend.environments.simulated.world import provider_id
 from backend.state.records import AttemptRecord, EffectVerification, confirmed_no_effect, selected_task_attempt
 from backend.state.schemas import (
-    ArtifactLocator, ArtifactPresence, ArtifactReference, DependencyBasis, Evidence, ExecutionSetup, ExecutionStatus,
+    ArtifactLocator, ArtifactPresence, ArtifactReference, DependencyBasis, DispatchRole, Evidence, ExecutionSetup,
+    ExecutionStatus,
     OperationIdentity, RecoveryStrategy, ReversibilityClassification, RiskClassification,
     Task, ToolOutcomeStatus, ToolRequest,
     ValidityStatus, Workflow,
@@ -183,6 +184,7 @@ class WorkflowExecutor:
         if decision is None or decision.task_ids != (task_id,) or decision.state_signature is None:
             raise ValueError("recovery requires a persisted single-task decision")
         run = _Run(self, snapshot)
+        run.in_recovery = True
         task = run.tasks.get(task_id)
         if task is None or task_id not in run.order:
             raise ValueError("recovery target must be a planned task")
@@ -198,6 +200,7 @@ class WorkflowExecutor:
 class _Run:
     def __init__(self, executor: WorkflowExecutor, workflow: Workflow) -> None:
         self._executor = executor
+        self.in_recovery = False
         self.store = executor._store
         self.runtime = executor._runtime
         self.verifier = executor._verifier
@@ -242,7 +245,11 @@ class _Run:
         if previous is None:
             if identity.attempt != 1:
                 raise _Blocked("missing_retry_intent")
-            request = self.runtime.prepare_intent(first, tool, arguments)
+            if task_id != owner:
+                role = DispatchRole.RECOVERY_PROBE if self.in_recovery else DispatchRole.VERIFICATION
+            else:
+                role = DispatchRole.RECOVERY_ACTION if self.in_recovery else DispatchRole.PRIMARY
+            request = self.runtime.prepare_intent(first, tool, arguments, role=role)
             self.intents[operation_id] = request
         elif (previous.operation, previous.tool, previous.arguments) == (first, tool, arguments):
             request = previous.model_copy(update={"operation": identity})

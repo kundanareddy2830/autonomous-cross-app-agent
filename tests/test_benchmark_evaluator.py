@@ -6,11 +6,16 @@ from pydantic import ValidationError
 
 from backend.environments.simulated.catalog import simulator_registry
 from backend.environments.simulated.runtime import EffectRecord
-from backend.state.schemas import ArtifactLocator, ExecutionBudget, ExecutionSetup, OperationIdentity, ToolOutcomeStatus
+from backend.state.records import AttemptRecord
+from backend.state.schemas import (
+    ArtifactLocator, DispatchRole, ExecutionBudget, ExecutionSetup, OperationIdentity, ToolOutcome,
+    ToolOutcomeStatus, ToolRequest,
+)
 from benchmarks.evaluator import Boundary, EvidenceSample, evaluate
-from benchmarks.runner import Driver, run_experiment, write_results
+from benchmarks.runner import Driver, comparability_issues, run_experiment, write_results
 from benchmarks.scenarios import (
-    AllowedEffect, ArtifactCriterion, FaultSchedule, FaultType, Phase, ProbeSpec, Scenario, ScheduledFault, Trigger,
+    AllowedEffect, ArtifactCriterion, FaultSchedule, FaultType, Phase, ProbeSpec, Scenario, ScheduledFault,
+    TaskCriterion, Trigger,
 )
 from experiments.fault_demo import MEETING_ID, REPORT, changed_report_scenario, execute, recover, run_demo
 from experiments.recovery_demo import review_plan
@@ -35,6 +40,8 @@ def test_seeded_replay_and_exports_are_reproducible(tmp_path):
     assert one.metrics.retained_valid_progress == 2
     assert one.metrics.retained_progress_rate == pytest.approx(2 / 3)
     assert one.metrics.tool_calls == 15
+    assert (one.metrics.primary_action_calls, one.metrics.runtime_verification_calls,
+            one.metrics.standardized_probe_calls, one.metrics.recovery_calls) == (3, 7, 1, 4)
     assert one.metrics.post_disruption_tool_calls == 5
     assert one.metrics.evidence_accuracy == 1.0
     assert one.metrics.calibration_brier_score is None
@@ -215,3 +222,65 @@ def test_fault_after_recovery_boundary_does_not_invent_recovery_eligibility(tmp_
     result = fixture_run(tmp_path, scenario)
     assert result.metrics.end_to_end_success
     assert result.metrics.recovery_success is None
+
+
+@pytest.mark.parametrize("role,retained", [(DispatchRole.RECOVERY_PROBE, 1), (DispatchRole.RECOVERY_ACTION, 0)])
+def test_retention_uses_explicit_primary_action_role_even_for_the_same_read_tool(role, retained):
+    from datetime import UTC, datetime
+
+    criterion = ArtifactCriterion(app="drive", object_id=REPORT)
+    scenario = Scenario(id="retention", seed=0, goal=(criterion,),
+                        tasks=(TaskCriterion(task_id="read", final=(criterion,)),))
+    truth = {"objects": {REPORT: {"app": "drive", "version": 1, "fields": {}}}, "files": {}}
+
+    def attempt(name, purpose):
+        op = OperationIdentity(workflow_id="run", task_id="read", logical_operation_id=name, attempt=1)
+        return AttemptRecord(
+            request=ToolRequest(operation=op, tool="drive.read", role=purpose),
+            dispatched_at=datetime.now(UTC),
+            outcome=ToolOutcome(operation=op, status=ToolOutcomeStatus.REPORTED_SUCCESS),
+        )
+
+    first = attempt("initial", DispatchRole.PRIMARY)
+    later = attempt("additional", role)
+    metrics = evaluate(scenario, final=Boundary(truth, (first, later)), at_disruption=Boundary(truth, (first,)),
+                       before_recovery=truth, effects=(), evidence=(), interventions=0)
+    assert metrics.retained_valid_progress == retained
+    assert metrics.primary_action_calls + metrics.runtime_verification_calls + metrics.standardized_probe_calls + metrics.recovery_calls == metrics.tool_calls == 2
+    assert metrics.recovery_success is None
+
+
+def test_matching_configuration_with_different_fired_faults_is_flagged(tmp_path):
+    scenario = Scenario(
+        id="pair", seed=0, goal=(ArtifactCriterion(app="drive", object_id=REPORT),),
+        faults=(ScheduledFault(id="meeting", kind="transient", trigger=Trigger(phase="before_action", task_id="meeting")),),
+    )
+    one = fixture_run(tmp_path, scenario)
+    two = fixture_run(tmp_path, scenario, Driver("no-dispatch-test", lambda context: None))
+    assert one.configuration_sha256 == two.configuration_sha256
+    assert comparability_issues(one, two) == ("fired_fault_mismatch",)
+    assert two.metrics.recovery_success is None
+
+
+def test_standard_and_recovery_probes_share_the_durable_budget(tmp_path):
+    def recovery_probe(context):
+        for index in range(2):
+            operation = OperationIdentity(
+                workflow_id=context.workflow_id, task_id="__probe-drive",
+                logical_operation_id=f"extra:{index}", attempt=1,
+            )
+            request = context.runtime.prepare_intent(
+                operation, "drive.read", {"object_id": REPORT}, role=DispatchRole.RECOVERY_PROBE,
+            )
+            if index == 0:
+                context.runtime.execute(request)
+            else:
+                with pytest.raises(ValueError, match="tool call budget exhausted"):
+                    context.runtime.execute(request)
+
+    scenario = Scenario(id="shared-budget", seed=0, goal=(ArtifactCriterion(app="drive", object_id=REPORT),),
+                        verification_probes=(ProbeSpec(app="drive", object_id=REPORT),))
+    result = fixture_run(tmp_path, scenario, Driver("budget", lambda context: None, recovery_probe),
+                         budget=ExecutionBudget(max_tool_calls=2))
+    assert result.metrics.standardized_probe_calls == result.metrics.recovery_calls == 1
+    assert result.metrics.tool_calls == 2

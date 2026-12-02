@@ -12,7 +12,7 @@ from tempfile import mkdtemp
 from pydantic import JsonValue
 
 from backend.state.schemas import (
-    Artifact, ArtifactPresence, ArtifactReference, Evidence, ObservedArtifactIdentity, OperationIdentity,
+    Artifact, ArtifactPresence, ArtifactReference, DispatchRole, Evidence, ObservedArtifactIdentity, OperationIdentity,
     RiskClassification, ToolOutcome, ToolOutcomeStatus, ToolRequest,
 )
 from backend.state.store import StateStore
@@ -97,14 +97,21 @@ class SimulatorRuntime:
 
     def prepare_intent(
         self, operation: OperationIdentity, tool: str, arguments: dict[str, JsonValue],
+        *, role: DispatchRole = DispatchRole.PRIMARY,
     ) -> ToolRequest:
         spec, args = self._check(operation, tool, arguments)
-        request = ToolRequest(operation=operation, tool=tool, arguments=args, effect_target=_effect_target(spec, args))
+        request = ToolRequest(
+            operation=operation, tool=tool, arguments=args, effect_target=_effect_target(spec, args), role=role,
+        )
         self.__store.record_intent(request)
         return request
 
     def execute(self, request: ToolRequest) -> AdapterResult:
         spec, args = self._check(request.operation, request.tool, request.arguments)
+        if request.role in (DispatchRole.VERIFICATION, DispatchRole.STANDARD_PROBE, DispatchRole.RECOVERY_PROBE) and (
+            spec.tool.risk is not RiskClassification.READ_ONLY
+        ):
+            raise ValueError("verification dispatch must use a read-only tool")
         if request.effect_target != _effect_target(spec, args):
             raise ValueError("effect target must match the simulator's canonical target")
         if request.arguments != args:

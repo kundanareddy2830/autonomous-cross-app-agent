@@ -13,7 +13,7 @@ from backend.agent.execution import WorkflowExecutor
 from backend.agent.plans import ValidatedPlan
 from backend.environments.simulated.runtime import AdapterResult, EffectRecord, FaultKind, SimulatorHarness, SimulatorRuntime
 from backend.environments.simulated.world import fingerprint, provider_id
-from backend.state.schemas import ExecutionSetup, Identifier, OperationIdentity, RecoveryStrategy, Schema
+from backend.state.schemas import DispatchRole, ExecutionSetup, Identifier, OperationIdentity, RecoveryStrategy, Schema
 from backend.state.store import StateStore
 from backend.verification.runtime import RuntimeVerifier, authorize_simulated_effect
 
@@ -59,6 +59,19 @@ class ExperimentResult(Schema):
     evidence: tuple[EvidenceSample, ...]
     standard_probes_attempted: int = Field(ge=0)
     standard_probes_configured: int = Field(ge=0)
+
+
+def comparability_issues(left: ExperimentResult, right: ExperimentResult) -> tuple[str, ...]:
+    issues = []
+    if left.configuration_sha256 != right.configuration_sha256:
+        issues.append("configuration_mismatch")
+    if tuple(item.fault_id for item in left.faults if item.applied) != tuple(
+        item.fault_id for item in right.faults if item.applied
+    ):
+        issues.append("fired_fault_mismatch")
+    if left.standard_probes_attempted != right.standard_probes_attempted:
+        issues.append("standardized_probe_count_mismatch")
+    return tuple(issues)
 
 
 class _RunObserver:
@@ -150,7 +163,7 @@ def run_experiment(
             logical_operation_id=f"benchmark-probe:{index}", attempt=1,
         )
         args = {"path": probe.path} if probe.path is not None else {"object_id": probe.object_id}
-        runtime.execute(runtime.prepare_intent(operation, tool, args))
+        runtime.execute(runtime.prepare_intent(operation, tool, args, role=DispatchRole.STANDARD_PROBE))
         probes_attempted += 1
     before_recovery = observer.harness.evaluator_snapshot() if observer.disruption is not None else None
     if driver.recover is not None:

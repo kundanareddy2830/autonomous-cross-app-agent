@@ -9,7 +9,7 @@ from backend.environments.simulated.catalog import CATALOG
 from backend.environments.simulated.runtime import EffectRecord
 from backend.environments.simulated.world import fingerprint, provider_id
 from backend.state.records import AttemptRecord
-from backend.state.schemas import ArtifactPresence, Evidence, RiskClassification, Schema
+from backend.state.schemas import ArtifactPresence, DispatchRole, Evidence, RiskClassification, Schema
 
 from .scenarios import ArtifactCriterion, Scenario
 
@@ -45,6 +45,10 @@ class RunMetrics(Schema):
     retained_progress_rate: float | None
     interventions: int
     tool_calls: int
+    primary_action_calls: int
+    runtime_verification_calls: int
+    standardized_probe_calls: int
+    recovery_calls: int
     tool_calls_per_satisfied_task: float | None
     post_disruption_tool_calls: int | None
     evidence_records: int
@@ -106,6 +110,10 @@ def _fraction(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
 
 
+def _is_task_action(attempt: AttemptRecord) -> bool:
+    return attempt.request.role in (DispatchRole.PRIMARY, DispatchRole.RECOVERY_ACTION)
+
+
 def evaluate(
     scenario: Scenario, *, final: Boundary, at_disruption: Boundary | None, before_recovery: Snapshot | None,
     effects: tuple[EffectRecord, ...], evidence: tuple[EvidenceSample, ...], interventions: int,
@@ -115,9 +123,10 @@ def evaluate(
     eligible_retention: set[str] = set()
     retained: set[str] = set()
     if at_disruption is not None:
-        prior_counts = Counter(item.request.operation.task_id for item in at_disruption.attempts)
-        final_counts = Counter(item.request.operation.task_id for item in final.attempts)
-        prior_responses = {item.request.operation.task_id for item in at_disruption.attempts if item.outcome is not None}
+        prior_counts = Counter(item.request.operation.task_id for item in at_disruption.attempts if _is_task_action(item))
+        final_counts = Counter(item.request.operation.task_id for item in final.attempts if _is_task_action(item))
+        prior_responses = {item.request.operation.task_id for item in at_disruption.attempts
+                           if _is_task_action(item) and item.outcome is not None}
         eligible_retention = {
             item.task_id for item in scenario.tasks if item.task_id in prior_responses and satisfies(
                 at_disruption.snapshot, item.before_disruption or item.final,
@@ -137,6 +146,10 @@ def evaluate(
     scored = [item.correct for item in evidence if item.correct is not None]
     correct = sum(scored)
     calls = len(final.attempts)
+    buckets = Counter(
+        DispatchRole.RECOVERY_ACTION if item.request.role is DispatchRole.PRIMARY and item.request.operation.attempt > 1
+        else item.request.role for item in final.attempts
+    )
     return RunMetrics(
         end_to_end_success=succeeded, satisfied_tasks=len(satisfied), task_criteria_count=len(scenario.tasks),
         task_success_rate=_fraction(len(satisfied), len(scenario.tasks)),
@@ -151,6 +164,10 @@ def evaluate(
         valid_progress_at_disruption=len(eligible_retention), retained_valid_progress=len(retained),
         retained_progress_rate=_fraction(len(retained), len(eligible_retention)), interventions=interventions,
         tool_calls=calls, tool_calls_per_satisfied_task=_fraction(calls, len(satisfied)),
+        primary_action_calls=buckets[DispatchRole.PRIMARY],
+        runtime_verification_calls=buckets[DispatchRole.VERIFICATION],
+        standardized_probe_calls=buckets[DispatchRole.STANDARD_PROBE],
+        recovery_calls=buckets[DispatchRole.RECOVERY_ACTION] + buckets[DispatchRole.RECOVERY_PROBE],
         post_disruption_tool_calls=calls - len(at_disruption.attempts) if at_disruption is not None else None,
         evidence_records=len(evidence), evidence_scored=len(scored), evidence_correct=correct,
         evidence_accuracy=_fraction(correct, len(scored)),

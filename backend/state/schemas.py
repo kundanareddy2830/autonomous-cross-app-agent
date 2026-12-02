@@ -304,11 +304,20 @@ class OperationIdentity(Schema):
     idempotency_key: Identifier | None = None
 
 
+class DispatchRole(StrEnum):
+    PRIMARY = "primary"
+    VERIFICATION = "verification"
+    STANDARD_PROBE = "standard_probe"
+    RECOVERY_ACTION = "recovery_action"
+    RECOVERY_PROBE = "recovery_probe"
+
+
 class ToolRequest(Schema):
     operation: OperationIdentity
     tool: Identifier
     arguments: dict[Identifier, JsonValue] = Field(default_factory=dict)
     effect_target: Identifier | None = None
+    role: DispatchRole = DispatchRole.PRIMARY
 
 
 class ToolOutcomeStatus(StrEnum):
