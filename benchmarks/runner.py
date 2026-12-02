@@ -9,15 +9,17 @@ from tempfile import mkdtemp
 
 from pydantic import Field
 
-from backend.agent.execution import WorkflowExecutor
+from backend.agent.execution import ExecutionResult, WorkflowExecutor
 from backend.agent.plans import ValidatedPlan
 from backend.environments.simulated.runtime import AdapterResult, EffectRecord, FaultKind, SimulatorHarness, SimulatorRuntime
 from backend.environments.simulated.world import fingerprint, provider_id
 from backend.state.schemas import DispatchRole, ExecutionSetup, Identifier, OperationIdentity, RecoveryStrategy, Schema
 from backend.state.store import StateStore
+from backend.tools.registry import ToolRegistry
+from backend.verification.checks import PredicateRule
 from backend.verification.runtime import RuntimeVerifier, authorize_simulated_effect
 
-from .evaluator import Boundary, EvidenceSample, RunMetrics, evaluate, score_evidence
+from .evaluator import Boundary, EvidenceSample, RunMetrics, evaluate, satisfies, score_evidence
 from .scenarios import CheckpointName, FaultSchedule, FaultType, Phase, Scenario
 
 
@@ -28,6 +30,7 @@ class AgentContext:
     runtime: SimulatorRuntime
     store: StateStore
     verifier: RuntimeVerifier
+    registry: ToolRegistry | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,11 @@ class ExperimentResult(Schema):
     evidence: tuple[EvidenceSample, ...]
     standard_probes_attempted: int = Field(ge=0)
     standard_probes_configured: int = Field(ge=0)
+    standard_probe_outcomes: tuple[tuple[str, int], ...] = ()
+    unmet_goal_criteria: tuple[int, ...] = ()
+    task_diagnostics: tuple[tuple[str, str, str, tuple[str, ...]], ...] = ()
+    initial_execution_events: tuple[tuple[str, str, str], ...] = ()
+    recovery_trace: tuple[tuple[str, tuple[str, ...], str], ...] = ()
 
 
 def comparability_issues(left: ExperimentResult, right: ExperimentResult) -> tuple[str, ...]:
@@ -71,6 +79,12 @@ def comparability_issues(left: ExperimentResult, right: ExperimentResult) -> tup
         issues.append("fired_fault_mismatch")
     if left.standard_probes_attempted != right.standard_probes_attempted:
         issues.append("standardized_probe_count_mismatch")
+    elif left.standard_probe_outcomes != right.standard_probe_outcomes:
+        issues.append("standardized_probe_delivery_mismatch")
+    if "fired_fault_mismatch" not in issues and tuple(
+        (item.phase, item.checkpoint, item.operation) for item in left.faults if item.applied
+    ) != tuple((item.phase, item.checkpoint, item.operation) for item in right.faults if item.applied):
+        issues.append("fault_boundary_mismatch")
     return tuple(issues)
 
 
@@ -132,6 +146,8 @@ def run_experiment(
     directory: Path, scenario: Scenario, plan: ValidatedPlan, setup: ExecutionSetup,
     driver: Driver, *, grants: frozenset[str],
     approved_irreversible_tasks: frozenset[str] = frozenset(),
+    predicates: dict[str, PredicateRule] | None = None,
+    registry: ToolRegistry | None = None,
 ) -> ExperimentResult:
     task_ids = {item.id for item in plan.workflow.tasks}
     if not approved_irreversible_tasks <= task_ids:
@@ -149,20 +165,21 @@ def run_experiment(
     store = StateStore(root / "runtime.sqlite", effect_verifier=authorize_simulated_effect)
     workflow_id = plan.workflow.id
     observer = _RunObserver(scenario, store, workflow_id, root)
-    verifier = RuntimeVerifier()
+    verifier = RuntimeVerifier(predicates)
     runtime = observer.harness.runtime(store, grants=grants)
     executor = WorkflowExecutor(
         store, runtime, verifier,
         approve_irreversible=lambda task, args: approvals.get(task.id) == (task.tool, args),
     )
     executor.submit(plan, setup=setup)
-    context = AgentContext(workflow_id, executor, runtime, store, verifier)
+    context = AgentContext(workflow_id, executor, runtime, store, verifier, registry)
 
     observer.checkpoint(CheckpointName.BEFORE_EXECUTION)
-    driver.execute(context)
+    execution = driver.execute(context)
     observer.checkpoint(CheckpointName.AFTER_EXECUTION)
     observer.checkpoint(CheckpointName.BEFORE_RECOVERY)
     probes_attempted = 0
+    probe_outcomes = []
     for index, probe in enumerate(scenario.verification_probes, start=1):
         if len(store.attempt_history(workflow_id)) >= plan.workflow.budget.max_tool_calls:
             break
@@ -173,7 +190,8 @@ def run_experiment(
             logical_operation_id=f"benchmark-probe:{index}", attempt=1,
         )
         args = {"path": probe.path} if probe.path is not None else {"object_id": probe.object_id}
-        runtime.execute(runtime.prepare_intent(operation, tool, args, role=DispatchRole.STANDARD_PROBE))
+        outcome = runtime.execute(runtime.prepare_intent(operation, tool, args, role=DispatchRole.STANDARD_PROBE))
+        probe_outcomes.append((outcome.outcome.status.value, len(outcome.outcome.observations)))
         probes_attempted += 1
     before_recovery = observer.harness.evaluator_snapshot() if observer.disruption is not None else None
     if driver.recover is not None:
@@ -183,10 +201,8 @@ def run_experiment(
     final = observer.boundary()
     effects = observer.harness.evaluator_effects()
     evidence = tuple(observer.evidence)
-    interventions = sum(
-        item.decision.strategy is RecoveryStrategy.HUMAN_INTERVENTION
-        for item in store.decision_history(workflow_id)
-    )
+    decisions = tuple(item.decision for item in store.decision_history(workflow_id))
+    interventions = sum(item.strategy is RecoveryStrategy.HUMAN_INTERVENTION for item in decisions)
     metrics = evaluate(
         scenario, final=final, at_disruption=observer.disruption, before_recovery=before_recovery,
         effects=effects, evidence=evidence, interventions=interventions,
@@ -195,6 +211,8 @@ def run_experiment(
         "scenario": scenario.model_dump(mode="json"), "workflow": plan.workflow.model_dump(mode="json"),
         "setup": setup.model_dump(mode="json"), "grants": sorted(grants),
         "approved_irreversible_tasks": sorted(approved_irreversible_tasks),
+        "predicate_scopes": {name: sorted(rule.fields) if rule.fields is not None else None
+                             for name, rule in (predicates or {}).items()},
     })
     triggered = {item.fault_id for item in observer.events if item.applied}
     return ExperimentResult(
@@ -203,6 +221,17 @@ def run_experiment(
         unfired_fault_ids=tuple(item.id for item in scenario.faults if item.id not in triggered),
         effects=effects, evidence=evidence,
         standard_probes_attempted=probes_attempted, standard_probes_configured=len(scenario.verification_probes),
+        standard_probe_outcomes=tuple(probe_outcomes),
+        unmet_goal_criteria=tuple(index for index, goal in enumerate(scenario.goal) if not satisfies(final.snapshot, (goal,))),
+        task_diagnostics=tuple(
+            (task.id, task.status.value, task.validity.value,
+             task.validity_assessment.reasons if task.validity_assessment else ())
+            for task in store.load_workflow(workflow_id).tasks if task.id in task_ids
+        ),
+        initial_execution_events=tuple(
+            (event.task_id, event.phase, event.code) for event in execution.events
+        ) if isinstance(execution, ExecutionResult) else (),
+        recovery_trace=tuple((item.strategy.value, item.task_ids, item.rationale) for item in decisions),
     )
 
 

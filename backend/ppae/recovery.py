@@ -71,10 +71,14 @@ def _may_verify(attempt: AttemptRecord | None) -> bool:
 
 
 class RecoveryController:
-    def __init__(self, store: StateStore, analyzer: ValidityAnalyzer, executor: WorkflowExecutor) -> None:
+    def __init__(
+        self, store: StateStore, analyzer: ValidityAnalyzer, executor: WorkflowExecutor, *,
+        adaptive_selection: bool = True,
+    ) -> None:
         self._store = store
         self._analyzer = analyzer
         self._executor = executor
+        self._adaptive_selection = adaptive_selection
 
     def candidates(self, report: ValidityReport) -> tuple[RecoveryCandidate, ...]:
         workflow = self._store.load_workflow(report.workflow_id)
@@ -197,7 +201,10 @@ class RecoveryController:
                 candidate = RecoveryCandidate(Strategy.CONTINUE, (), RecoveryCost(0, 0, 0), True, reason)
                 break
             candidates = self.candidates(report)
-            chosen = select_candidate(candidates)
+            chosen = (
+                select_candidate(candidates) if self._adaptive_selection
+                else next((item for item in candidates if item.feasible), None)
+            )
             if chosen is None:
                 blockers = {item.reason for item in candidates}
                 reason = next((code for code in (

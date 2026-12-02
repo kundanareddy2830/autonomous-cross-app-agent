@@ -6,6 +6,8 @@ from pathlib import Path
 
 from backend.agent.plans import ValidatedPlan
 from backend.state.schemas import ExecutionSetup, Identifier, Schema
+from backend.tools.registry import ToolRegistry
+from backend.verification.checks import PredicateRule
 from benchmarks.runner import Driver, ExperimentResult, comparability_issues, run_experiment
 from benchmarks.scenarios import Scenario
 
@@ -65,6 +67,8 @@ def run_paired(
     directory: Path, scenarios: tuple[Scenario, ...], plan: ValidatedPlan, setup: ExecutionSetup, *,
     grants: frozenset[str], approved_irreversible_tasks: frozenset[str] = frozenset(),
     baselines: tuple[Baseline, ...] = BASELINES,
+    predicates: dict[str, PredicateRule] | None = None,
+    registry: ToolRegistry | None = None,
 ) -> tuple[PairedCase, ...]:
     ids = {item.id for item in baselines}
     if len(ids) != len(baselines) or not any(item.id == "P1" and item.execute is not None for item in baselines):
@@ -78,7 +82,8 @@ def run_paired(
             if baseline.execute is None else BaselineRun(
                 baseline=baseline.id, result=run_experiment(
                     directory, scenario, plan, setup, Driver(baseline.id, baseline.execute, baseline.recover),
-                    grants=grants, approved_irreversible_tasks=approved_irreversible_tasks,
+                    grants=grants, approved_irreversible_tasks=approved_irreversible_tasks, predicates=predicates,
+                    registry=registry,
                 ),
             )
             for baseline in baselines

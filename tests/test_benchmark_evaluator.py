@@ -73,7 +73,7 @@ def test_alternative_callbacks_share_configuration_and_cannot_supply_their_own_s
     assert stopped.configuration_sha256 == resumed.configuration_sha256
     assert stopped.faults == resumed.faults
     assert stopped.standard_probes_attempted == resumed.standard_probes_attempted == 1
-    assert set(context_fields) == {"workflow_id", "runtime", "store", "executor", "verifier"}
+    assert set(context_fields) == {"workflow_id", "runtime", "store", "executor", "verifier", "registry"}
     assert not stopped.metrics.end_to_end_success
     assert stopped.metrics.recovery_success is False and resumed.metrics.recovery_success is True
     assert stopped.metrics.tool_calls == 11
