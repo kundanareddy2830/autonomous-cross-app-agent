@@ -12,10 +12,11 @@ from backend.agent.plans import ValidatedPlan
 from backend.environments.simulated.catalog import simulator_registry
 from backend.environments.simulated.runtime import SimulatorRuntime
 from backend.environments.simulated.world import provider_id
-from backend.state.records import AttemptRecord, EffectVerification
+from backend.state.records import AttemptRecord, EffectVerification, confirmed_no_effect, selected_task_attempt
 from backend.state.schemas import (
     ArtifactLocator, ArtifactPresence, ArtifactReference, DependencyBasis, Evidence, ExecutionSetup, ExecutionStatus,
-    OperationIdentity, ReversibilityClassification, Task, ToolOutcomeStatus, ToolRequest,
+    OperationIdentity, RecoveryStrategy, ReversibilityClassification, RiskClassification,
+    Task, ToolOutcomeStatus, ToolRequest,
     ValidityStatus, Workflow,
 )
 from backend.state.store import StateStore
@@ -79,6 +80,24 @@ def _output_location(tool: str, arguments: dict[str, JsonValue]) -> ArtifactLoca
     raise _Blocked("unsupported_output")
 
 
+def recovery_locations(task: Task, attempt: AttemptRecord | None) -> tuple[ArtifactLocator, ...]:
+    output = None
+    if attempt is not None:
+        try:
+            output = _output_location(attempt.request.tool, attempt.request.arguments)
+        except _Blocked:
+            pass
+    if attempt is not None and (attempt.outcome is None or attempt.outcome.status is ToolOutcomeStatus.UNKNOWN):
+        return (output,) if output is not None else ()
+    locations = [
+        ArtifactLocator(app=basis.app, object_id=basis.object_id)
+        for basis in task.input_basis or () if basis.app != "files"
+    ]
+    if output is not None:
+        locations.append(output)
+    return tuple(dict.fromkeys(locations))
+
+
 class WorkflowExecutor:
     def __init__(
         self, store: StateStore, runtime: SimulatorRuntime, verifier: RuntimeVerifier, *,
@@ -102,6 +121,7 @@ class WorkflowExecutor:
                 or task.validity is not ValidityStatus.UNCERTAIN
                 or task.input_basis is not None or task.output_evidence_id is not None
                 or task.validity_assessment is not None
+                or task.active_recovery_operation is not None
             ):
                 raise ValueError("execution requires a fresh validated workflow")
         external = {item.object_id: item for item in setup.external_artifacts}
@@ -146,6 +166,34 @@ class WorkflowExecutor:
             raise ValueError("workflow was not submitted to the executor")
         return _Run(self, snapshot).execute()
 
+    def permits(self, *tools: str) -> bool:
+        try:
+            for tool in tools:
+                self._runtime.require_capability(tool)
+        except (PermissionError, ValueError):
+            return False
+        return True
+
+    def recover_step(self, workflow_id: str, task_id: str, decision_sequence: int) -> ExecutionResult:
+        snapshot = self._store.load_workflow(workflow_id)
+        if snapshot.execution_setup is None:
+            raise ValueError("workflow was not submitted to the executor")
+        history = self._store.decision_history(workflow_id)
+        decision = history[-1].decision if history and history[-1].sequence == decision_sequence else None
+        if decision is None or decision.task_ids != (task_id,) or decision.state_signature is None:
+            raise ValueError("recovery requires a persisted single-task decision")
+        run = _Run(self, snapshot)
+        task = run.tasks.get(task_id)
+        if task is None or task_id not in run.order:
+            raise ValueError("recovery target must be a planned task")
+        prior = tuple(item for item in run.attempts if item.request.operation.task_id == task_id)
+        attempt = selected_task_attempt(task, prior)
+        supporting = (attempt.request.operation,) if attempt is not None else ()
+        if supporting != decision.supporting_operations:
+            raise ValueError("recovery decision no longer matches the active attempt")
+        run.recover(task_id, decision.strategy, decision_sequence)
+        return run.result()
+
 
 class _Run:
     def __init__(self, executor: WorkflowExecutor, workflow: Workflow) -> None:
@@ -181,19 +229,23 @@ class _Run:
 
     def _dispatch(
         self, task_id: str, operation_id: str, tool: str, arguments: dict[str, JsonValue], owner: str,
+        *, identity: OperationIdentity | None = None,
     ) -> AttemptRecord:
         if self.calls >= self.workflow.budget.max_tool_calls:
             raise _Blocked("tool_call_budget_exhausted")
-        identity = OperationIdentity(
+        identity = identity or OperationIdentity(
             workflow_id=self.workflow.id, task_id=task_id, logical_operation_id=operation_id, attempt=1,
             idempotency_key=operation_id,
         )
         previous = self.intents.get(operation_id)
+        first = identity.model_copy(update={"attempt": 1})
         if previous is None:
-            request = self.runtime.prepare_intent(identity, tool, arguments)
+            if identity.attempt != 1:
+                raise _Blocked("missing_retry_intent")
+            request = self.runtime.prepare_intent(first, tool, arguments)
             self.intents[operation_id] = request
-        elif (previous.operation, previous.tool, previous.arguments) == (identity, tool, arguments):
-            request = previous
+        elif (previous.operation, previous.tool, previous.arguments) == (first, tool, arguments):
+            request = previous.model_copy(update={"operation": identity})
         else:
             raise _Blocked("durable_intent_mismatch")
         self.runtime.execute(request)
@@ -353,10 +405,12 @@ class _Run:
     def _run_task(self, task: Task) -> None:
         prior = tuple(item for item in self.attempts if item.request.operation.task_id == task.id)
         self.tasks[task.id] = task.model_copy(update={"status": ExecutionStatus.PENDING})
-        if prior:
-            original = prior[0]
-            if len(prior) != 1 or original.request.operation.logical_operation_id != f"exec:{task.id}":
-                raise _Blocked("unexpected_attempt_history")
+        original = selected_task_attempt(task, prior)
+        if task.active_recovery_operation is not None and original is None:
+            raise _Blocked("recovery_dispatch_pending")
+        if prior and original is None:
+            raise _Blocked("unexpected_attempt_history")
+        if original is not None:
             may_be_complete = (
                 original.outcome is not None and original.outcome.status is ToolOutcomeStatus.REPORTED_SUCCESS
             ) or (original.verification is not None and original.verification.status is EffectVerification.APPLIED)
@@ -369,6 +423,13 @@ class _Run:
             return
 
         args, basis = self._input_arguments(task)
+        self._authorize_action(task, args)
+        self.tasks[task.id] = self.store.begin_task(self.workflow.id, task.id, basis)
+        self._event(task.id, ExecutionStatus.RUNNING.value, "authorized")
+        attempt = self._dispatch(task.id, f"exec:{task.id}", task.tool, args, task.id)
+        self._verify(task, attempt)
+
+    def _authorize_action(self, task: Task, args: dict[str, JsonValue]) -> None:
         spec = self.registry.resolve(task.tool)
         if (task.risk, task.reversibility) != (spec.risk, spec.reversibility):
             raise _Blocked("untrusted_tool_classification")
@@ -387,25 +448,123 @@ class _Run:
             approve is None or approve(task, deepcopy(args)) is not True
         ):
             raise _Blocked("irreversible_action_requires_approval")
-        self.tasks[task.id] = self.store.begin_task(self.workflow.id, task.id, basis)
-        self._event(task.id, ExecutionStatus.RUNNING.value, "authorized")
-        attempt = self._dispatch(task.id, f"exec:{task.id}", task.tool, args, task.id)
-        self._verify(task, attempt)
+
+    def _recover_one(self, task: Task, strategy: RecoveryStrategy, sequence: int) -> None:
+        prior = tuple(item for item in self.attempts if item.request.operation.task_id == task.id)
+        attempt = selected_task_attempt(task, prior)
+        if strategy is RecoveryStrategy.PROBE:
+            for location in recovery_locations(task, attempt):
+                self._probe(task.id, location)
+            if attempt is not None and attempt.request.tool == "gmail.send" and attempt.verification is None:
+                finding = self.verifier.reconcile_effect(self.store, attempt.request.operation, as_of=_now())
+                if finding is not None:
+                    self._event(task.id, "reconciliation", finding.value, task.tool)
+            return
+
+        pending = task.active_recovery_operation if attempt is None else None
+        if task.reversibility is ReversibilityClassification.IRREVERSIBLE and not (
+            strategy is RecoveryStrategy.CONTINUE and attempt is not None
+            and attempt.verification is not None and attempt.verification.status is EffectVerification.APPLIED
+        ):
+            raise _Blocked("irreversible_recovery_dispatch_denied")
+        if strategy is RecoveryStrategy.CONTINUE and pending is None:
+            self._run_task(task)
+            return
+
+        self.tasks[task.id] = task.model_copy(update={"status": ExecutionStatus.PENDING})
+        args, basis = self._input_arguments(task)
+        self._authorize_action(task, args)
+        if strategy is RecoveryStrategy.CONTINUE and pending is not None:
+            self._check_prior_basis(task, basis)
+            operation = pending
+        elif strategy is RecoveryStrategy.SELECTIVE_REEXECUTION and attempt is not None and confirmed_no_effect(attempt):
+            prior_operation = attempt.request.operation
+            if args != attempt.request.arguments:
+                raise _Blocked("retry_arguments_changed")
+            operation = prior_operation.model_copy(update={"attempt": prior_operation.attempt + 1})
+        elif (
+            strategy is RecoveryStrategy.REPAIR and task.tool == "python.summarize"
+            or strategy is RecoveryStrategy.SELECTIVE_REEXECUTION and task.risk is RiskClassification.READ_ONLY
+        ):
+            if (
+                attempt is None or attempt.outcome is None
+                or attempt.outcome.status is not ToolOutcomeStatus.REPORTED_SUCCESS
+                or task.validity is not ValidityStatus.INVALID
+            ):
+                raise _Blocked("reexecution_not_supported_by_evidence")
+            if strategy is RecoveryStrategy.REPAIR:
+                outputs = {ref.artifact_id for ref in task.outputs}
+                if any(
+                    other.id != task.id and other.status is ExecutionStatus.COMPLETED
+                    and other.validity is ValidityStatus.VALID
+                    and any(ref.artifact_id in outputs for ref in other.outputs)
+                    for other in self.tasks.values()
+                ):
+                    raise _Blocked("repair_overlaps_verified_output")
+            logical_id = f"recover:{task.id}:{sequence}"
+            operation = OperationIdentity(
+                workflow_id=self.workflow.id, task_id=task.id, logical_operation_id=logical_id,
+                attempt=1, idempotency_key=logical_id,
+            )
+        else:
+            raise _Blocked("unsupported_recovery_dispatch")
+
+        if pending is None:
+            self.tasks[task.id] = self.store.begin_task(
+                self.workflow.id, task.id, basis, recovery_operation=operation,
+            )
+        result = self._dispatch(
+            task.id, operation.logical_operation_id, task.tool, args, task.id, identity=operation,
+        )
+        self._verify(self.tasks[task.id], result)
+
+    def recover(self, task_id: str, strategy: RecoveryStrategy, sequence: int) -> None:
+        if task_id not in self.order:
+            raise ValueError("recovery target must be a planned task")
+        evidence = {item.id: item for item in self.store.evidence_history(self.workflow.id)}
+        for parent in self.graph.parents(task_id):
+            task = self.tasks[parent]
+            if task.status is not ExecutionStatus.COMPLETED or task.validity is not ValidityStatus.VALID:
+                continue
+            history = tuple(item for item in self.attempts if item.request.operation.task_id == parent)
+            prior = selected_task_attempt(task, history)
+            if prior is None:
+                continue
+            finding = self.verifier.verify_postconditions(self.store, prior.request.operation, as_of=_now())
+            if finding.validity is not ValidityStatus.VALID or len(finding.evidence_ids) != 1:
+                continue
+            item = evidence.get(finding.evidence_ids[0])
+            if (
+                item is not None and item.observed_identity is not None
+                and item.presence is ArtifactPresence.PRESENT
+            ):
+                identity = item.observed_identity
+                self.facts[parent] = _Fact(ArtifactLocator(
+                    app=identity.app, object_id=identity.object_id,
+                    path=item.observed_values.get("path") if identity.app == "files" else None,
+                ), item)
+        self._checked(task_id, lambda: self._recover_one(self.tasks[task_id], strategy, sequence))
+
+    def _checked(self, task_id: str, action: Callable[[], None]) -> None:
+        try:
+            action()
+        except _Blocked as error:
+            self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, str(error))
+        except PermissionError:
+            self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "capability_denied")
+        except ValidationError:
+            self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "invalid_tool_arguments")
+        except KeyError:
+            self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "unsupported_tool")
+        except ValueError:
+            self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "durable_safety_rejection")
 
     def execute(self) -> ExecutionResult:
         for task_id in self.order:
-            try:
-                self._run_task(self.tasks[task_id])
-            except _Blocked as error:
-                self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, str(error))
-            except PermissionError:
-                self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "capability_denied")
-            except ValidationError:
-                self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "invalid_tool_arguments")
-            except KeyError:
-                self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "unsupported_tool")
-            except ValueError:
-                self._status(task_id, ExecutionStatus.BLOCKED, ValidityStatus.UNCERTAIN, "durable_safety_rejection")
+            self._checked(task_id, lambda: self._run_task(self.tasks[task_id]))
+        return self.result()
+
+    def result(self) -> ExecutionResult:
         return ExecutionResult(
             self.workflow.id, tuple(self.tasks[name] for name in self.order), tuple(self.events), self.calls,
         )
