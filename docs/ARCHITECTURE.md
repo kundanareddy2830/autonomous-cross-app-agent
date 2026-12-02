@@ -108,8 +108,15 @@ The simulator is synchronous and in-memory except for its owned file sandbox and
 - `benchmarks.runner.run_experiment` creates a fresh simulator and SQLite ledger per run. The harness dispatches evaluator-owned hooks before and after adapter actions. Those hooks keep fault schedules and true commit outcomes outside the driver context. This is a trusted in-process interface, not a security boundary for arbitrary Python code.
 - Driver callbacks receive the same runtime interfaces, validated workflow, setup, grants, budget, and planned observation opportunities. The result's configuration fingerprint covers these shared inputs and excludes the driver label. A route that never reaches a trigger is reported separately. The durable store enforces the call budget even for drivers using the runtime directly.
 - `benchmarks.evaluator.evaluate` scores independent simulator truth and audit records. Runtime self-reports and estimated PPAE costs are excluded. The result includes metric denominators, fault and effect traces, and evidence comparison records. Export uses JSON for complete results and CSV for one metrics row per run. See [metric definitions](RESEARCH_METHODOLOGY.md).
-+## Paired baseline controllers
+
+## Paired baseline controllers
 
 `baselines.paired.run_paired` executes each available controller in a fresh simulator and SQLite ledger. It shares the validated plan, seed, fixture, catalog, grants, application approval, and durable call budget within each case. The evaluator owns fault triggers and scoring. Drivers receive only the runtime context and its observations.
 
 B2 performs one normal scheduler pass. B3 additionally allows one retry per task after conclusive evidence of no effect. B4 checkpoints after the initial pass and restores into the same durable history for a whole scheduler pass. B5 uses the shared scoped verifier and walks the dependency graph in fixed topological order. It preserves verified tasks, probes uncertainty, and supports read-only re-execution, exact-operation retries, and local summary repair. P1 uses the existing PPAE candidate selection policy. B5 and P1 share verified task transitions, dispatch budget checks, and canonical effect protection; B5 does not invoke PPAE candidate selection.
+
+## Development pilot
+
+`experiments.development_cases` constructs fixed cached workflows and evaluator-only fault schedules. `experiments.development_pilot` runs one isolated cohort at a time and exports a manifest, per-run results, comparisons, and aggregate tables. Its optional predicate is wired into the same verifier and declared tool metadata for each policy. The evaluator records unmet goal criteria alongside runtime task states and recovery decisions for failure analysis.
+
+The research variants change only the recovery analyzer's input reuse check or the ordering of already feasible recovery candidates. The executor and its durable authorization, budget, operation identity, and verification guards remain shared.

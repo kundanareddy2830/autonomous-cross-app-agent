@@ -46,7 +46,7 @@ def checkpoint_resume(context: AgentContext) -> object:
 
 
 def _analyzer(context: AgentContext) -> ValidityAnalyzer:
-    return ValidityAnalyzer(context.store, context.verifier, registry=simulator_registry())
+    return ValidityAnalyzer(context.store, context.verifier, registry=context.registry or simulator_registry())
 
 
 def _attempt(task: Task, attempts: tuple[AttemptRecord, ...]) -> AttemptRecord | None:

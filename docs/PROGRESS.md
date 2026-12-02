@@ -123,3 +123,11 @@ Separated task actions from verification and standardized probes for retained-pr
 Added B2 through B5, wired the existing P1 controller, and kept B1 explicitly unavailable. The paired runner uses the same starting configuration and evaluator for all drivers and reports fault exposure and P1 disadvantages. The focused suite passed seven tests in 21.28 seconds. The full suite returned 245 passed and one skipped in 83.03 seconds. Windows denied creation of the existing symlink fixture. Module 11 requires independent review.
 
 The controlled report-edit demo produced the same aggregate results for seeds 0 and 7. B5 and P1 reached the goal with 15 calls each and retained two of three tasks. B2 and B3 used 11 calls each and B4 used 16. None of those three reached the final goal. The demo recorded no P1 disadvantage on the comparable metrics. This scenario does not differentiate B5 and P1.
+
+## December 2, 2026 — Module 11 merge and Module 12 pilot
+
+Merged the reviewed Module 11 commit through PR #10 and verified the main push at `e6cace4`. Added 20 development configurations, nine regressions, two safety-preserving ablations, and raw plus aggregate exports. Pair eligibility now checks applied fault boundaries and standardized probe delivery. Held-out workflows were not run.
+
+The initial bounded focused suite passed seven tests in 19.56 seconds. The final full suite passed 254 tests with one existing Windows symlink skip in 100.85 seconds, including two added regressions for missing and stale observation delivery. Module 12 remains subject to independent review.
+
+The finalized seed-0 pilot scored 140 runs. Every scheduled fault fired. All 120 comparisons with executable policies were eligible. The 20 B1 comparisons were unavailable. P1 and B5 both achieved 13 of 20 goals, recovered in five of 12 eligible disruptions, retained 38 of 43 eligible tasks, and recorded intervention in 11 of 20 runs. There were zero unsafe or duplicate effects. All 20 B5 comparisons tied under the declared scoring rule. P1 used two fewer calls on the failed single-recovery case.

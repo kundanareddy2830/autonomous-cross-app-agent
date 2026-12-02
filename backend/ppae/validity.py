@@ -104,10 +104,14 @@ def _expected_scopes(graph: DependencyGraph, task: Task) -> set[tuple[ArtifactRe
 
 
 class ValidityAnalyzer:
-    def __init__(self, store: StateStore, verifier: RuntimeVerifier, *, registry: ToolRegistry | None = None) -> None:
+    def __init__(
+        self, store: StateStore, verifier: RuntimeVerifier, *, registry: ToolRegistry | None = None,
+        field_scoped_validity: bool = True,
+    ) -> None:
         self._store = store
         self._verifier = verifier
         self._registry = registry
+        self._field_scoped_validity = field_scoped_validity
 
     def assess(self, workflow_id: str, *, as_of: datetime, persist: bool = True) -> ValidityReport:
         if as_of.utcoffset() is None:
@@ -187,6 +191,14 @@ class ValidityAnalyzer:
                     if expectation is None:
                         record(ValidityStatus.UNCERTAIN, "missing_execution_input_basis")
                         continue
+                    if not self._field_scoped_validity and basis.reference.fields and historic is not None:
+                        identity = historic.observed_identity
+                        if identity is None or not (identity.version or identity.fingerprint):
+                            record(ValidityStatus.UNCERTAIN, "missing_whole_artifact_identity")
+                            continue
+                        expectation = expectation.model_copy(update={
+                            "expected_version": identity.version, "expected_fingerprint": identity.fingerprint,
+                        })
                     inspected.add(basis.evidence_id)
                     finding = self._verifier.verify_artifact(self._store, workflow.id, expectation, as_of=as_of)
                     inspected.update(finding.evidence_ids)
