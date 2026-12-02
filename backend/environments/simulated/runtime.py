@@ -1,6 +1,7 @@
 """Simulator runtime adapter and separately held evaluator controls."""
 
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -117,7 +118,10 @@ class SimulatorRuntime:
 class SimulatorHarness:
     """Trusted setup and evaluator surface, kept outside planning and execution tools."""
 
-    def __init__(self, directory: Path, *, seed: int = 0) -> None:
+    def __init__(
+        self, directory: Path, *, seed: int = 0,
+        action_hook: Callable[[OperationIdentity, str, AdapterResult | None], None] | None = None,
+    ) -> None:
         root = Path(mkdtemp(prefix="sim-world-", dir=directory))
         self._world = _World(root, seed)
         self._generation = 0
@@ -125,6 +129,7 @@ class SimulatorHarness:
         self._effects: list[EffectRecord] = []
         self._receipts: dict[tuple[str, str], str] = {}
         self._last_observations: dict[str, tuple[datetime, _Object | None]] = {}
+        self._action_hook = action_hook
 
     def runtime(self, store: StateStore, *, grants: frozenset[str]) -> SimulatorRuntime:
         return SimulatorRuntime(store, self, frozenset(grants))
@@ -180,6 +185,8 @@ class SimulatorHarness:
         return operation.workflow_id, operation.logical_operation_id, operation.attempt
 
     def _apply(self, request: ToolRequest, spec: AdapterSpec, args: dict[str, JsonValue]) -> AdapterResult:
+        if self._action_hook is not None:
+            self._action_hook(request.operation, request.tool, None)
         fault = self._faults.pop(self._operation_key(request.operation), None)
         observation: _Observation | None = None
         error = None
@@ -218,9 +225,12 @@ class SimulatorHarness:
         observations, artifacts = (), ()
         if observation is not None and status is ToolOutcomeStatus.REPORTED_SUCCESS:
             observations, artifacts = self._observe(request, observation, fault)
-        return AdapterResult(ToolOutcome(
+        result = AdapterResult(ToolOutcome(
             operation=request.operation, status=status, observations=observations, error=error,
         ), artifacts)
+        if self._action_hook is not None:
+            self._action_hook(request.operation, request.tool, result)
+        return result
 
     def _observe(
         self, request: ToolRequest, observation: _Observation, fault: FaultKind | None,

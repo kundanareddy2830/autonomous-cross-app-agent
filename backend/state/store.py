@@ -347,6 +347,11 @@ class StateStore:
                 ):
                     raise ValueError("prior dispatch must be confirmed to have had no effect")
             workflow = self._workflow(connection, identity.workflow_id)
+            call_count = connection.execute(
+                "SELECT COUNT(*) FROM attempts WHERE workflow_id = ?", (workflow.id,),
+            ).fetchone()[0]
+            if call_count >= workflow.budget.max_tool_calls:
+                raise ValueError("tool call budget exhausted")
             task = next(task for task in workflow.tasks if task.id == identity.task_id)
             self._require_effect_target(task, request)
             if request.effect_target is not None:
