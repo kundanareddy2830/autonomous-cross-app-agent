@@ -107,3 +107,11 @@ Added bounded PPAE selection and execution. The controller filters unsafe candid
 The focused suite passed 10 tests in 14.10 seconds. The full suite returned 221 passed and one skipped in 39.15 seconds. Windows denied creation of the existing symlink fixture. The controlled `python -m experiments.recovery_demo` example retained the report read and Calendar meeting and repaired the summary in one primary action and four calls after the trigger read. A fresh isolated full restart used three primary actions and ten calls. These are demonstration counts without benchmark scoring.
 
 Module 9 requires independent review before merge.
+
+## December 2, 2026 — Module 9 merge and Module 10 evaluator
+
+The Module 9 budget regression reproduced a deliberately underestimated multi-contract probe. The executor stopped at 19 durable calls, stayed blocked after restart, and committed no additional Gmail draft. No executor change was needed for the correction. Focused tests passed with 11 cases in 16.36 seconds, and the full suite returned 222 passed and one skipped in 54.07 seconds. Merged PR #8 after green CI and verified the push-triggered run on synchronized main.
+
+Added seeded logical fault scenarios, evaluator-owned action hooks, a shared driver interface, independent metrics, and JSON/CSV export on `module-10-faults-evaluator`. The controlled `python -m experiments.fault_demo --seed 0` run recorded final goal success, two of three valid tasks retained, 15 calls, and no duplicate effects. These are fixture results, not a benchmark comparison.
+
+The bounded focused suite passed 12 tests in 15.75 seconds. The full regression suite returned 234 passed and one skipped in 63.79 seconds. Windows denied symlink creation for the existing fixture. Module 10 requires independent review before merge.

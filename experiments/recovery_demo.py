@@ -5,13 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from backend.agent.execution import WorkflowExecutor
-from backend.agent.plans import validate_plan
+from backend.agent.plans import ValidatedPlan, validate_plan
 from backend.environments.simulated.catalog import simulator_registry
 from backend.environments.simulated.runtime import SimulatorHarness
 from backend.ppae.recovery import RecoveryController
 from backend.ppae.validity import ValidityAnalyzer
 from backend.state.schemas import ArtifactLocator, ExecutionBudget, ExecutionSetup, OperationIdentity
 from backend.state.store import StateStore
+from backend.tools.registry import ToolRegistry
 from backend.verification.runtime import RuntimeVerifier, authorize_simulated_effect
 from experiments.planning_demo import example_proposal, example_request
 
@@ -19,17 +20,7 @@ REPORT = "drive-report"
 EDITED_REPORT = "category,revenue\nHardware,42\nSoftware,18"
 
 
-def build_review(directory: Path, *, budget: ExecutionBudget | None = None):
-    directory.mkdir(exist_ok=True)
-    harness = SimulatorHarness(directory)
-    registry = simulator_registry()
-    store = StateStore(directory / "recovery.sqlite", effect_verifier=authorize_simulated_effect)
-    grants = frozenset(grant for spec in registry.specifications() for grant in spec.required_authorizations)
-    runtime = harness.runtime(store, grants=grants)
-    verifier = RuntimeVerifier()
-    executor = WorkflowExecutor(store, runtime, verifier)
-    controller = RecoveryController(store, ValidityAnalyzer(store, verifier, registry=registry), executor)
-
+def review_plan(registry: ToolRegistry, *, budget: ExecutionBudget | None = None) -> ValidatedPlan:
     request = example_request().model_copy(update={"budget": budget or ExecutionBudget(max_tool_calls=45)})
     proposal = example_proposal(request)
     proposal["goal"] = "Read the quarterly report, summarize its rows, and schedule an independent review meeting."
@@ -43,8 +34,20 @@ def build_review(directory: Path, *, budget: ExecutionBudget | None = None):
         task["inputs"] = [scopes[task["id"]]]
     proposal["contracts"] = [edge | {"reference": scopes[edge["consumer_task_id"]]}
                              for edge in proposal["contracts"] if edge["producer_task_id"] == "read"]
-    plan = validate_plan(json.dumps(proposal), registry)
-    workflow_id = executor.submit(plan, setup=ExecutionSetup(
+    return validate_plan(json.dumps(proposal), registry)
+
+
+def build_review(directory: Path, *, budget: ExecutionBudget | None = None):
+    directory.mkdir(exist_ok=True)
+    harness = SimulatorHarness(directory)
+    registry = simulator_registry()
+    store = StateStore(directory / "recovery.sqlite", effect_verifier=authorize_simulated_effect)
+    grants = frozenset(grant for spec in registry.specifications() for grant in spec.required_authorizations)
+    runtime = harness.runtime(store, grants=grants)
+    verifier = RuntimeVerifier()
+    executor = WorkflowExecutor(store, runtime, verifier)
+    controller = RecoveryController(store, ValidityAnalyzer(store, verifier, registry=registry), executor)
+    workflow_id = executor.submit(review_plan(registry, budget=budget), setup=ExecutionSetup(
         external_artifacts=(ArtifactLocator(app="drive", object_id=REPORT),),
     ))
     return workflow_id, harness, store, runtime, executor, controller

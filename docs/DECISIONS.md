@@ -80,3 +80,10 @@
 - Support independent probes, local summary repair, read-only re-execution, and same-operation retries for reversible effects with conclusive no-effect evidence. Do not dispatch irreversible retries through the recovery controller.
 - Keep the active recovery attempt separate from prior attempts. Use persisted decisions and semantic signatures to bound repeated recovery across restarts.
 - Leave replanning, rollback, and compensation infeasible until supported and verified by specific application capabilities. Compare only against an isolated full restart in the controlled demonstration.
+
+## Module 10
+
+- Use logical action boundaries and explicit lifecycle checkpoints. Match repeated actions by stable selectors and configured occurrence. Reject conflicting transport faults at a single invocation. Report unmet triggers instead of applying substitute faults.
+- Keep ground truth and traces in the evaluator-owned runner. Do not substitute returned agent success, absence of an observation, or recovery estimates for measured outcomes.
+- Compare drivers with an identical configuration fingerprint, fresh seeded worlds, and the same durable call budget. Preserve baseline agent implementation for Module 11.
+- Treat uninferable measures as unavailable. Calibration requires confidence probabilities. Projected search and list observations currently lack independent accuracy criteria.
