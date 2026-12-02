@@ -115,3 +115,11 @@ The Module 9 budget regression reproduced a deliberately underestimated multi-co
 Added seeded logical fault scenarios, evaluator-owned action hooks, a shared driver interface, independent metrics, and JSON/CSV export on `module-10-faults-evaluator`. The controlled `python -m experiments.fault_demo --seed 0` run recorded final goal success, two of three valid tasks retained, 15 calls, and no duplicate effects. These are fixture results, not a benchmark comparison.
 
 The bounded focused suite passed 12 tests in 15.75 seconds. The full regression suite returned 234 passed and one skipped in 63.79 seconds. Windows denied symlink creation for the existing fixture. Module 10 requires independent review before merge.
+
+## December 2, 2026 — Module 10 correction and Module 11 baselines
+
+Separated task actions from verification and standardized probes for retained-progress and tool-call accounting. Added evidence-backed retention, shared-budget, and fault-comparability regressions. The focused suite passed 27 tests in 24.21 seconds. The full suite returned 238 passed and one skipped in 63.13 seconds. PR #9 and its main push passed CI.
+
+Added B2 through B5, wired the existing P1 controller, and kept B1 explicitly unavailable. The paired runner uses the same starting configuration and evaluator for all drivers and reports fault exposure and P1 disadvantages. The focused suite passed seven tests in 21.28 seconds. The full suite returned 245 passed and one skipped in 83.03 seconds. Windows denied creation of the existing symlink fixture. Module 11 requires independent review.
+
+The controlled report-edit demo produced the same aggregate results for seeds 0 and 7. B5 and P1 reached the goal with 15 calls each and retained two of three tasks. B2 and B3 used 11 calls each and B4 used 16. None of those three reached the final goal. The demo recorded no P1 disadvantage on the comparable metrics. This scenario does not differentiate B5 and P1.
