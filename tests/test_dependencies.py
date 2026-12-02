@@ -314,6 +314,26 @@ def test_unrelated_field_and_repaired_unchanged_output_are_preserved(report_plan
     assert analyze_impact(graph, repaired) == ImpactReport()
 
 
+@pytest.mark.parametrize("kind,fields,metadata,expected", [
+    ("changed", (), {"is_current": frozenset({"status"})}, ()),
+    ("changed", ("title",), {"is_current": frozenset({"status"})}, ()),
+    ("changed", ("status",), {"is_current": frozenset({"status"})}, ("analyze",)),
+    ("changed", (), {}, ("analyze",)),
+    ("unknown", None, {"is_current": frozenset({"status"})}, ("analyze", "meeting")),
+])
+def test_revision_and_predicate_impact_requires_only_supported_examination(
+    report_plan, registry, kind, fields, metadata, expected,
+):
+    graph = validate(report_plan, registry).graph
+    trusted = ToolRegistry((), predicates=("is_current",), predicate_dependencies=metadata)
+    report = analyze_impact(graph, ArtifactChange(
+        artifact_id="report", kind=kind, changed_fields=fields,
+    ), registry=trusted)
+    assert report.directly_affected == ()
+    assert report.uncertain == expected
+    assert report.potentially_affected == (("publish",) if expected else ())
+
+
 @pytest.mark.parametrize("known_fields,changed_field,uncertain", [
     (None, "title", True),
     (frozenset({"status"}), "status", True),

@@ -66,3 +66,10 @@
 - Persist application-owned argument bindings and external locators with each submitted workflow. The planner cannot set execution configuration. Reserve read-only probe tasks for trusted execution wiring.
 - Schedule the DAG deterministically and count every recorded action and probe against the durable call budget. Reserve budget and verify capability for independent read-back before dispatch. Require a separate application approval for irreversible operations.
 - Resume from durable intent and dispatch history. Re-observe prior results where possible, block unresolved effects, and decline redispatch or adaptive recovery. Keep transient execution events separate from durable tool and evidence records.
+
+## Module 8
+
+- Store exact consumed input evidence and the original verified output with the executed task. Reuse checks require current proof against the original consumed scope. An old durable output alone is insufficient.
+- Preserve execution status when recording a new validity assessment. Distinguish confirmed field, revision, predicate, postcondition, or absence failures from stale, missing, conflicting, and ambiguous evidence.
+- Keep dependency impact and recovery candidates deterministic and inspectable. Permit selective re-execution candidates only for confirmed invalid read-only work with verified parents and remaining budget. Require future recovery authorization before any tool action.
+- Keep validation and impact analysis reusable by field-aware baseline implementations. Do not include evaluator data or assign benchmark scores in this module.

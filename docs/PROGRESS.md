@@ -89,3 +89,11 @@ Added a regression for the simulated Gmail draft lifecycle after an ambiguous se
 Added deterministic scheduling, durable budget accounting, verified argument binding, dispatch approval gates, and independent completion checks. The executor resumes matching undelivered intents, rechecks previous work, and preserves blocked ambiguous effects. The quarterly review demo (`python -m experiments.execution_demo`) completed five tasks in 17 calls including probes and prepared a Gmail draft.
 
 The bounded focused suite passed 15 tests in 15.38 seconds. The full suite returned 195 passed and one skipped in 24.05 seconds. The existing symlink fixture was skipped because Windows denied creation. Module 7 requires independent review before merge.
+
+## December 1, 2026 — Module 8 validity and recovery inputs
+
+Merged reviewed Module 7 via PR #6, synchronized main, and verified the push-triggered GitHub Actions run. Created `module-8-ppae-validity` from the merge.
+
+Persisted the executor's verified input basis and original output evidence. Added deterministic observation deltas, task validity assessments, evidence-linked reasons, and permissible recovery candidates. Reuse now requires current evidence for the original inputs and postconditions even when the old output still exists.
+
+The bounded focused suite passed 11 tests in 22.43 seconds. The full suite returned 206 passed and one skipped in 40.70 seconds. Local Windows symlink creation was unavailable. No evaluator data, scoring, or recovery execution was added. Module 8 requires independent review before merge.

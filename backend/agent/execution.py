@@ -14,12 +14,13 @@ from backend.environments.simulated.runtime import SimulatorRuntime
 from backend.environments.simulated.world import provider_id
 from backend.state.records import AttemptRecord, EffectVerification
 from backend.state.schemas import (
-    ArtifactLocator, ArtifactPresence, ArtifactReference, Evidence, ExecutionSetup, ExecutionStatus,
+    ArtifactLocator, ArtifactPresence, ArtifactReference, DependencyBasis, Evidence, ExecutionSetup, ExecutionStatus,
     OperationIdentity, ReversibilityClassification, Task, ToolOutcomeStatus, ToolRequest,
     ValidityStatus, Workflow,
 )
 from backend.state.store import StateStore
 from backend.verification.checks import ArtifactCheck, VerificationFinding
+from backend.verification.dependencies import dependency_expectation
 from backend.verification.runtime import RuntimeVerifier
 
 _PROBE_PREFIX = "__probe-"
@@ -99,6 +100,8 @@ class WorkflowExecutor:
             if (
                 task.id.startswith(_PROBE_PREFIX) or task.status is not ExecutionStatus.PENDING
                 or task.validity is not ValidityStatus.UNCERTAIN
+                or task.input_basis is not None or task.output_evidence_id is not None
+                or task.validity_assessment is not None
             ):
                 raise ValueError("execution requires a fresh validated workflow")
         external = {item.object_id: item for item in setup.external_artifacts}
@@ -240,14 +243,18 @@ class _Run:
         evidence = self._evidence(finding)
         if evidence.presence is ArtifactPresence.PRESENT:
             self.facts[task.id] = _Fact(location, evidence)
-        self._status(task.id, ExecutionStatus.COMPLETED, ValidityStatus.VALID, "postconditions_verified")
+        self.tasks[task.id] = self.store.complete_task(
+            self.workflow.id, task.id, task.output_evidence_id or evidence.id,
+        )
+        self._event(task.id, ExecutionStatus.COMPLETED.value, "postconditions_verified")
 
-    def _input_arguments(self, task: Task) -> dict[str, JsonValue]:
+    def _input_arguments(self, task: Task) -> tuple[dict[str, JsonValue], tuple[DependencyBasis, ...]]:
         contract_checks = {}
         input_checks = {}
         precondition_checks = {}
         artifacts: dict[str, _Fact] = {}
         observed: set[ArtifactLocator] = set()
+        input_basis = []
 
         def check(
             reference: ArtifactReference, location: ArtifactLocator, *,
@@ -272,7 +279,12 @@ class _Run:
                 expected_version=revision, expected_fingerprint=digest, expected_values=values, predicates=predicates,
             )
             finding = self.verifier.verify_artifact(self.store, self.workflow.id, expectation, as_of=_now())
-            artifacts[reference.artifact_id] = _Fact(location, self._evidence(finding))
+            evidence = self._evidence(finding)
+            artifacts[reference.artifact_id] = _Fact(location, evidence)
+            input_basis.append(DependencyBasis(
+                reference=reference, app=location.app, object_id=location.object_id,
+                producer_task_id=producer, predicates=predicates, evidence_id=evidence.id,
+            ))
             return finding
 
         if any(parent not in self.facts for parent in self.graph.parents(task.id)):
@@ -319,7 +331,24 @@ class _Run:
             references = value if isinstance(value, list) else ([] if value is None else [value])
             if any(not isinstance(item, str) or item not in artifacts for item in references):
                 raise _Blocked("artifact_argument_not_verified")
-        return normalized
+        return normalized, tuple(input_basis)
+
+    def _check_prior_basis(self, task: Task, current: tuple[DependencyBasis, ...]) -> None:
+        historic = task.input_basis or ()
+        old_scopes = {(item.reference, item.producer_task_id, item.predicates) for item in historic}
+        current_scopes = {(item.reference, item.producer_task_id, item.predicates) for item in current}
+        if old_scopes != current_scopes:
+            raise _Blocked("historical_input_basis_missing")
+        if not historic:
+            return
+        evidence = {item.id: item for item in self.store.evidence_history(self.workflow.id)}
+        for basis in historic:
+            expectation = dependency_expectation(basis, evidence.get(basis.evidence_id))
+            if expectation is None:
+                raise _Blocked("historical_input_basis_missing")
+            finding = self.verifier.verify_artifact(self.store, self.workflow.id, expectation, as_of=_now())
+            if finding.validity is not ValidityStatus.VALID:
+                raise _Blocked("historical_input_" + finding.reason.value)
 
     def _run_task(self, task: Task) -> None:
         prior = tuple(item for item in self.attempts if item.request.operation.task_id == task.id)
@@ -331,12 +360,15 @@ class _Run:
             may_be_complete = (
                 original.outcome is not None and original.outcome.status is ToolOutcomeStatus.REPORTED_SUCCESS
             ) or (original.verification is not None and original.verification.status is EffectVerification.APPLIED)
-            if may_be_complete and self._input_arguments(task) != original.request.arguments:
-                raise _Blocked("verified_arguments_changed")
+            if may_be_complete:
+                arguments, current_basis = self._input_arguments(task)
+                self._check_prior_basis(task, current_basis)
+                if arguments != original.request.arguments:
+                    raise _Blocked("verified_arguments_changed")
             self._verify(task, original)
             return
 
-        args = self._input_arguments(task)
+        args, basis = self._input_arguments(task)
         spec = self.registry.resolve(task.tool)
         if (task.risk, task.reversibility) != (spec.risk, spec.reversibility):
             raise _Blocked("untrusted_tool_classification")
@@ -355,7 +387,8 @@ class _Run:
             approve is None or approve(task, deepcopy(args)) is not True
         ):
             raise _Blocked("irreversible_action_requires_approval")
-        self._status(task.id, ExecutionStatus.RUNNING, ValidityStatus.UNCERTAIN, "authorized")
+        self.tasks[task.id] = self.store.begin_task(self.workflow.id, task.id, basis)
+        self._event(task.id, ExecutionStatus.RUNNING.value, "authorized")
         attempt = self._dispatch(task.id, f"exec:{task.id}", task.tool, args, task.id)
         self._verify(task, attempt)
 

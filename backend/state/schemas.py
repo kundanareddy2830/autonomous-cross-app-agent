@@ -102,6 +102,23 @@ class DependencyContract(Schema):
         return self
 
 
+class DependencyBasis(Schema):
+    reference: ArtifactReference
+    app: Identifier
+    object_id: Identifier
+    producer_task_id: Identifier | None = None
+    predicates: tuple[Identifier, ...] = ()
+    evidence_id: Identifier
+
+
+class ValidityAssessment(Schema):
+    assessed_at: AwareDatetime
+    validity: ValidityStatus
+    reasons: tuple[Identifier, ...]
+    evidence_ids: tuple[Identifier, ...] = ()
+    permissible_actions: tuple[RecoveryStrategy, ...] = ()
+
+
 class Task(Schema):
     id: Identifier
     objective: Identifier
@@ -115,6 +132,9 @@ class Task(Schema):
     validity: ValidityStatus = ValidityStatus.UNCERTAIN
     risk: RiskClassification
     reversibility: ReversibilityClassification
+    input_basis: tuple[DependencyBasis, ...] | None = None
+    output_evidence_id: Identifier | None = None
+    validity_assessment: ValidityAssessment | None = None
 
 
 class ExecutionBudget(Schema):

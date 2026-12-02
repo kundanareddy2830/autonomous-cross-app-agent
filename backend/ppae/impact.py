@@ -27,10 +27,9 @@ class ArtifactChange(Schema):
     def validate_field_delta(self) -> Self:
         if self.changed_fields is not None and (
             self.kind is not ChangeKind.CHANGED
-            or not self.changed_fields
             or len(set(self.changed_fields)) != len(self.changed_fields)
         ):
-            raise ValueError("a field delta requires a confirmed change and distinct nonempty fields")
+            raise ValueError("a field delta requires a confirmed change and distinct fields")
         return self
 
 

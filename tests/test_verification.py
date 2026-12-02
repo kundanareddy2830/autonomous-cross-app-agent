@@ -247,7 +247,7 @@ def test_postconditions_recompute_summary_from_independent_source_and_output_rea
     session.run("summary-probe", "verify-bad-output", object_id=SUMMARY)
     assert session.verifier.verify_postconditions(
         session.store, result.outcome.operation, as_of=now(),
-    ).reason is VerificationReason.REVISION_MISMATCH
+    ).reason is VerificationReason.FIELD_MISMATCH
 
 
 @pytest.mark.parametrize("fault,decision", [
