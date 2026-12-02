@@ -162,10 +162,14 @@ class StateStore:
     ) -> Task:
         return self._update_task(workflow_id, task_id, status=status, validity=validity)
 
-    def begin_task(self, workflow_id: str, task_id: str, input_basis: tuple[DependencyBasis, ...]) -> Task:
+    def begin_task(
+        self, workflow_id: str, task_id: str, input_basis: tuple[DependencyBasis, ...], *,
+        recovery_operation: OperationIdentity | None = None,
+    ) -> Task:
         return self._update_task(
             workflow_id, task_id, status=ExecutionStatus.RUNNING, validity=ValidityStatus.UNCERTAIN,
-            input_basis=input_basis, validity_assessment=None,
+            input_basis=input_basis, validity_assessment=None, output_evidence_id=None,
+            active_recovery_operation=recovery_operation,
         )
 
     def complete_task(self, workflow_id: str, task_id: str, output_evidence_id: str) -> Task:

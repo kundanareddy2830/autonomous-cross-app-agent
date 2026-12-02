@@ -12,7 +12,9 @@ from .schemas import (
     PositiveCount,
     RecoveryDecision,
     Schema,
+    Task,
     ToolOutcome,
+    ToolOutcomeStatus,
     ToolRequest,
     Workflow,
 )
@@ -39,6 +41,20 @@ class AttemptRecord(Schema):
     dispatched_at: AwareDatetime
     outcome: ToolOutcome | None = None
     verification: VerifiedEffect | None = None
+
+
+def selected_task_attempt(task: Task, history: tuple[AttemptRecord, ...]) -> AttemptRecord | None:
+    if task.active_recovery_operation is not None:
+        return next((item for item in history if item.request.operation == task.active_recovery_operation), None)
+    if len(history) == 1 and history[0].request.operation.logical_operation_id == f"exec:{task.id}":
+        return history[0]
+    return None
+
+
+def confirmed_no_effect(attempt: AttemptRecord) -> bool:
+    if attempt.verification is not None:
+        return attempt.verification.status is EffectVerification.NOT_APPLIED
+    return attempt.outcome is not None and attempt.outcome.status is ToolOutcomeStatus.CONFIRMED_FAILURE
 
 
 class ArtifactObservation(Schema):

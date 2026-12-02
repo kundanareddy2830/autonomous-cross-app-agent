@@ -135,6 +135,7 @@ class Task(Schema):
     input_basis: tuple[DependencyBasis, ...] | None = None
     output_evidence_id: Identifier | None = None
     validity_assessment: ValidityAssessment | None = None
+    active_recovery_operation: "OperationIdentity | None" = None
 
 
 class ExecutionBudget(Schema):
@@ -339,3 +340,5 @@ class RecoveryDecision(Schema):
     estimated_valid_tasks_discarded: NonnegativeCount | None = None
     estimated_tool_calls: NonnegativeCount | None = None
     estimated_unresolved_conditions: NonnegativeCount | None = None
+    state_signature: Identifier | None = None
+    supporting_operations: tuple[OperationIdentity, ...] = ()

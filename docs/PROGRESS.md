@@ -97,3 +97,13 @@ Merged reviewed Module 7 via PR #6, synchronized main, and verified the push-tri
 Persisted the executor's verified input basis and original output evidence. Added deterministic observation deltas, task validity assessments, evidence-linked reasons, and permissible recovery candidates. Reuse now requires current evidence for the original inputs and postconditions even when the old output still exists.
 
 The bounded focused suite passed 11 tests in 22.43 seconds. The full suite returned 206 passed and one skipped in 40.70 seconds. Local Windows symlink creation was unavailable. No evaluator data, scoring, or recovery execution was added. Module 8 requires independent review before merge.
+
+## December 2, 2026 — Module 8 merge and Module 9 recovery
+
+Added five impact regressions covering revision-only changes, unrelated edits, predicate-dependent revalidation, unknown predicates, and unknown changes. Existing impact classification passed without a production change. The focused suite passed 71 tests in 25.27 seconds and the full suite returned 211 passed and one skipped in 40.42 seconds. PR #7 and its main push passed CI. Started `module-9-ppae-recovery` from synchronized main.
+
+Added bounded PPAE selection and execution. The controller filters unsafe candidates, logs deterministic costed decisions, probes uncertainty, retries conclusive reversible failures using the same operation identity, and repairs the local summary without repeating verified branches. Unsupported strategies remain infeasible. Recovery operation pointers and decision history survive restart.
+
+The focused suite passed 10 tests in 14.10 seconds. The full suite returned 221 passed and one skipped in 39.15 seconds. Windows denied creation of the existing symlink fixture. The controlled `python -m experiments.recovery_demo` example retained the report read and Calendar meeting and repaired the summary in one primary action and four calls after the trigger read. A fresh isolated full restart used three primary actions and ten calls. These are demonstration counts without benchmark scoring.
+
+Module 9 requires independent review before merge.

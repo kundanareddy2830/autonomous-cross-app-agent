@@ -5,7 +5,7 @@ from datetime import datetime
 
 from backend.agent.dependencies import DependencyGraph
 from backend.environments.simulated.world import fingerprint
-from backend.state.records import AttemptRecord, EffectVerification
+from backend.state.records import AttemptRecord, EffectVerification, selected_task_attempt
 from backend.state.schemas import (
     ArtifactPresence, ArtifactReference, DependencyBasis, Evidence, ExecutionStatus, RecoveryStrategy,
     RiskClassification, Task, ToolOutcomeStatus, ValidityAssessment, ValidityStatus, Workflow,
@@ -154,12 +154,14 @@ class ValidityAnalyzer:
             if validity is not ValidityStatus.VALID:
                 problems.append((validity, reason))
 
-        if not history:
+        attempt = selected_task_attempt(task, history)
+        if attempt is None and task.active_recovery_operation is not None:
+            record(ValidityStatus.UNCERTAIN, "recovery_dispatch_pending")
+        elif not history:
             record(ValidityStatus.UNCERTAIN, "not_dispatched")
-        elif len(history) != 1 or history[0].request.operation.logical_operation_id != f"exec:{task.id}":
+        elif attempt is None:
             record(ValidityStatus.UNCERTAIN, "unexpected_attempt_history")
         else:
-            attempt = history[0]
             outcome = attempt.outcome
             if outcome is not None:
                 inspected.update(item.id for item in outcome.observations)
