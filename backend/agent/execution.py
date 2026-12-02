@@ -161,11 +161,13 @@ class WorkflowExecutor:
         self._store.create_workflow(snapshot)
         return workflow.id
 
-    def run(self, workflow_id: str) -> ExecutionResult:
+    def run(self, workflow_id: str, *, recovery_phase: bool = False) -> ExecutionResult:
         snapshot = self._store.load_workflow(workflow_id)
         if snapshot.execution_setup is None:
             raise ValueError("workflow was not submitted to the executor")
-        return _Run(self, snapshot).execute()
+        run = _Run(self, snapshot)
+        run.in_recovery = recovery_phase
+        return run.execute()
 
     def permits(self, *tools: str) -> bool:
         try:

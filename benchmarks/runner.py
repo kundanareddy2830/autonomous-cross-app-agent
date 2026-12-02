@@ -131,8 +131,15 @@ class _RunObserver:
 def run_experiment(
     directory: Path, scenario: Scenario, plan: ValidatedPlan, setup: ExecutionSetup,
     driver: Driver, *, grants: frozenset[str],
+    approved_irreversible_tasks: frozenset[str] = frozenset(),
 ) -> ExperimentResult:
     task_ids = {item.id for item in plan.workflow.tasks}
+    if not approved_irreversible_tasks <= task_ids:
+        raise ValueError("approval names an unknown planned task")
+    approvals = {
+        task.id: (task.tool, task.arguments)
+        for task in plan.workflow.tasks if task.id in approved_irreversible_tasks
+    }
     if any(item.task_id not in task_ids for item in scenario.tasks):
         raise ValueError("scenario criterion names an unknown planned task")
     if any(item.path is not None and provider_id("files", item.path) != item.object_id
@@ -144,7 +151,10 @@ def run_experiment(
     observer = _RunObserver(scenario, store, workflow_id, root)
     verifier = RuntimeVerifier()
     runtime = observer.harness.runtime(store, grants=grants)
-    executor = WorkflowExecutor(store, runtime, verifier)
+    executor = WorkflowExecutor(
+        store, runtime, verifier,
+        approve_irreversible=lambda task, args: approvals.get(task.id) == (task.tool, args),
+    )
     executor.submit(plan, setup=setup)
     context = AgentContext(workflow_id, executor, runtime, store, verifier)
 
@@ -184,6 +194,7 @@ def run_experiment(
     digest = fingerprint({
         "scenario": scenario.model_dump(mode="json"), "workflow": plan.workflow.model_dump(mode="json"),
         "setup": setup.model_dump(mode="json"), "grants": sorted(grants),
+        "approved_irreversible_tasks": sorted(approved_irreversible_tasks),
     })
     triggered = {item.fault_id for item in observer.events if item.applied}
     return ExperimentResult(

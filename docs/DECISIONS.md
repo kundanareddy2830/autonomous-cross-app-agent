@@ -87,3 +87,8 @@
 - Keep ground truth and traces in the evaluator-owned runner. Do not substitute returned agent success, absence of an observation, or recovery estimates for measured outcomes.
 - Compare drivers with an identical configuration fingerprint, fresh seeded worlds, and the same durable call budget. Preserve baseline agent implementation for Module 11.
 - Treat uninferable measures as unavailable. Calibration requires confidence probabilities. Projected search and list observations currently lack independent accuracy criteria.
++## Module 11
+
+- Keep B1 explicitly unavailable until reproducible live or recorded model outputs can be scored. All available controllers use one cached validated plan per paired case.
+- Compare PPAE's lexicographic selection with B5's fixed topological selection while sharing trusted validity, runtime observation access, effect safety, and supported executor transitions. B4 restores a checkpoint inside the same world and ledger. The full scheduler pass attempts only work its ordinary safety and verification rules permit.
+- Bind simulated irreversible approvals to explicitly named cached plan tasks and matching executed arguments. Approval is part of the paired configuration fingerprint. It defaults to empty.
