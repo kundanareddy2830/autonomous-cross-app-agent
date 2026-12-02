@@ -9,7 +9,7 @@ from backend.environments.simulated.world import provider_id
 from backend.ppae.recovery import RecoveryCandidate, RecoveryController, RecoveryCost, select_candidate
 from backend.ppae.validity import ValidityAnalyzer
 from backend.state.records import EffectVerification
-from backend.state.schemas import ExecutionBudget, OperationIdentity, RecoveryStrategy as Strategy
+from backend.state.schemas import ExecutionBudget, OperationIdentity, RecoveryDecision, RecoveryStrategy as Strategy
 from backend.state.store import StateStore
 from backend.verification.runtime import RuntimeVerifier, authorize_simulated_effect
 from experiments.recovery_demo import build_review, observe_edit, run_demo
@@ -164,3 +164,40 @@ def test_unsupported_recovery_strategies_are_visible_and_infeasible(tmp_path):
     candidates = controller.candidates(report)
     unsupported = {item.strategy for item in candidates if item.reason == "strategy_not_implemented" and not item.feasible}
     assert unsupported == {Strategy.REPLAN, Strategy.ROLLBACK, Strategy.COMPENSATE}
+
+
+def test_underestimated_multi_contract_probe_respects_durable_call_budget(tmp_path):
+    session = Session(tmp_path)
+    workflow = session.submit_review(budget=19)
+    assert session.executor.run(workflow).tool_calls == 17
+    draft, = [item for item in session.action_attempts(workflow) if item.request.operation.task_id == "draft"]
+    object_id = provider_id("gmail", draft.request.arguments["creation_key"])
+    identity = OperationIdentity(
+        workflow_id=workflow, task_id="__probe-gmail", logical_operation_id="budget-missing-read", attempt=1,
+    )
+    session.harness.inject_fault(identity, FaultKind.MISSING_OBSERVATION)
+    request = session.runtime.prepare_intent(identity, "gmail.read", {"object_id": object_id})
+    session.runtime.execute(request)
+    analyzer = ValidityAnalyzer(session.store, RuntimeVerifier())
+    report = analyzer.assess(workflow, as_of=datetime.now(UTC))
+    target = next(item for item in report.tasks if item.task_id == "draft")
+    assert not target.reusable
+    assert len([edge for edge in session.store.load_workflow(workflow).contracts
+                if edge.consumer_task_id == "draft"]) == 2
+    sequence = session.store.append_decision(workflow, RecoveryDecision(
+        strategy=Strategy.PROBE, task_ids=("draft",), rationale="deliberately underestimated probe estimate",
+        state_signature="budget-regression", estimated_tool_calls=1,
+        supporting_operations=(draft.request.operation,),
+    ))
+    partial = session.executor.recover_step(workflow, "draft", sequence)
+    assert partial.tool_calls == 19
+    assert not partial.completed
+    assert any(event.code == "tool_call_budget_exhausted" for event in partial.events)
+    session.reopen()
+    restarted = RecoveryController(
+        session.store, ValidityAnalyzer(session.store, RuntimeVerifier()), session.executor,
+    ).run(workflow)
+    assert restarted.reason == "tool_call_budget_exhausted"
+    assert restarted.decisions[-1].strategy is Strategy.HUMAN_INTERVENTION
+    assert len(session.store.attempt_history(workflow)) == 19
+    assert sum(row.tool == "gmail.draft" and row.committed for row in session.harness.evaluator_effects()) == 1
