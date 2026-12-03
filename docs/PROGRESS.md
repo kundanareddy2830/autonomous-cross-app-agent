@@ -143,3 +143,7 @@ The bounded focused suite returned 37 passed in 50.96 seconds. The full suite re
 Merged the reviewed Module 13 through PR #12 at `330d389`, synchronized main, and verified push-triggered CI. Serialized H01–H40 with reviewed case assignments, cached validated plans, exact fault and probe selectors, simulator grants, criteria, and canonical effect targets. The master manifest and per-workflow digests reproduce from the pinned source files. The [static sign-off](HELD_OUT_STATIC_SIGNOFF.md) records the exact call-budget assumptions and remaining limitations. No held-out policies, recovery controllers or fault scenarios ran. Execution remains unauthorized pending independent review.
 
 The focused static suite passed 21 tests in 2.94 seconds. The complete suite passed 280 tests with one existing Windows symlink skip in 112.50 seconds. The staged whitespace check passed.
+
+## December 3, 2026 — Module 15 launcher review
+
+Merged Module 14 at `277a788`, synchronized main, and verified push-triggered CI. Implemented a read-only frozen provenance gate, a separately authorized pair launcher with bounded subprocesses and durable retry records, combined artifact and exact commit scoring, paired analysis, and raw JSON/CSV outputs. The [launcher review note](HELD_OUT_LAUNCHER.md) records the primary scope, the initial fixture witness, and the execution stop. No held-out case executed, no authorization record was created, and the frozen manifest and policies were preserved.
