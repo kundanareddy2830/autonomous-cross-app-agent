@@ -120,3 +120,5 @@ B2 performs one normal scheduler pass. B3 additionally allows one retry per task
 `experiments.development_cases` constructs fixed cached workflows and evaluator-only fault schedules. `experiments.development_pilot` runs one isolated cohort at a time and exports a manifest, per-run results, comparisons, and aggregate tables. Its optional predicate is wired into the same verifier and declared tool metadata for each policy. The evaluator records unmet goal criteria alongside runtime task states and recovery decisions for failure analysis.
 
 The research variants change only the recovery analyzer's input reuse check or the ordering of already feasible recovery candidates. The executor and its durable authorization, budget, operation identity, and verification guards remain shared.
+
+The opt-in audit sink receives evaluator snapshots and normalized durable dispatch records after driver callbacks. It is outside the runtime context and standard result schema. Offline verification joins records by scenario, seed and policy, independently scores final and boundary truth, and checks archived results for numerical differences.

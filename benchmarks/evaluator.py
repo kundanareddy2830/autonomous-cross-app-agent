@@ -8,8 +8,8 @@ from pydantic import JsonValue
 from backend.environments.simulated.catalog import CATALOG
 from backend.environments.simulated.runtime import EffectRecord
 from backend.environments.simulated.world import fingerprint, provider_id
-from backend.state.records import AttemptRecord
-from backend.state.schemas import ArtifactPresence, DispatchRole, Evidence, RiskClassification, Schema
+from backend.state.records import AttemptRecord, EffectVerification
+from backend.state.schemas import ArtifactPresence, DispatchRole, Evidence, RiskClassification, Schema, ToolOutcomeStatus
 
 from .scenarios import ArtifactCriterion, Scenario
 
@@ -114,6 +114,12 @@ def _is_task_action(attempt: AttemptRecord) -> bool:
     return attempt.request.role in (DispatchRole.PRIMARY, DispatchRole.RECOVERY_ACTION)
 
 
+def _has_completion_response(attempt: AttemptRecord) -> bool:
+    if attempt.verification is not None:
+        return attempt.verification.status is EffectVerification.APPLIED
+    return attempt.outcome is not None and attempt.outcome.status is ToolOutcomeStatus.REPORTED_SUCCESS
+
+
 def evaluate(
     scenario: Scenario, *, final: Boundary, at_disruption: Boundary | None, before_recovery: Snapshot | None,
     effects: tuple[EffectRecord, ...], evidence: tuple[EvidenceSample, ...], interventions: int,
@@ -126,7 +132,7 @@ def evaluate(
         prior_counts = Counter(item.request.operation.task_id for item in at_disruption.attempts if _is_task_action(item))
         final_counts = Counter(item.request.operation.task_id for item in final.attempts if _is_task_action(item))
         prior_responses = {item.request.operation.task_id for item in at_disruption.attempts
-                           if _is_task_action(item) and item.outcome is not None}
+                           if _is_task_action(item) and _has_completion_response(item)}
         eligible_retention = {
             item.task_id for item in scenario.tasks if item.task_id in prior_responses and satisfies(
                 at_disruption.snapshot, item.before_disruption or item.final,

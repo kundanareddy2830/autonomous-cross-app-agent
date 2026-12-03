@@ -13,13 +13,14 @@ from backend.agent.execution import ExecutionResult, WorkflowExecutor
 from backend.agent.plans import ValidatedPlan
 from backend.environments.simulated.runtime import AdapterResult, EffectRecord, FaultKind, SimulatorHarness, SimulatorRuntime
 from backend.environments.simulated.world import fingerprint, provider_id
-from backend.state.schemas import DispatchRole, ExecutionSetup, Identifier, OperationIdentity, RecoveryStrategy, Schema
+from backend.state.records import AttemptRecord, EffectVerification
+from backend.state.schemas import DispatchRole, ExecutionSetup, Identifier, OperationIdentity, RecoveryStrategy, Schema, ToolOutcomeStatus
 from backend.state.store import StateStore
 from backend.tools.registry import ToolRegistry
 from backend.verification.checks import PredicateRule
 from backend.verification.runtime import RuntimeVerifier, authorize_simulated_effect
 
-from .evaluator import Boundary, EvidenceSample, RunMetrics, evaluate, satisfies, score_evidence
+from .evaluator import Boundary, EvidenceSample, RunMetrics, Snapshot, evaluate, satisfies, score_evidence
 from .scenarios import CheckpointName, FaultSchedule, FaultType, Phase, Scenario
 
 
@@ -67,6 +68,33 @@ class ExperimentResult(Schema):
     task_diagnostics: tuple[tuple[str, str, str, tuple[str, ...]], ...] = ()
     initial_execution_events: tuple[tuple[str, str, str], ...] = ()
     recovery_trace: tuple[tuple[str, tuple[str, ...], str], ...] = ()
+
+
+class AuditDispatch(Schema):
+    operation: OperationIdentity
+    role: DispatchRole
+    tool: Identifier
+    outcome: ToolOutcomeStatus | None
+    verification: EffectVerification | None
+
+
+def _audit_dispatch(item: AttemptRecord) -> AuditDispatch:
+    return AuditDispatch(
+        operation=item.request.operation, role=item.request.role, tool=item.request.tool,
+        outcome=item.outcome.status if item.outcome else None,
+        verification=item.verification.status if item.verification else None,
+    )
+
+
+class ExperimentAudit(Schema):
+    scenario_id: Identifier
+    seed: int
+    driver: Identifier
+    final: Snapshot
+    pre_recovery: Snapshot | None
+    pre_disruption: Snapshot | None
+    dispatches: tuple[AuditDispatch, ...]
+    pre_disruption_dispatches: tuple[AuditDispatch, ...]
 
 
 def comparability_issues(left: ExperimentResult, right: ExperimentResult) -> tuple[str, ...]:
@@ -148,6 +176,7 @@ def run_experiment(
     approved_irreversible_tasks: frozenset[str] = frozenset(),
     predicates: dict[str, PredicateRule] | None = None,
     registry: ToolRegistry | None = None,
+    audit_sink: Callable[[ExperimentAudit], None] | None = None,
 ) -> ExperimentResult:
     task_ids = {item.id for item in plan.workflow.tasks}
     if not approved_irreversible_tasks <= task_ids:
@@ -215,6 +244,14 @@ def run_experiment(
                              for name, rule in (predicates or {}).items()},
     })
     triggered = {item.fault_id for item in observer.events if item.applied}
+    if audit_sink is not None:
+        disruption = observer.disruption
+        audit_sink(ExperimentAudit(
+            scenario_id=scenario.id, seed=scenario.seed, driver=driver.name, final=final.snapshot,
+            pre_recovery=before_recovery, pre_disruption=disruption.snapshot if disruption else None,
+            dispatches=tuple(map(_audit_dispatch, final.attempts)),
+            pre_disruption_dispatches=tuple(map(_audit_dispatch, disruption.attempts)) if disruption else (),
+        ))
     return ExperimentResult(
         scenario_id=scenario.id, configuration_sha256=digest, driver=driver.name, seed=scenario.seed,
         metrics=metrics, faults=tuple(observer.events),

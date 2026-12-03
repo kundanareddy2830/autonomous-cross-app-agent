@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from backend.environments.simulated.catalog import simulator_registry
 from backend.environments.simulated.runtime import EffectRecord
-from backend.state.records import AttemptRecord
+from backend.state.records import AttemptRecord, EffectVerification, VerifiedEffect
 from backend.state.schemas import (
     ArtifactLocator, DispatchRole, ExecutionBudget, ExecutionSetup, OperationIdentity, ToolOutcome,
     ToolOutcomeStatus, ToolRequest,
@@ -21,13 +21,13 @@ from experiments.fault_demo import MEETING_ID, REPORT, changed_report_scenario, 
 from experiments.recovery_demo import review_plan
 
 
-def fixture_run(directory, scenario, driver=None, *, budget=None):
+def fixture_run(directory, scenario, driver=None, *, budget=None, audit_sink=None):
     registry = simulator_registry()
     grants = frozenset(grant for spec in registry.specifications() for grant in spec.required_authorizations)
     return run_experiment(
         directory, scenario, review_plan(registry, budget=budget),
         ExecutionSetup(external_artifacts=(ArtifactLocator(app="drive", object_id=REPORT),)),
-        driver or Driver("test-driver", execute), grants=grants,
+        driver or Driver("test-driver", execute), grants=grants, audit_sink=audit_sink,
     )
 
 
@@ -284,3 +284,49 @@ def test_standard_and_recovery_probes_share_the_durable_budget(tmp_path):
                          budget=ExecutionBudget(max_tool_calls=2))
     assert result.metrics.standardized_probe_calls == result.metrics.recovery_calls == 1
     assert result.metrics.tool_calls == 2
+
+
+@pytest.mark.parametrize(("status", "verification", "expected"), [
+    (ToolOutcomeStatus.CONFIRMED_FAILURE, None, 0),
+    (ToolOutcomeStatus.UNKNOWN, None, 0),
+    (ToolOutcomeStatus.UNKNOWN, EffectVerification.NOT_APPLIED, 0),
+    (ToolOutcomeStatus.UNKNOWN, EffectVerification.APPLIED, 1),
+])
+def test_retention_requires_positive_completion_when_target_already_exists(status, verification, expected):
+    from datetime import UTC, datetime
+
+    criterion = ArtifactCriterion(app="drive", object_id=REPORT)
+    scenario = Scenario(id="existing-target", seed=0, goal=(criterion,),
+                        tasks=(TaskCriterion(task_id="read", final=(criterion,)),))
+    snapshot = {"objects": {REPORT: {"app": "drive", "version": 1, "fields": {}}}, "files": {}}
+    op = OperationIdentity(workflow_id="run", task_id="read", logical_operation_id="exec:read", attempt=1)
+    at = datetime.now(UTC)
+    attempt = AttemptRecord(
+        request=ToolRequest(operation=op, tool="drive.read"),
+        dispatched_at=at, outcome=ToolOutcome(operation=op, status=status, error="fixture_outcome"),
+        verification=VerifiedEffect(status=verification, evidence_ids=("proof",), verified_at=at)
+        if verification else None,
+    )
+    boundary = Boundary(snapshot, (attempt,))
+    metrics = evaluate(scenario, final=boundary, at_disruption=boundary, before_recovery=snapshot,
+                       effects=(), evidence=(), interventions=0)
+    assert metrics.valid_progress_at_disruption == metrics.retained_valid_progress == expected
+    assert metrics.end_to_end_success
+
+
+def test_audit_snapshots_are_opt_in_and_outside_driver_context(tmp_path):
+    audit = []
+
+    def execute_and_check(context):
+        assert not audit
+        assert not hasattr(context, "audit_sink")
+        assert not hasattr(context.runtime, "evaluator_snapshot")
+        return execute(context)
+
+    result = fixture_run(tmp_path, changed_report_scenario(), Driver("audit-probe", execute_and_check),
+                         audit_sink=audit.append)
+    row, = audit
+    assert row.driver == result.driver
+    assert row.pre_disruption is not None and row.pre_recovery is not None
+    assert len(row.dispatches) == result.metrics.tool_calls
+    assert "final" not in result.model_dump()
