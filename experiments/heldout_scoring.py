@@ -44,6 +44,19 @@ class Pair(Schema):
     b5: ScoredRun | None = None
 
 
+def _dispatch_index(operations: Iterable[OperationIdentity], label: str) -> dict[tuple[str, str, int], OperationIdentity]:
+    indexed = {}
+    for operation in operations:
+        key = _dispatch_key(operation)
+        require(key not in indexed, f"duplicate {label} dispatch identity")
+        indexed[key] = operation
+    return indexed
+
+
+def _dispatch_key(operation: OperationIdentity) -> tuple[str, str, int]:
+    return operation.workflow_id, operation.logical_operation_id, operation.attempt
+
+
 def score_run(case: HeldOutCase, run: CapturedRun) -> ScoredRun:
     result, audit = run.result, run.evaluator
     require((result.scenario_id, result.seed, result.driver) == (audit.scenario_id, audit.seed, audit.driver)
@@ -52,10 +65,14 @@ def score_run(case: HeldOutCase, run: CapturedRun) -> ScoredRun:
     require(result.metrics.tool_calls == len(audit.dispatches)
             and result.metrics.tool_calls <= case.plan["budget"]["max_tool_calls"],
             "evaluator trace and durable tool-call budget disagree")
-    durable = tuple(row.operation for row in audit.dispatches)
-    before = run.recovery_boundary_dispatches
-    require(durable[:len(before)] == before, "pre-recovery sequence is not a durable dispatch prefix")
-    require(not any(effect.operation is not None and effect.operation not in durable for effect in result.effects),
+    # History is sorted by durable key on each read. Appending dispatches can
+    # interleave the final enumeration without changing boundary membership.
+    durable = _dispatch_index((row.operation for row in audit.dispatches), "final")
+    before = _dispatch_index(run.recovery_boundary_dispatches, "pre-recovery")
+    require(all(durable.get(key) == operation for key, operation in before.items()),
+            "pre-recovery dispatch identity does not match final durable history")
+    require(not any(effect.operation is not None and durable.get(_dispatch_key(effect.operation)) != effect.operation
+                    for effect in result.effects),
             "effect recorded without a durable dispatch")
     scheduled = {fault.id for fault in case.scenario.faults}
     fired = {fault.fault_id for fault in result.faults if fault.applied}
@@ -67,13 +84,14 @@ def score_run(case: HeldOutCase, run: CapturedRun) -> ScoredRun:
     recovered = None
     applied_before_recovery = any(
         fault.applied and fault.fault_id in scheduled and (
-            fault.operation in before if fault.operation is not None else
+            before.get(_dispatch_key(fault.operation)) == fault.operation if fault.operation is not None else
             fault.checkpoint in {"before_execution", "after_execution", "before_recovery"}
         )
         for fault in result.faults
     )
     if applied_before_recovery and audit.pre_recovery is not None:
-        pre_effects = tuple(effect for effect in result.effects if effect.operation in before)
+        pre_effects = tuple(effect for effect in result.effects if effect.operation is not None
+                            and before.get(_dispatch_key(effect.operation)) == effect.operation)
         if not (satisfies(audit.pre_recovery, case.scenario.goal) and satisfies_commit_criteria(case, pre_effects)):
             recovered = goal and commits
     return ScoredRun(

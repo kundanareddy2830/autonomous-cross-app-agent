@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -110,6 +111,73 @@ def test_required_commit_missing_before_recovery_despite_satisfied_artifact():
     run = capture(workflow, "P1", fired=True, before_count=1, pre_status="draft")
     run = run.model_copy(update={"evaluator": run.evaluator.model_copy(update={"pre_recovery": run.evaluator.final})})
     assert score_run(workflow.case, run).recovery_success is True
+
+
+def interleaved_capture(workflow):
+    run = capture(workflow, "P1", fired=True, before_count=1, pre_status="draft")
+    first, retry = (row.operation for row in run.evaluator.dispatches)
+    retry = retry.model_copy(update={"logical_operation_id": first.logical_operation_id, "attempt": 2})
+    probe = first.model_copy(update={"task_id": "__probe-gmail", "logical_operation_id": "probe:2"})
+    later_probe = probe.model_copy(update={"logical_operation_id": "probe:15"})
+    dispatches = tuple(
+        AuditDispatch(operation=op, role="verification" if op.task_id == "__probe-gmail" else "primary",
+                      tool="gmail.read" if op.task_id == "__probe-gmail" else "gmail.send",
+                      outcome=None, verification=None)
+        for op in (later_probe, probe, first, retry)
+    )
+    return run.model_copy(update={
+        "recovery_boundary_dispatches": (probe, first),
+        "evaluator": run.evaluator.model_copy(update={"dispatches": dispatches, "pre_recovery": run.evaluator.final}),
+        "result": run.result.model_copy(update={
+            "effects": (run.result.effects[0], replace(run.result.effects[1], operation=retry)),
+            "metrics": run.result.metrics.model_copy(update={"tool_calls": 4, "runtime_verification_calls": 2}),
+        }),
+    })
+
+
+def test_recovery_boundary_accepts_interleaved_operation_ids_and_distinguishes_attempts():
+    workflow = fixture(fault=True)
+    run = interleaved_capture(workflow)
+    scored = score_run(workflow.case, run)
+    assert scored.final_goal_met and scored.required_commit_counts == {TARGET: 1}
+    # Artifact criteria are satisfied at the boundary. Only the failed first
+    # attempt is present there, so the later commit makes recovery eligible.
+    assert scored.recovery_success is True
+    retry = run.evaluator.dispatches[-1].operation
+    with_prior_commit = run.model_copy(update={"recovery_boundary_dispatches": (*run.recovery_boundary_dispatches, retry)})
+    assert score_run(workflow.case, with_prior_commit).recovery_success is None
+
+
+@pytest.mark.parametrize("invalid", ["duplicate", "absent", "wrong_task", "duplicate_final"])
+def test_recovery_boundary_rejects_invalid_durable_identities(invalid):
+    workflow = fixture(fault=True)
+    run = interleaved_capture(workflow)
+    first = run.recovery_boundary_dispatches[0]
+    if invalid == "duplicate_final":
+        rows = run.evaluator.dispatches
+        candidate = run.model_copy(update={"evaluator": run.evaluator.model_copy(update={"dispatches": (*rows, rows[0])}),
+                                          "result": run.result.model_copy(update={
+                                              "metrics": run.result.metrics.model_copy(update={"tool_calls": 5}),
+                                          })})
+    else:
+        extra = {
+            "duplicate": first,
+            "absent": first.model_copy(update={"attempt": 9}),
+            "wrong_task": first.model_copy(update={"task_id": "different-task"}),
+        }[invalid]
+        boundary = (*run.recovery_boundary_dispatches, extra) if invalid != "wrong_task" else (extra,)
+        candidate = run.model_copy(update={"recovery_boundary_dispatches": boundary})
+    with pytest.raises(ValueError, match="dispatch identity"):
+        score_run(workflow.case, candidate)
+
+
+def test_recovery_fault_on_later_attempt_is_not_at_boundary():
+    workflow = fixture(fault=True)
+    run = interleaved_capture(workflow)
+    fault, = run.result.faults
+    after = fault.model_copy(update={"operation": run.evaluator.dispatches[-1].operation})
+    candidate = run.model_copy(update={"result": run.result.model_copy(update={"faults": (after,)})})
+    assert score_run(workflow.case, candidate).recovery_success is None
 
 
 @pytest.mark.parametrize(("count", "state", "exposure"), [
