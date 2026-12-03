@@ -1,12 +1,14 @@
 # Proposed held-out instrumentation amendment
 
-**Status** — Pending independent review and separate project-owner authorization. The frozen protocol and execution authorization remain unchanged.
+**Status** — The instrumentation correction passed independent technical review at `7286cd479a3329842b6ef13151a9712f35d9f079` and merged normally in [PR #15](https://github.com/kundanareddy2830/autonomous-cross-app-agent/pull/15) at `32ee0fbc875a8575b5c42031c64ea325fc7be0b1`. [Merge CI passed](https://github.com/kundanareddy2830/autonomous-cross-app-agent/actions/runs/47072902497). The replacement cohort still requires separate project-owner authorization. The frozen protocol remains unchanged.
 
 The original run at revision `7123040d9a1264bded5b3e78181a48a16c8f4b65` completed and accepted H01 before discovery. H02 produced both raw policy captures but was rejected before pair acceptance. H03–H40 did not start. No H02 score was produced, and no original observations enter a replacement cohort.
 
 The state store returns attempts in workflow ID, logical operation ID and attempt order. This ordering places `probe:15` before `probe:2`. A pre-recovery history read and a final history read can therefore contain identical pre-recovery dispatches without sharing an ordered prefix. Diagnostic inspection of both H02 captures confirmed the ordering mismatch. The inspection did not rescore H02.
 
 The scorer now matches each boundary dispatch against the final durable history using the store key of workflow ID, logical operation ID and attempt. It checks the complete immutable identity, including task ID and idempotency key, and rejects duplicate keys and missing or changed records. The launcher still captures the boundary before invoking recovery. Only exact boundary members contribute to pre-recovery fault and committed-effect checks. No changes are proposed to either policy, the scientific endpoints, the frozen manifest or the state store.
+
+On the merge revision, the full suite returned 306 passed and one existing Windows symlink skip. Read-only verification passed for all 40 workflows at manifest SHA-256 `83059f909a12455b3f9834bbbf910728fdf12bc51f27943c769bd58667f7d74b`. The original inventory and all 32 listed files, including the incomplete H02 evidence and original authorization, matched their recorded checksums. The replacement cohort is not entirely unseen because H01 and H02 were previously exposed. The two cohorts must remain separate.
 
 ## Evidence and proposed restart
 
