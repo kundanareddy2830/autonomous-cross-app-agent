@@ -98,3 +98,7 @@ The [research audit](RESEARCH_AUDIT.md) reproduces and independently checks the 
 ## Module 14 static benchmark manifest
 
 The [static sign-off](HELD_OUT_STATIC_SIGNOFF.md) identifies the checked manifest, workflow hashes, version pins and limits. The exact 40 cases are serialized and statically validated. Held-out execution requires independent review and explicit authorization.
+
+## Module 15 launcher review
+
+The [launcher review note](HELD_OUT_LAUNCHER.md) specifies read-only provenance checks, the separate authorization gate, combined artifact and commit scoring, and paired analysis. Only synthetic launcher tests and the existing development regression suite ran. No held-out results exist.
