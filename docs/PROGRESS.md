@@ -147,3 +147,11 @@ The focused static suite passed 21 tests in 2.94 seconds. The complete suite pas
 ## December 3, 2026 — Module 15 launcher review
 
 Merged Module 14 at `277a788`, synchronized main, and verified push-triggered CI. Implemented a read-only frozen provenance gate, a separately authorized pair launcher with bounded subprocesses and durable retry records, combined artifact and exact commit scoring, paired analysis, and raw JSON/CSV outputs. The [launcher review note](HELD_OUT_LAUNCHER.md) records the primary scope, the initial fixture witness, and the execution stop. No held-out case executed, no authorization record was created, and the frozen manifest and policies were preserved.
+
+## December 3, 2026 — Held-out pre-execution checkpoint
+
+PR #14 merged normally at `ebd2d121adb695b416db985f8711ccee8ce2c941`. Local main and origin/main match that commit. The reviewed launcher revision is `ee15a84fe058f135fc26c7bb254d8091cd58b08d` (Module 15). Both [PR CI](https://github.com/kundanareddy2830/autonomous-cross-app-agent/actions/runs/47061464066) and [main push CI](https://github.com/kundanareddy2830/autonomous-cross-app-agent/actions/runs/47063884590) passed.
+
+The read-only command `python -m experiments.heldout_evaluation` verified all 40 workflows in manifest v1.0. The frozen SHA-256 is `83059f909a12455b3f9834bbbf910728fdf12bc51f27943c769bd58667f7d74b`.
+
+The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is a trusted operator attestation and does not authenticate the approving identity. Interrupted attempts with incomplete records have unknown effects. The frozen roster supports descriptive comparisons. No authorization file was created, no held-out workflow ran, and no held-out performance results exist. Separate explicit authorization is required before execution.
