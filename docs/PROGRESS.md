@@ -137,3 +137,9 @@ The finalized seed-0 pilot scored 140 runs. Every scheduled fault fired. All 120
 Verified the Module 12 merge at `46a142f` and its main-branch CI. Independently verified all 140 replay records against evaluator snapshots and the archived pilot. The preservation correction excluded failed or unresolved responses without an applied finding and changed zero archived metrics. P1-v1 and B5-v1 remain unchanged. The audit report, capability matrix, 40-case design roster and analysis protocol are ready for review. Static validation of serialized held-out manifests remains a release gate, and no held-out run was performed.
 
 The bounded focused suite returned 37 passed in 50.96 seconds. The full suite returned 259 passed and one existing Windows symlink skip in 96.67 seconds.
+
+## December 3, 2026 — Module 14 held-out manifest preparation
+
+Merged the reviewed Module 13 through PR #12 at `330d389`, synchronized main, and verified push-triggered CI. Serialized H01–H40 with reviewed case assignments, cached validated plans, exact fault and probe selectors, simulator grants, criteria, and canonical effect targets. The master manifest and per-workflow digests reproduce from the pinned source files. The [static sign-off](HELD_OUT_STATIC_SIGNOFF.md) records the exact call-budget assumptions and remaining limitations. No held-out policies, recovery controllers or fault scenarios ran. Execution remains unauthorized pending independent review.
+
+The focused static suite passed 21 tests in 2.94 seconds. The complete suite passed 280 tests with one existing Windows symlink skip in 112.50 seconds. The staged whitespace check passed.

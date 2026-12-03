@@ -93,4 +93,8 @@ The pilot found no P1 advantage over B5 in goal success, recovery success, reten
 
 ## Module 13 audit and hold point
 
-The [research audit](RESEARCH_AUDIT.md) reproduces and independently checks the archived seed-0 pilot. It records the preservation scoring correction, its zero numerical impact, and the versioned capability matrix. The [frozen analysis protocol](HELD_OUT_PROTOCOL.md) and [40-assignment design roster](HELD_OUT_ROSTER.md) govern held-out preparation. Execution remains closed pending independent review and static validation of serialized manifests.
+The [research audit](RESEARCH_AUDIT.md) reproduces and independently checks the archived seed-0 pilot. It records the preservation scoring correction, its zero numerical impact, and the versioned capability matrix. The [frozen analysis protocol](HELD_OUT_PROTOCOL.md) and [40-assignment design roster](HELD_OUT_ROSTER.md) govern held-out preparation.
+
+## Module 14 static benchmark manifest
+
+The [static sign-off](HELD_OUT_STATIC_SIGNOFF.md) identifies the checked manifest, workflow hashes, version pins and limits. The exact 40 cases are serialized and statically validated. Held-out execution requires independent review and explicit authorization.
