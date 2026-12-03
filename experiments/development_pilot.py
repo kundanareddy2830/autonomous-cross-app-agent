@@ -14,7 +14,7 @@ from backend.ppae.recovery import RecoveryController
 from backend.ppae.validity import ValidityAnalyzer
 from baselines.controllers import BASELINES, Baseline, execute_once
 from baselines.paired import PairedCase, run_paired, write_paired
-from benchmarks.runner import AgentContext, ExperimentResult, write_results
+from benchmarks.runner import AgentContext, ExperimentAudit, ExperimentResult, write_results
 
 from .development_cases import DevelopmentCase, PREDICATES, development_cases, development_registry
 
@@ -56,13 +56,16 @@ class PilotCase:
     result: PairedCase
 
 
-def run_case(directory: Path, case: DevelopmentCase, policies: tuple[Baseline, ...] = POLICIES) -> PilotCase:
+def run_case(
+    directory: Path, case: DevelopmentCase, policies: tuple[Baseline, ...] = POLICIES, *,
+    audit_sink: Callable[[ExperimentAudit], None] | None = None,
+) -> PilotCase:
     registry = development_registry()
     grants = frozenset(grant for spec in registry.specifications()
                        for grant in spec.required_authorizations)
     result, = run_paired(directory, (case.scenario,), case.plan, case.setup, grants=grants,
                          approved_irreversible_tasks=case.approvals, baselines=policies, predicates=PREDICATES,
-                         registry=registry)
+                         registry=registry, audit_sink=audit_sink)
     return PilotCase(case, result)
 
 
@@ -192,6 +195,7 @@ def main() -> None:
     parser.add_argument("--seed", action="append", type=int, help="Repeat for additional seeds. Default is 0.")
     parser.add_argument("--case", action="append", help="Limit to a scenario ID. Default runs all 20 cases.")
     parser.add_argument("--output-directory", required=True, type=Path)
+    parser.add_argument("--audit-truth", action="store_true", help="Export evaluator-only snapshots and dispatches.")
     args = parser.parse_args()
     seeds = tuple(dict.fromkeys(args.seed or [0]))
     cases = [case for seed in seeds for case in development_cases(seed)]
@@ -201,11 +205,16 @@ def main() -> None:
             parser.error(f"unknown cases: {sorted(unknown)}")
         cases = [case for case in cases if case.scenario.id in args.case]
     pilot = []
+    audit: list[ExperimentAudit] = []
     for case in cases:
         with TemporaryDirectory(prefix="ppae-development-") as directory:
-            pilot.append(run_case(Path(directory), case))
+            pilot.append(run_case(Path(directory), case, audit_sink=audit.append if args.audit_truth else None))
         print(f"{case.scenario.id} seed={case.scenario.seed}", flush=True)
     summary = export(args.output_directory, tuple(pilot))
+    if args.audit_truth:
+        (args.output_directory / "evaluator-truth.jsonl").write_text(
+            "".join(record.model_dump_json() + "\n" for record in audit), encoding="utf-8",
+        )
     print(json.dumps(summary["p1_vs_b5"]))
 
 

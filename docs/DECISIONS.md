@@ -100,3 +100,9 @@
 - Keep goal truth, runtime verification, and recovery decisions separately auditable. A fault can apply without making the goal unmet. A failure can also leave every external operation safely blocked.
 - Require matched applied fault boundaries and standardized probe delivery summaries for paired comparisons. Keep ineligible comparisons in the exports.
 - Promote a whole-revision check or first-feasible ordering only through research wiring. Leave disabling uncertainty safeguards unavailable.
+
+## Module 13
+
+- Require positive durable completion evidence for preservation eligibility. Keep independent boundary criteria and call-role accounting intact. The audited replay changed zero archived metrics.
+- Preserve P1-v1 and B5-v1. The development cases support evidence of a different ordering and do not justify adding a goal-coverage P2.
+- Freeze the held-out assignments and analysis rules before dispatch. Require independent review of serialized manifest identities and criteria before opening execution.

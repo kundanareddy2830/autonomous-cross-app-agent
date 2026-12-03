@@ -131,3 +131,9 @@ Merged the reviewed Module 11 commit through PR #10 and verified the main push a
 The initial bounded focused suite passed seven tests in 19.56 seconds. The final full suite passed 254 tests with one existing Windows symlink skip in 100.85 seconds, including two added regressions for missing and stale observation delivery. Module 12 remains subject to independent review.
 
 The finalized seed-0 pilot scored 140 runs. Every scheduled fault fired. All 120 comparisons with executable policies were eligible. The 20 B1 comparisons were unavailable. P1 and B5 both achieved 13 of 20 goals, recovered in five of 12 eligible disruptions, retained 38 of 43 eligible tasks, and recorded intervention in 11 of 20 runs. There were zero unsafe or duplicate effects. All 20 B5 comparisons tied under the declared scoring rule. P1 used two fewer calls on the failed single-recovery case.
+
+## December 3, 2026 — Module 13 research audit
+
+Verified the Module 12 merge at `46a142f` and its main-branch CI. Independently verified all 140 replay records against evaluator snapshots and the archived pilot. The preservation correction excluded failed or unresolved responses without an applied finding and changed zero archived metrics. P1-v1 and B5-v1 remain unchanged. The audit report, capability matrix, 40-case design roster and analysis protocol are ready for review. Static validation of serialized held-out manifests remains a release gate, and no held-out run was performed.
+
+The bounded focused suite returned 37 passed in 50.96 seconds. The full suite returned 259 passed and one existing Windows symlink skip in 96.67 seconds.
