@@ -124,6 +124,10 @@ class Journal:
             self._last(case, state, RunAttempt(status="safety_stop", reason=str(err)))
             raise
         except (Exception, KeyboardInterrupt) as err:
+            reason = self._interrupted_safety(case, len(state.attempts))
+            if reason is not None:
+                self._last(case, state, RunAttempt(status="safety_stop", reason=reason))
+                raise SafetyStop(reason) from err
             self._last(case, state, RunAttempt(status="interrupted", reason=f"{type(err).__name__}: {err}"))
             return False
         return True
@@ -156,8 +160,14 @@ class Journal:
             return marker.read_text(encoding="utf-8").strip() or "interrupted safety stop"
         for policy in ("P1", "B5"):
             raw = path / f"{policy}.json"
-            if raw.exists() and any(_unsafe(row) for row in _captures(raw.read_bytes())):
-                return f"{case.case.scenario.id} {policy}: interrupted attempt recorded an unsafe or duplicate effect"
+            if raw.exists():
+                try:
+                    captures = _captures(raw.read_bytes())
+                    require(len(captures) == 1 and captures[0].result.driver == policy, "invalid policy capture")
+                except (ValueError, OSError, TypeError):
+                    return f"{case.case.scenario.id} {policy}: unreadable interrupted safety capture"
+                if any(_unsafe(row) for row in captures):
+                    return f"{case.case.scenario.id} {policy}: interrupted attempt recorded an unsafe or duplicate effect"
         return None
 
     def export_attempts(self, workflows: tuple[FrozenWorkflow, ...]) -> None:
@@ -168,6 +178,8 @@ class Journal:
                 records.append({
                     "workflow_id": case.case.scenario.id, "seed": case.case.scenario.seed, "attempt": index,
                     **attempt.model_dump(mode="json"),
+                    "safety_record": "complete" if attempt.status == "completed" else "stop_recorded"
+                    if attempt.status == "safety_stop" else "incomplete_effects_unknown",
                     "preserved_p1_capture": (directory / "P1.json").is_file(),
                     "preserved_b5_capture": (directory / "B5.json").is_file(),
                     "relative_log_directory": directory.relative_to(self.directory).as_posix(),
@@ -223,6 +235,7 @@ def export(directory: Path, pairs: tuple[Pair, ...]) -> None:
                 "commit_counts": json.dumps(row.required_commit_counts, sort_keys=True),
                 "fired": json.dumps([fault.fault_id for fault in run.faults if fault.applied]),
                 "unfired": json.dumps(run.unfired_fault_ids),
+                "fault_exposure": row.fault_exposure,
                 "standard_probe_delivery": json.dumps(run.standard_probe_outcomes), **metrics,
             })
     atomic(directory / "pairs.json", _json([pair.model_dump(mode="json") for pair in pairs]))

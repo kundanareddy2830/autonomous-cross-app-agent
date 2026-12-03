@@ -36,12 +36,12 @@ def fixture(*, key="synthetic-study", fault=False, probe=False):
 
 
 def capture(workflow, policy, *, committed=1, fired=False, delivery=(), config="config", starting="draft",
-            boundary_attempt=1, artifact_ok=True, before_count=0):
+            boundary_attempt=1, artifact_ok=True, before_count=0, pre_status=None, fault_count=None):
     scenario = workflow.case.scenario
     operations = tuple(OperationIdentity(
         workflow_id=scenario.id, task_id="send", logical_operation_id=f"send:{index}", attempt=1,
-    ) for index in range(max(committed, 1)))
-    effects = tuple(EffectRecord(op, "gmail.send", TARGET, "mock-draft", index < committed, None, None)
+    ) for index in range(max(committed, 1) + int(fired and before_count > 0 and pre_status == "draft")))
+    effects = tuple(EffectRecord(op, "gmail.send", TARGET, "mock-draft", index >= len(operations) - committed, None, None)
                     for index, op in enumerate(operations))
 
     def snapshot(status):
@@ -49,10 +49,11 @@ def capture(workflow, policy, *, committed=1, fired=False, delivery=(), config="
 
     initial = snapshot(starting)
     final = snapshot("sent" if artifact_ok else "draft")
-    fault = (FaultEvent(
-        fault_id="mock-fault", kind="timeout_after_commit", phase="before_action", applied=True,
+    exposed = scenario.faults[:fault_count] if fault_count is not None else scenario.faults if fired else ()
+    fault = tuple(FaultEvent(
+        fault_id=item.id, kind="timeout_after_commit", phase="before_action", applied=True,
         operation=operations[0].model_copy(update={"attempt": boundary_attempt}),
-    ),) if fired else ()
+    ) for item in exposed)
     metadata = evaluate(scenario, final=Boundary(final, ()), at_disruption=None, before_recovery=None,
                         effects=effects, evidence=(), interventions=0)
     # The core artifact-only metric intentionally reports success for the
@@ -60,13 +61,14 @@ def capture(workflow, policy, *, committed=1, fired=False, delivery=(), config="
     result = ExperimentResult(
         scenario_id=scenario.id, configuration_sha256=config, driver=policy, seed=SEED,
         metrics=metadata.model_copy(update={"tool_calls": len(operations), "primary_action_calls": len(operations)}),
-        effects=effects, faults=fault, unfired_fault_ids=tuple(f.id for f in scenario.faults if not fired),
+        effects=effects, faults=fault, unfired_fault_ids=tuple(f.id for f in scenario.faults if f not in exposed),
         evidence=(), standard_probes_configured=len(scenario.verification_probes),
         standard_probes_attempted=len(delivery), standard_probe_outcomes=delivery,
     )
     audit = ExperimentAudit(
         scenario_id=scenario.id, seed=SEED, driver=policy, final=final,
-        pre_recovery=snapshot("sent") if fired else None, pre_disruption=initial if fired else None,
+        pre_recovery=snapshot(pre_status or "sent") if fired or pre_status else None,
+        pre_disruption=initial if exposed else None,
         dispatches=tuple(AuditDispatch(operation=op, role="primary", tool="gmail.send",
                                        outcome=None, verification=None) for op in operations),
         pre_disruption_dispatches=(),
@@ -96,8 +98,36 @@ def test_commit_constraints_reject_artifact_only_success(count):
 
 def test_recovery_requires_combined_artifact_and_commit_goal_at_boundary():
     workflow = fixture(fault=True)
-    assert score_run(workflow.case, capture(workflow, "P1", fired=True)).recovery_success is True
     assert score_run(workflow.case, capture(workflow, "P1", fired=True, before_count=1)).recovery_success is None
+    assert score_run(workflow.case, capture(workflow, "P1", fired=True, before_count=1,
+                                           pre_status="draft")).recovery_success is True
+    assert score_run(workflow.case, capture(workflow, "P1", pre_status="draft")).recovery_success is None
+    assert score_run(workflow.case, capture(workflow, "P1", fired=True)).recovery_success is None
+
+
+def test_required_commit_missing_before_recovery_despite_satisfied_artifact():
+    workflow = fixture(fault=True)
+    run = capture(workflow, "P1", fired=True, before_count=1, pre_status="draft")
+    run = run.model_copy(update={"evaluator": run.evaluator.model_copy(update={"pre_recovery": run.evaluator.final})})
+    assert score_run(workflow.case, run).recovery_success is True
+
+
+@pytest.mark.parametrize(("count", "state", "exposure"), [
+    (0, "matched_no_exposure", "none"),
+    (1, "matched_partial_exposure", "partial"),
+    (2, "eligible", "complete"),
+])
+def test_multi_fault_exposure(count, state, exposure):
+    workflow = fixture(fault=True)
+    case = workflow.case
+    faults = case.scenario.faults
+    scenario = case.scenario.model_copy(update={"faults": (*faults, faults[0].model_copy(update={"id": "second"}))})
+    workflow = workflow.model_copy(update={"case": case.model_copy(update={"scenario": scenario})})
+    pair = build_pair(workflow, tuple(capture(workflow, policy, fault_count=count) for policy in ("P1", "B5")))
+    assert pair.state == state and pair.p1.fault_exposure == exposure
+    assert summarize((pair,))["all_completed_pair_sensitivity"]["n"] == 1
+    mismatch = build_pair(workflow, (pair.p1.capture, capture(workflow, "B5", fault_count=(count + 1) % 3)))
+    assert mismatch.state == "ineligible"
 
 
 def test_fault_exposure_and_boundary_are_verified_from_evidence():
@@ -203,6 +233,37 @@ def test_safety_stop_remains_latched_across_resume(tmp_path):
         journal = Journal(tmp_path, {"source": "test"})
         with pytest.raises(SafetyStop, match="prior safety stop"):
             journal.run(workflow, lambda *_: pytest.fail("unsafe batch resumed"))
+
+
+@pytest.mark.parametrize("record", ["partial", "empty_marker", "corrupt"])
+def test_lost_worker_preserves_incomplete_safety_records(tmp_path, record):
+    from experiments.heldout_journal import Progress, RunAttempt
+
+    workflow = fixture()
+    with output_lock(tmp_path):
+        journal = Journal(tmp_path, {"source": "test"})
+        old = tmp_path / workflow.case.scenario.id / "attempt-1"
+        old.mkdir(parents=True)
+        journal._write(workflow, Progress(workflow_sha256=workflow.sha256,
+                                         attempts=(RunAttempt(status="running"),)))
+        raw = old / ("safety-stop.txt" if record == "empty_marker" else "P1.json")
+        original = b"" if record == "empty_marker" else b"[" if record == "corrupt" else capture_bytes(
+            (capture(workflow, "P1"),)
+        )
+        raw.write_bytes(original)
+        assert journal.pairs((workflow,))[0].state == "pending"
+        if record == "partial":
+            def complete(case, path):
+                assert path.name == "attempt-2"
+                (path / "captures.json").write_bytes(capture_bytes(both(case)))
+
+            assert journal.run(workflow, complete)
+            journal.export_attempts((workflow,))
+            assert "incomplete_effects_unknown" in (tmp_path / "attempts.csv").read_text()
+        else:
+            with pytest.raises(SafetyStop, match="safety"):
+                journal.run(workflow, lambda *_: pytest.fail("incomplete safety record was ignored"))
+        assert raw.read_bytes() == original
 
 
 def test_export_is_byte_reproducible(tmp_path):

@@ -28,6 +28,7 @@ class ScoredRun(Schema):
     commit_criteria_met: bool
     final_goal_met: bool
     recovery_success: bool | None
+    fault_exposure: str
 
 
 class Pair(Schema):
@@ -64,7 +65,14 @@ def score_run(case: HeldOutCase, run: CapturedRun) -> ScoredRun:
     counts = Counter(effect.target for effect in result.effects if effect.committed)
     commits = satisfies_commit_criteria(case, result.effects)
     recovered = None
-    if audit.pre_recovery is not None:
+    applied_before_recovery = any(
+        fault.applied and fault.fault_id in scheduled and (
+            fault.operation in before if fault.operation is not None else
+            fault.checkpoint in {"before_execution", "after_execution", "before_recovery"}
+        )
+        for fault in result.faults
+    )
+    if applied_before_recovery and audit.pre_recovery is not None:
         pre_effects = tuple(effect for effect in result.effects if effect.operation in before)
         if not (satisfies(audit.pre_recovery, case.scenario.goal) and satisfies_commit_criteria(case, pre_effects)):
             recovered = goal and commits
@@ -72,6 +80,7 @@ def score_run(case: HeldOutCase, run: CapturedRun) -> ScoredRun:
         capture=run, initial_sha256=checksum(canonical(run.initial)), artifact_goal_met=goal,
         required_commit_counts={target: counts[target] for target in case.required_single_commits},
         commit_criteria_met=commits, final_goal_met=goal and commits, recovery_success=recovered,
+        fault_exposure="none" if not fired else "complete" if fired == scheduled else "partial",
     )
 
 
@@ -101,8 +110,8 @@ def build_pair(
             reasons.append("standardized_probe_opportunity_mismatch")
         if reasons:
             state = "ineligible"
-        elif a.unfired_fault_ids:
-            state = "matched_no_exposure"
+        elif scheduled and a.unfired_fault_ids:
+            state = "matched_no_exposure" if left.fault_exposure == "none" else "matched_partial_exposure"
             reasons.append("expected_faults_unfired_by_both")
         else:
             state = "eligible"
