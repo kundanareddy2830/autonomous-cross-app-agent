@@ -1,0 +1,152 @@
+"""Single-owner durable product execution and independent simulator read-back."""
+
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from dataclasses import asdict
+import json
+from pathlib import Path
+import sqlite3
+from uuid import uuid4
+
+from .plans import plan
+from .provider import Provider
+
+
+def encode(data: object) -> str:
+    return json.dumps(data, sort_keys=True)
+
+
+class Runtime:
+    def __init__(self, path: Path, provider: Provider) -> None:
+        self.path = path
+        self.provider = provider
+        with self._db() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, run TEXT, detail TEXT);
+            """)
+
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+
+    def _save(self, run: dict, event: str, **detail: object) -> None:
+        with self._db() as db:
+            db.execute("INSERT INTO runs VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot",
+                       (run["id"], encode(run)))
+            db.execute("INSERT INTO events(run, detail) VALUES (?, ?)",
+                       (run["id"], encode({"event": event, **detail})))
+
+    def preview(self, goal: str) -> dict:
+        run_id = uuid4().hex
+        run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": 40, "approved": None,
+               "steps": [dict(asdict(step), target=f"{step.app}:{run_id}", status="pending")
+                         for step in plan(goal)]}
+        self._save(run, "plan-preview")
+        source = self._read(run, "drive:quarterly")
+        if source is None or source.target != "drive:quarterly":
+            raise ValueError("The configured sample report is unavailable.")
+        targets = {step["app"]: step["target"] for step in run["steps"]}
+        run["proposed"] = {step["target"]: self._payload(
+            step, source.fields, [targets[name] for name in step["needs"]]
+        ) for step in run["steps"]}
+        self._save(run, "write-preview")
+        return self.get(run_id)
+
+    def get(self, run_id: str) -> dict:
+        with self._db() as db:
+            row = db.execute("SELECT snapshot FROM runs WHERE id=?", (run_id,)).fetchone()
+            if row is None:
+                raise ValueError("Unknown run.")
+            events = db.execute("SELECT detail FROM events WHERE run=? ORDER BY id", (run_id,)).fetchall()
+        return dict(json.loads(row[0]), events=[json.loads(event[0]) for event in events])
+
+    def _load(self, run_id: str) -> dict:
+        run = self.get(run_id)
+        del run["events"]
+        if run["mode"] != self.provider.mode:
+            raise ValueError("Provider mode does not match the stored run.")
+        return run
+
+    def _charge(self, run: dict, role: str, target: str) -> None:
+        if run["remaining"] <= 0:
+            raise ValueError("Tool-call budget exhausted.")
+        run["remaining"] -= 1
+        self._save(run, "charged", role=role, target=target)
+
+    def _read(self, run: dict, target: str):
+        self._charge(run, "verification", target)
+        return self.provider.read(target)
+
+    @staticmethod
+    def _payload(step: dict, source: dict, dependencies: list[str]) -> dict:
+        data = {field: source[field] for field in step["fields"]}
+        if dependencies:
+            data["source_outputs"] = ", ".join(dependencies)
+        return data
+
+    def approve(self, run_id: str, writes: dict) -> dict:
+        run = self._load(run_id)
+        if run["mode"] != "simulated":
+            raise PermissionError("Real writes require a separate account-bound grant.")
+        if encode(writes) != encode(run.get("proposed")):
+            raise ValueError("Approval must match the displayed writes.")
+        run["approved"] = writes
+        self._save(run, "exact-simulated-write-grant", writes=writes)
+        return self.get(run_id)
+
+    def advance(self, run_id: str, *, interrupt: bool = False) -> dict:
+        run = self._load(run_id)
+        if run["approved"] is None:
+            raise ValueError("Review and approve the exact simulated writes first.")
+        if run["remaining"] < 1:
+            raise ValueError("Tool-call budget exhausted.")
+        source = self._read(run, "drive:quarterly")
+        if source is None or source.target != "drive:quarterly":
+            raise ValueError("The source report cannot be verified.")
+        verified: dict[str, str] = {}
+        for step in run["steps"]:
+            target = step["target"]
+            operation = f'{run["id"]}/{step["app"]}'
+            if not all(name in verified for name in step["needs"]):
+                step["status"] = "blocked"
+                continue
+            expected = self._payload(step, source.fields, [verified[name] for name in step["needs"]])
+            if expected != run["approved"][target]:
+                step["status"] = "approval-stale"
+                continue
+            if step.get("dispatched"):
+                if run["remaining"] < 1:
+                    step["status"] = "uncertain"
+                    continue
+                observed = self._read(run, target)
+            else:
+                if run["remaining"] < 2:
+                    step["status"] = "budget-blocked"
+                    continue
+                step.update(dispatched=True, status="uncertain")
+                # Persist intent and debit before the provider call. A crash never
+                # changes the durable replay guard back to unattempted.
+                self._charge(run, "mutation", target)
+                try:
+                    self.provider.create(target, operation, expected)
+                except (TimeoutError, ConnectionError):
+                    self._save(run, "provider-outcome-unknown", target=target, operation=operation)
+                    continue
+                if interrupt:
+                    self._save(run, "simulated-interruption", target=target, operation=operation)
+                    break
+                observed = self._read(run, target)
+            if (observed is not None and observed.target == target and observed.operation == operation
+                    and observed.fields == expected):
+                step["status"] = "verified"
+                verified[step["app"]] = target
+                self._save(run, "verified", target=target, revision=observed.revision, operation=operation,
+                           source_revision=source.revision, source_fields=step["fields"])
+            else:
+                step["status"] = "uncertain"
+                self._save(run, "needs-intervention", target=target, operation=operation)
+        self._save(run, "advance-finished")
+        return self.get(run_id)

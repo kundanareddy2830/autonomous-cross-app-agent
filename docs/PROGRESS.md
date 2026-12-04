@@ -155,3 +155,7 @@ PR #14 merged normally at `ebd2d121adb695b416db985f8711ccee8ce2c941`. Local main
 The read-only command `python -m experiments.heldout_evaluation` verified all 40 workflows in manifest v1.0. The frozen SHA-256 is `83059f909a12455b3f9834bbbf910728fdf12bc51f27943c769bd58667f7d74b`.
 
 The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is a trusted operator attestation and does not authenticate the approving identity. Interrupted attempts with incomplete records have unknown effects. The frozen roster supports descriptive comparisons. No authorization file was created, no held-out workflow ran, and no held-out performance results exist. Separate explicit authorization is required before execution.
+
+## Product checkpoint 1
+
+An isolated product branch adds a local UI, a single-owner execution ledger and the first provider boundary. See [the local restart demonstration and research boundary](PRODUCT_CHECKPOINT.md). The stacked PR #17 and #18 research drafts remain separate.

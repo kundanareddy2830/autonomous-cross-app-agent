@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workspace Agent</title>
+  <link rel="stylesheet" href="/product.css">
+  <script src="/product.js" defer></script>
+</head>
+<body>
+  <header><strong>Workspace Agent</strong><span>Local simulator</span></header>
+  <main>
+    <section class="intro">
+      <h1>Plan and run a workflow</h1>
+      <form id="goal-form">
+        <label for="goal">Objective</label>
+        <textarea id="goal" required maxlength="500" rows="3">Summarize the quarterly report in a spreadsheet, schedule a Calendar event, and prepare an email draft.</textarea>
+        <button type="submit">Preview plan</button>
+      </form>
+      <p id="notice" role="status"></p>
+    </section>
+    <section id="run" hidden>
+      <div class="section-header"><h2>Workflow</h2><span id="budget"></span></div>
+      <ul id="steps"></ul>
+      <details open><summary>Exact proposed writes</summary><pre id="writes"></pre></details>
+      <div class="actions">
+        <button id="approve">Approve simulated writes</button>
+        <button id="advance" hidden>Run or resume</button>
+        <button id="interrupt" class="secondary" hidden>Pause after first write</button>
+      </div>
+      <details><summary>Evidence timeline</summary><pre id="events"></pre></details>
+    </section>
+  </main>
+</body>
+</html>
