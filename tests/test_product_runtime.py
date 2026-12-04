@@ -6,6 +6,7 @@ import sqlite3
 
 import pytest
 
+from backend.product.atomic_local import AtomicLocalWorkspace
 from backend.product.local import LocalWorkspace
 from backend.product.runtime import Runtime
 
@@ -117,7 +118,23 @@ def test_http_application_reopens_same_run_after_process_restart(tmp_path):
         post("/api/approve", {"id": run["id"], "writes": run["proposed"]})
         result = post("/api/advance", {"id": run["id"], "interrupt": True})
         assert result["steps"][0]["status"] == "uncertain"
+        with closing(sqlite3.connect(tmp_path / "provider.sqlite")) as db:
+            target, = db.execute("SELECT target FROM app_witnesses").fetchone()
+            assert target == result["steps"][0]["target"]
     with application():
         result = post("/api/advance", {"id": run["id"]})
     assert [step["status"] for step in result["steps"]] == ["verified"] * 3
     assert sum(event.get("role") == "mutation" for event in result["events"]) == 3
+
+
+def test_runtime_does_not_resume_ambiguous_sheet_without_atomic_witness(tmp_path):
+    world = AtomicLocalWorkspace(tmp_path / "provider.sqlite")
+    runtime = Runtime(tmp_path / "execution.sqlite", world)
+    run = runtime.preview(GOAL)
+    runtime.approve(run["id"], run["proposed"])
+    runtime.advance(run["id"], interrupt=True)
+    with closing(sqlite3.connect(world.path)) as db, db:
+        db.execute("DELETE FROM app_witnesses")
+    resumed = Runtime(runtime.path, AtomicLocalWorkspace(world.path)).advance(run["id"])
+    assert [step["status"] for step in resumed["steps"]] == ["uncertain", "verified", "blocked"]
+    assert sum(event.get("role") == "mutation" for event in resumed["events"]) == 2

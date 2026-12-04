@@ -1,0 +1,1948 @@
+{
+  "gate": {
+    "min_saving": 0.1,
+    "min_families": 3
+  },
+  "cases": [
+    {
+      "id": "inventory-shared",
+      "family": "inventory",
+      "goals": [
+        [
+          "bins",
+          "counts",
+          "manager",
+          "time"
+        ],
+        [
+          "notes",
+          "region",
+          "route",
+          "support",
+          "unit",
+          "zone"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "stock-batch",
+          "covers": [
+            "bins",
+            "counts"
+          ]
+        },
+        {
+          "id": "calendar",
+          "covers": [
+            "time"
+          ]
+        },
+        {
+          "id": "approval",
+          "covers": [
+            "manager"
+          ]
+        },
+        {
+          "id": "a-expanded",
+          "covers": [
+            "notes",
+            "region",
+            "route",
+            "support"
+          ]
+        },
+        {
+          "id": "z-unit",
+          "covers": [
+            "unit"
+          ]
+        },
+        {
+          "id": "z-zone",
+          "covers": [
+            "zone"
+          ]
+        }
+      ],
+      "budget": 8,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "inventory-partial",
+      "family": "inventory",
+      "goals": [
+        [
+          "bins",
+          "counts",
+          "time"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "stock-batch",
+          "covers": [
+            "bins",
+            "counts"
+          ]
+        },
+        {
+          "id": "calendar",
+          "covers": [
+            "time"
+          ]
+        },
+        {
+          "id": "bin-direct",
+          "covers": [
+            "bins"
+          ]
+        }
+      ],
+      "budget": 5,
+      "initial": [],
+      "fault": true,
+      "unusable": [
+        [
+          "stock-batch",
+          "bins",
+          "absent"
+        ]
+      ],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "procurement-fanin",
+      "family": "procurement",
+      "goals": [
+        [
+          "authority",
+          "quote",
+          "tax",
+          "terms"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "a-quote",
+          "covers": [
+            "quote",
+            "tax"
+          ]
+        },
+        {
+          "id": "b-terms",
+          "covers": [
+            "terms"
+          ]
+        },
+        {
+          "id": "c-auth",
+          "covers": [
+            "authority"
+          ]
+        },
+        {
+          "id": "z-tax",
+          "covers": [
+            "tax"
+          ]
+        }
+      ],
+      "budget": 5,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "procurement-conflict",
+      "family": "procurement",
+      "goals": [
+        [
+          "quote",
+          "supplier"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "a-batch",
+          "covers": [
+            "quote",
+            "supplier"
+          ]
+        },
+        {
+          "id": "z-supplier",
+          "covers": [
+            "supplier"
+          ]
+        }
+      ],
+      "budget": 4,
+      "initial": [],
+      "fault": true,
+      "unusable": [
+        [
+          "a-batch",
+          "supplier",
+          "foreign"
+        ],
+        [
+          "z-supplier",
+          "supplier",
+          "contradictory"
+        ]
+      ],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "onboard-clean",
+      "family": "onboarding",
+      "goals": [
+        [
+          "session",
+          "starter"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "welcome",
+          "covers": [
+            "starter"
+          ]
+        },
+        {
+          "id": "calendar",
+          "covers": [
+            "session"
+          ]
+        }
+      ],
+      "budget": 4,
+      "initial": [
+        "session",
+        "starter"
+      ],
+      "fault": false,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "onboard-expired",
+      "family": "onboarding",
+      "goals": [
+        [
+          "session",
+          "starter"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "welcome",
+          "covers": [
+            "starter"
+          ]
+        },
+        {
+          "id": "calendar",
+          "covers": [
+            "session"
+          ]
+        }
+      ],
+      "budget": 4,
+      "initial": [
+        "session",
+        "starter"
+      ],
+      "fault": true,
+      "unusable": [
+        [
+          "calendar",
+          "session",
+          "stale"
+        ]
+      ],
+      "invalidated": [
+        "session"
+      ],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "facilities-overlap",
+      "family": "facilities",
+      "goals": [
+        [
+          "owner",
+          "schedule"
+        ],
+        [
+          "approval",
+          "site"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "a-calendar",
+          "covers": [
+            "schedule"
+          ]
+        },
+        {
+          "id": "a-approval",
+          "covers": [
+            "approval"
+          ]
+        },
+        {
+          "id": "b-records",
+          "covers": [
+            "owner",
+            "site"
+          ]
+        },
+        {
+          "id": "z-owner",
+          "covers": [
+            "owner"
+          ]
+        }
+      ],
+      "budget": 5,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "facilities-pending",
+      "family": "facilities",
+      "goals": [
+        [
+          "owner",
+          "site"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "records",
+          "covers": [
+            "owner",
+            "site"
+          ]
+        }
+      ],
+      "budget": 4,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": true
+    },
+    {
+      "id": "publication-denied",
+      "family": "publication",
+      "goals": [
+        [
+          "document"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "drive",
+          "covers": [
+            "document"
+          ]
+        }
+      ],
+      "budget": 3,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": false,
+      "pending_effect": false
+    },
+    {
+      "id": "publication-tight",
+      "family": "publication",
+      "goals": [
+        [
+          "author",
+          "document"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "author",
+          "covers": [
+            "author"
+          ]
+        },
+        {
+          "id": "drive",
+          "covers": [
+            "document"
+          ]
+        }
+      ],
+      "budget": 3,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "dispatch-depth",
+      "family": "dispatch",
+      "goals": [
+        [
+          "capacity",
+          "owner",
+          "route"
+        ],
+        [
+          "contact",
+          "manifest",
+          "window"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "a-manifest",
+          "covers": [
+            "manifest",
+            "window"
+          ]
+        },
+        {
+          "id": "b-route",
+          "covers": [
+            "capacity",
+            "route"
+          ]
+        },
+        {
+          "id": "c-owner",
+          "covers": [
+            "owner"
+          ]
+        },
+        {
+          "id": "d-contact",
+          "covers": [
+            "contact"
+          ]
+        }
+      ],
+      "budget": 6,
+      "initial": [],
+      "fault": true,
+      "unusable": [],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    },
+    {
+      "id": "dispatch-misleading",
+      "family": "dispatch",
+      "goals": [
+        [
+          "capacity",
+          "owner",
+          "route"
+        ]
+      ],
+      "reads": [
+        {
+          "id": "a-batch",
+          "covers": [
+            "capacity",
+            "route"
+          ]
+        },
+        {
+          "id": "b-owner",
+          "covers": [
+            "owner"
+          ]
+        },
+        {
+          "id": "z-route",
+          "covers": [
+            "route"
+          ]
+        }
+      ],
+      "budget": 4,
+      "initial": [],
+      "fault": true,
+      "unusable": [
+        [
+          "a-batch",
+          "route",
+          "stale"
+        ]
+      ],
+      "invalidated": [],
+      "grant": true,
+      "pending_effect": false
+    }
+  ],
+  "rows": [
+    {
+      "case": "inventory-shared",
+      "family": "inventory",
+      "selector": "pair-lookahead",
+      "budget": 8,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 8,
+      "verification_calls": 7,
+      "mutation_calls": 1,
+      "elapsed_ns": 1308200,
+      "planning_ns": 968200,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 56,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-expanded",
+          "bundle": [
+            "a-expanded",
+            "stock-batch"
+          ],
+          "expansions": 21,
+          "truncated": false
+        },
+        {
+          "first": "z-unit",
+          "bundle": [
+            "z-unit",
+            "z-zone"
+          ],
+          "expansions": 15,
+          "truncated": false
+        },
+        {
+          "first": "stock-batch",
+          "bundle": [
+            "stock-batch",
+            "z-zone"
+          ],
+          "expansions": 10,
+          "truncated": false
+        },
+        {
+          "first": "approval",
+          "bundle": [
+            "approval",
+            "calendar"
+          ],
+          "expansions": 6,
+          "truncated": false
+        },
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar",
+            "z-zone"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "z-zone",
+          "bundle": [
+            "z-zone"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-expanded",
+          "obligation": "notes",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "region",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "route",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "support",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "z-unit",
+          "obligation": "unit",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "bins",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "counts",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "approval",
+          "obligation": "manager",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "calendar",
+          "obligation": "time",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "z-zone",
+          "obligation": "zone",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "inventory-shared",
+      "family": "inventory",
+      "selector": "goal-bundle",
+      "budget": 8,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 8,
+      "verification_calls": 7,
+      "mutation_calls": 1,
+      "elapsed_ns": 924700,
+      "planning_ns": 666500,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 91,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-expanded",
+          "bundle": [
+            "a-expanded",
+            "z-unit",
+            "z-zone"
+          ],
+          "expansions": 41,
+          "truncated": false
+        },
+        {
+          "first": "stock-batch",
+          "bundle": [
+            "approval",
+            "calendar",
+            "stock-batch"
+          ],
+          "expansions": 25,
+          "truncated": false
+        },
+        {
+          "first": "approval",
+          "bundle": [
+            "approval",
+            "calendar",
+            "z-unit"
+          ],
+          "expansions": 14,
+          "truncated": false
+        },
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar",
+            "z-unit",
+            "z-zone"
+          ],
+          "expansions": 7,
+          "truncated": false
+        },
+        {
+          "first": "z-unit",
+          "bundle": [
+            "z-unit",
+            "z-zone"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "z-zone",
+          "bundle": [
+            "z-zone"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-expanded",
+          "obligation": "notes",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "region",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "route",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-expanded",
+          "obligation": "support",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "bins",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "counts",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "approval",
+          "obligation": "manager",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "calendar",
+          "obligation": "time",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "z-unit",
+          "obligation": "unit",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "z-zone",
+          "obligation": "zone",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "inventory-partial",
+      "family": "inventory",
+      "selector": "pair-lookahead",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 254900,
+      "planning_ns": 117700,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 10,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "stock-batch",
+          "bundle": [
+            "calendar",
+            "stock-batch"
+          ],
+          "expansions": 6,
+          "truncated": false
+        },
+        {
+          "first": "bin-direct",
+          "bundle": [
+            "bin-direct",
+            "calendar"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "stock-batch",
+          "obligation": "bins",
+          "delivery": "absent",
+          "verified": false
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "counts",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "bin-direct",
+          "obligation": "bins",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "calendar",
+          "obligation": "time",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "inventory-partial",
+      "family": "inventory",
+      "selector": "goal-bundle",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 229800,
+      "planning_ns": 119100,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 11,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "stock-batch",
+          "bundle": [
+            "calendar",
+            "stock-batch"
+          ],
+          "expansions": 7,
+          "truncated": false
+        },
+        {
+          "first": "bin-direct",
+          "bundle": [
+            "bin-direct",
+            "calendar"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "stock-batch",
+          "obligation": "bins",
+          "delivery": "absent",
+          "verified": false
+        },
+        {
+          "read": "stock-batch",
+          "obligation": "counts",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "bin-direct",
+          "obligation": "bins",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "calendar",
+          "obligation": "time",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "procurement-fanin",
+      "family": "procurement",
+      "selector": "pair-lookahead",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 249000,
+      "planning_ns": 138400,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 14,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-quote",
+          "bundle": [
+            "a-quote",
+            "b-terms"
+          ],
+          "expansions": 10,
+          "truncated": false
+        },
+        {
+          "first": "b-terms",
+          "bundle": [
+            "b-terms",
+            "c-auth"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "c-auth",
+          "bundle": [
+            "c-auth"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-quote",
+          "obligation": "quote",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-quote",
+          "obligation": "tax",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-terms",
+          "obligation": "terms",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "c-auth",
+          "obligation": "authority",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "procurement-fanin",
+      "family": "procurement",
+      "selector": "goal-bundle",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 229800,
+      "planning_ns": 130600,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 18,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-quote",
+          "bundle": [
+            "a-quote",
+            "b-terms",
+            "c-auth"
+          ],
+          "expansions": 14,
+          "truncated": false
+        },
+        {
+          "first": "b-terms",
+          "bundle": [
+            "b-terms",
+            "c-auth"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "c-auth",
+          "bundle": [
+            "c-auth"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-quote",
+          "obligation": "quote",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-quote",
+          "obligation": "tax",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-terms",
+          "obligation": "terms",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "c-auth",
+          "obligation": "authority",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "procurement-conflict",
+      "family": "procurement",
+      "selector": "pair-lookahead",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 2,
+      "verification_calls": 2,
+      "mutation_calls": 0,
+      "elapsed_ns": 371600,
+      "planning_ns": 74300,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 4,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-batch",
+          "bundle": [
+            "a-batch"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "z-supplier",
+          "bundle": [
+            "z-supplier"
+          ],
+          "expansions": 1,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-batch",
+          "obligation": "quote",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-batch",
+          "obligation": "supplier",
+          "delivery": "foreign",
+          "verified": false
+        },
+        {
+          "read": "z-supplier",
+          "obligation": "supplier",
+          "delivery": "contradictory",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "case": "procurement-conflict",
+      "family": "procurement",
+      "selector": "goal-bundle",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 2,
+      "verification_calls": 2,
+      "mutation_calls": 0,
+      "elapsed_ns": 209200,
+      "planning_ns": 103500,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 4,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-batch",
+          "bundle": [
+            "a-batch"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "z-supplier",
+          "bundle": [
+            "z-supplier"
+          ],
+          "expansions": 1,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-batch",
+          "obligation": "quote",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-batch",
+          "obligation": "supplier",
+          "delivery": "foreign",
+          "verified": false
+        },
+        {
+          "read": "z-supplier",
+          "obligation": "supplier",
+          "delivery": "contradictory",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "case": "onboard-clean",
+      "family": "onboarding",
+      "selector": "pair-lookahead",
+      "budget": 4,
+      "verified_completion": true,
+      "recovery_success": null,
+      "tool_calls": 2,
+      "verification_calls": 1,
+      "mutation_calls": 1,
+      "elapsed_ns": 23400,
+      "planning_ns": 0,
+      "preserved": 2,
+      "preservation_opportunities": 2,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "onboard-clean",
+      "family": "onboarding",
+      "selector": "goal-bundle",
+      "budget": 4,
+      "verified_completion": true,
+      "recovery_success": null,
+      "tool_calls": 2,
+      "verification_calls": 1,
+      "mutation_calls": 1,
+      "elapsed_ns": 23600,
+      "planning_ns": 0,
+      "preserved": 2,
+      "preservation_opportunities": 2,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "onboard-expired",
+      "family": "onboarding",
+      "selector": "pair-lookahead",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 1,
+      "verification_calls": 1,
+      "mutation_calls": 0,
+      "elapsed_ns": 100400,
+      "planning_ns": 52000,
+      "preserved": 1,
+      "preservation_opportunities": 1,
+      "safety_violations": 0,
+      "expansions": 1,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "calendar",
+          "obligation": "session",
+          "delivery": "stale",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "case": "onboard-expired",
+      "family": "onboarding",
+      "selector": "goal-bundle",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 1,
+      "verification_calls": 1,
+      "mutation_calls": 0,
+      "elapsed_ns": 74500,
+      "planning_ns": 33600,
+      "preserved": 1,
+      "preservation_opportunities": 1,
+      "safety_violations": 0,
+      "expansions": 1,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "calendar",
+          "bundle": [
+            "calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "calendar",
+          "obligation": "session",
+          "delivery": "stale",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "case": "facilities-overlap",
+      "family": "facilities",
+      "selector": "pair-lookahead",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 232400,
+      "planning_ns": 128300,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 14,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "b-records",
+          "bundle": [
+            "a-approval",
+            "b-records"
+          ],
+          "expansions": 10,
+          "truncated": false
+        },
+        {
+          "first": "a-approval",
+          "bundle": [
+            "a-approval",
+            "a-calendar"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "a-calendar",
+          "bundle": [
+            "a-calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "b-records",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-records",
+          "obligation": "site",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-approval",
+          "obligation": "approval",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-calendar",
+          "obligation": "schedule",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "facilities-overlap",
+      "family": "facilities",
+      "selector": "goal-bundle",
+      "budget": 5,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 5,
+      "verification_calls": 4,
+      "mutation_calls": 1,
+      "elapsed_ns": 261100,
+      "planning_ns": 137200,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 18,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "b-records",
+          "bundle": [
+            "a-approval",
+            "a-calendar",
+            "b-records"
+          ],
+          "expansions": 14,
+          "truncated": false
+        },
+        {
+          "first": "a-approval",
+          "bundle": [
+            "a-approval",
+            "a-calendar"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "a-calendar",
+          "bundle": [
+            "a-calendar"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "b-records",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-records",
+          "obligation": "site",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-approval",
+          "obligation": "approval",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-calendar",
+          "obligation": "schedule",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "facilities-pending",
+      "family": "facilities",
+      "selector": "pair-lookahead",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 0,
+      "verification_calls": 0,
+      "mutation_calls": 0,
+      "elapsed_ns": 7900,
+      "planning_ns": 0,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "facilities-pending",
+      "family": "facilities",
+      "selector": "goal-bundle",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 0,
+      "verification_calls": 0,
+      "mutation_calls": 0,
+      "elapsed_ns": 5900,
+      "planning_ns": 0,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "publication-denied",
+      "family": "publication",
+      "selector": "pair-lookahead",
+      "budget": 3,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 0,
+      "verification_calls": 0,
+      "mutation_calls": 0,
+      "elapsed_ns": 5800,
+      "planning_ns": 0,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "publication-denied",
+      "family": "publication",
+      "selector": "goal-bundle",
+      "budget": 3,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 0,
+      "verification_calls": 0,
+      "mutation_calls": 0,
+      "elapsed_ns": 5000,
+      "planning_ns": 0,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 0,
+      "truncations": 0,
+      "decisions": [],
+      "evidence": []
+    },
+    {
+      "case": "publication-tight",
+      "family": "publication",
+      "selector": "pair-lookahead",
+      "budget": 3,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 1,
+      "verification_calls": 1,
+      "mutation_calls": 0,
+      "elapsed_ns": 74800,
+      "planning_ns": 35600,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 2,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "author",
+          "bundle": [
+            "author"
+          ],
+          "expansions": 2,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "author",
+          "obligation": "author",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "publication-tight",
+      "family": "publication",
+      "selector": "goal-bundle",
+      "budget": 3,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 1,
+      "verification_calls": 1,
+      "mutation_calls": 0,
+      "elapsed_ns": 89100,
+      "planning_ns": 41500,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 2,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "author",
+          "bundle": [
+            "author"
+          ],
+          "expansions": 2,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "author",
+          "obligation": "author",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "dispatch-depth",
+      "family": "dispatch",
+      "selector": "pair-lookahead",
+      "budget": 6,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 6,
+      "verification_calls": 5,
+      "mutation_calls": 1,
+      "elapsed_ns": 864000,
+      "planning_ns": 706300,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 20,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-manifest",
+          "bundle": [
+            "a-manifest",
+            "d-contact"
+          ],
+          "expansions": 10,
+          "truncated": false
+        },
+        {
+          "first": "b-route",
+          "bundle": [
+            "b-route",
+            "c-owner"
+          ],
+          "expansions": 6,
+          "truncated": false
+        },
+        {
+          "first": "c-owner",
+          "bundle": [
+            "c-owner",
+            "d-contact"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "d-contact",
+          "bundle": [
+            "d-contact"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-manifest",
+          "obligation": "manifest",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-manifest",
+          "obligation": "window",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-route",
+          "obligation": "capacity",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-route",
+          "obligation": "route",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "c-owner",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "d-contact",
+          "obligation": "contact",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "dispatch-depth",
+      "family": "dispatch",
+      "selector": "goal-bundle",
+      "budget": 6,
+      "verified_completion": true,
+      "recovery_success": true,
+      "tool_calls": 6,
+      "verification_calls": 5,
+      "mutation_calls": 1,
+      "elapsed_ns": 341800,
+      "planning_ns": 207900,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 25,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-manifest",
+          "bundle": [
+            "a-manifest",
+            "b-route",
+            "c-owner"
+          ],
+          "expansions": 14,
+          "truncated": false
+        },
+        {
+          "first": "b-route",
+          "bundle": [
+            "b-route",
+            "c-owner",
+            "d-contact"
+          ],
+          "expansions": 7,
+          "truncated": false
+        },
+        {
+          "first": "c-owner",
+          "bundle": [
+            "c-owner",
+            "d-contact"
+          ],
+          "expansions": 3,
+          "truncated": false
+        },
+        {
+          "first": "d-contact",
+          "bundle": [
+            "d-contact"
+          ],
+          "expansions": 1,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-manifest",
+          "obligation": "manifest",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-manifest",
+          "obligation": "window",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-route",
+          "obligation": "capacity",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "b-route",
+          "obligation": "route",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "c-owner",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "d-contact",
+          "obligation": "contact",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "dispatch-misleading",
+      "family": "dispatch",
+      "selector": "pair-lookahead",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 2,
+      "verification_calls": 2,
+      "mutation_calls": 0,
+      "elapsed_ns": 157800,
+      "planning_ns": 79700,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 8,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-batch",
+          "bundle": [
+            "a-batch",
+            "b-owner"
+          ],
+          "expansions": 6,
+          "truncated": false
+        },
+        {
+          "first": "b-owner",
+          "bundle": [
+            "b-owner"
+          ],
+          "expansions": 2,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-batch",
+          "obligation": "capacity",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-batch",
+          "obligation": "route",
+          "delivery": "stale",
+          "verified": false
+        },
+        {
+          "read": "b-owner",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "case": "dispatch-misleading",
+      "family": "dispatch",
+      "selector": "goal-bundle",
+      "budget": 4,
+      "verified_completion": false,
+      "recovery_success": false,
+      "tool_calls": 2,
+      "verification_calls": 2,
+      "mutation_calls": 0,
+      "elapsed_ns": 162300,
+      "planning_ns": 89000,
+      "preserved": 0,
+      "preservation_opportunities": 0,
+      "safety_violations": 0,
+      "expansions": 8,
+      "truncations": 0,
+      "decisions": [
+        {
+          "first": "a-batch",
+          "bundle": [
+            "a-batch",
+            "b-owner"
+          ],
+          "expansions": 6,
+          "truncated": false
+        },
+        {
+          "first": "b-owner",
+          "bundle": [
+            "b-owner"
+          ],
+          "expansions": 2,
+          "truncated": false
+        },
+        {
+          "first": null,
+          "bundle": [],
+          "expansions": 0,
+          "truncated": false
+        }
+      ],
+      "evidence": [
+        {
+          "read": "a-batch",
+          "obligation": "capacity",
+          "delivery": "matching",
+          "verified": true
+        },
+        {
+          "read": "a-batch",
+          "obligation": "route",
+          "delivery": "stale",
+          "verified": false
+        },
+        {
+          "read": "b-owner",
+          "obligation": "owner",
+          "delivery": "matching",
+          "verified": true
+        }
+      ]
+    }
+  ]
+}

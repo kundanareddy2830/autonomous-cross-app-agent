@@ -183,3 +183,15 @@ The [v3 freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) requires certi
 ### Reviewer custody handoff and integration preflight
 
 The [independent reviewer handoff](PRODUCT_REVIEWER_HANDOFF.md) identifies the exact reviewed package and how to seal an unseen roster without exposing it to the implementation team. A separate product branch tests read-only Google transport, hosted planner opt-in and UI connection status. See the [Google OAuth checklist](GOOGLE_OAUTH_CHECKLIST.md). No consent or authorization record was created.
+
+### Live Workspace comparison preparation
+
+The [comparison plan](LIVE_WORKSPACE_COMPARISON.md) defines nine fresh-resource trials with the pinned LIMBO guard, PPAE with atomic evidence, and LIMBO with the same evidence. Local mock coverage exercises response loss, independent scoring, exclusive-writer qualification and approval boundaries. Live execution requires a dedicated test identity, exact approved resource targets and consent for the specified writes.
+
+### Published primary recovery controls
+
+The [13-workflow primary comparison](PUBLISHED_PRIMARY_COMPARISON.md) adds 26 original-evidence control runs and reuses the three archived atomic-evidence arms. PPAE completed 5/13 versus 1/13 for each primary control and tied both enhanced controls at 5/13. The comparison requires no live Google access.
+
+### Final project consolidation
+
+The [checkpoint](../FINAL_PROJECT_STATUS.md) identifies the selected runtime, historical variants, experiment provenance and remaining review gates. The localhost server now uses the signed atomic witness for simulated Sheets writes. Live provider account access and independent evaluation remain separate review steps.

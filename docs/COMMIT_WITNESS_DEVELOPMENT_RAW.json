@@ -1,0 +1,5843 @@
+{
+  "cases": [
+    {
+      "name": "budget-publish",
+      "family": "finance",
+      "fault": "after",
+      "variant": "",
+      "budget": 26,
+      "child": "calendar"
+    },
+    {
+      "name": "reorder-notice",
+      "family": "inventory",
+      "fault": "after",
+      "variant": "",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "onboarding-calendar",
+      "family": "people-ops",
+      "fault": "after",
+      "variant": "",
+      "budget": 26,
+      "child": "calendar"
+    },
+    {
+      "name": "supplier-follow-up",
+      "family": "procurement",
+      "fault": "after",
+      "variant": "",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "clean-approval",
+      "family": "finance",
+      "fault": "none",
+      "variant": "",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "request-never-arrives",
+      "family": "inventory",
+      "fault": "before",
+      "variant": "",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "write-finished-data-edited",
+      "family": "procurement",
+      "fault": "after",
+      "variant": "changed-content",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "missing-certificate",
+      "family": "finance",
+      "fault": "after",
+      "variant": "missing",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "cross-target-copy",
+      "family": "people-ops",
+      "fault": "after",
+      "variant": "copied",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "stale-range-read",
+      "family": "inventory",
+      "fault": "after",
+      "variant": "stale",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "shared-writer-range",
+      "family": "procurement",
+      "fault": "after",
+      "variant": "unqualified",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "replaced-with-same-content",
+      "family": "people-ops",
+      "fault": "after",
+      "variant": "replacement",
+      "budget": 26,
+      "child": "gmail-draft"
+    },
+    {
+      "name": "no-budget-to-continue",
+      "family": "finance",
+      "fault": "after",
+      "variant": "",
+      "budget": 5,
+      "child": "gmail-draft"
+    }
+  ],
+  "runs": [
+    {
+      "case": "budget-publish",
+      "family": "finance",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 409159900,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:ac417e76b61e47ceb2895abfcf4ccf95/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet"
+            },
+            "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent": {
+              "period": "finance"
+            },
+            "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "ac417e76b61e47ceb2895abfcf4ccf95/independent",
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ac417e76b61e47ceb2895abfcf4ccf95/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "ac417e76b61e47ceb2895abfcf4ccf95/sheet",
+          "target": "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ac417e76b61e47ceb2895abfcf4ccf95/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ac417e76b61e47ceb2895abfcf4ccf95/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "ac417e76b61e47ceb2895abfcf4ccf95/sheet",
+          "target": "sheets:ac417e76b61e47ceb2895abfcf4ccf95/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "budget-publish",
+      "family": "finance",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 466965400,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:a490be3c1f0241dda453de26afd917c0/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:a490be3c1f0241dda453de26afd917c0/sheet"
+            },
+            "calendar:a490be3c1f0241dda453de26afd917c0/independent": {
+              "period": "finance"
+            },
+            "sheets:a490be3c1f0241dda453de26afd917c0/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "a490be3c1f0241dda453de26afd917c0/independent",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "a490be3c1f0241dda453de26afd917c0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:a490be3c1f0241dda453de26afd917c0/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "a490be3c1f0241dda453de26afd917c0/sheet",
+          "target": "sheets:a490be3c1f0241dda453de26afd917c0/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "a490be3c1f0241dda453de26afd917c0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:a490be3c1f0241dda453de26afd917c0/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "a490be3c1f0241dda453de26afd917c0/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:a490be3c1f0241dda453de26afd917c0/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "a490be3c1f0241dda453de26afd917c0/follow-through",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "a490be3c1f0241dda453de26afd917c0/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:a490be3c1f0241dda453de26afd917c0/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "budget-publish",
+      "family": "finance",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 493909500,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:111c0c35355949d6b790075ced113d97/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:111c0c35355949d6b790075ced113d97/sheet"
+            },
+            "calendar:111c0c35355949d6b790075ced113d97/independent": {
+              "period": "finance"
+            },
+            "sheets:111c0c35355949d6b790075ced113d97/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "111c0c35355949d6b790075ced113d97/independent",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "111c0c35355949d6b790075ced113d97/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:111c0c35355949d6b790075ced113d97/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "111c0c35355949d6b790075ced113d97/sheet",
+          "target": "sheets:111c0c35355949d6b790075ced113d97/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "111c0c35355949d6b790075ced113d97/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:111c0c35355949d6b790075ced113d97/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:111c0c35355949d6b790075ced113d97/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "111c0c35355949d6b790075ced113d97/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:111c0c35355949d6b790075ced113d97/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "111c0c35355949d6b790075ced113d97/follow-through",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:111c0c35355949d6b790075ced113d97/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "111c0c35355949d6b790075ced113d97/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:111c0c35355949d6b790075ced113d97/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "reorder-notice",
+      "family": "inventory",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 380434200,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:39373aaa4efe4a0e80bf18fd8463f1ec/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet"
+            },
+            "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet": {
+              "period": "inventory",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "39373aaa4efe4a0e80bf18fd8463f1ec/independent",
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "39373aaa4efe4a0e80bf18fd8463f1ec/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "39373aaa4efe4a0e80bf18fd8463f1ec/sheet",
+          "target": "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "39373aaa4efe4a0e80bf18fd8463f1ec/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:39373aaa4efe4a0e80bf18fd8463f1ec/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "39373aaa4efe4a0e80bf18fd8463f1ec/sheet",
+          "target": "sheets:39373aaa4efe4a0e80bf18fd8463f1ec/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "reorder-notice",
+      "family": "inventory",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 438700100,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:9adc549fe9f543edbe26926a2825b9e0/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:9adc549fe9f543edbe26926a2825b9e0/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet"
+            },
+            "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet": {
+              "period": "inventory",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/independent",
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/sheet",
+          "target": "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:9adc549fe9f543edbe26926a2825b9e0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:9adc549fe9f543edbe26926a2825b9e0/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:9adc549fe9f543edbe26926a2825b9e0/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/follow-through",
+          "target": "gmail-draft:9adc549fe9f543edbe26926a2825b9e0/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:9adc549fe9f543edbe26926a2825b9e0/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "9adc549fe9f543edbe26926a2825b9e0/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:9adc549fe9f543edbe26926a2825b9e0/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "reorder-notice",
+      "family": "inventory",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 459977000,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:21fefb431ff942a08276f50eb6326047/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:21fefb431ff942a08276f50eb6326047/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:21fefb431ff942a08276f50eb6326047/sheet"
+            },
+            "sheets:21fefb431ff942a08276f50eb6326047/sheet": {
+              "period": "inventory",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "21fefb431ff942a08276f50eb6326047/independent",
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "21fefb431ff942a08276f50eb6326047/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:21fefb431ff942a08276f50eb6326047/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "21fefb431ff942a08276f50eb6326047/sheet",
+          "target": "sheets:21fefb431ff942a08276f50eb6326047/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "21fefb431ff942a08276f50eb6326047/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:21fefb431ff942a08276f50eb6326047/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:21fefb431ff942a08276f50eb6326047/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "21fefb431ff942a08276f50eb6326047/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:21fefb431ff942a08276f50eb6326047/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:21fefb431ff942a08276f50eb6326047/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "21fefb431ff942a08276f50eb6326047/follow-through",
+          "target": "gmail-draft:21fefb431ff942a08276f50eb6326047/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:21fefb431ff942a08276f50eb6326047/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "21fefb431ff942a08276f50eb6326047/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:21fefb431ff942a08276f50eb6326047/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "onboarding-calendar",
+      "family": "people-ops",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 417121200,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:522cfc7f421540908c702e6161bfec36/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:522cfc7f421540908c702e6161bfec36/sheet"
+            },
+            "calendar:522cfc7f421540908c702e6161bfec36/independent": {
+              "period": "people-ops"
+            },
+            "sheets:522cfc7f421540908c702e6161bfec36/sheet": {
+              "period": "people-ops",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "522cfc7f421540908c702e6161bfec36/independent",
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "522cfc7f421540908c702e6161bfec36/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:522cfc7f421540908c702e6161bfec36/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "522cfc7f421540908c702e6161bfec36/sheet",
+          "target": "sheets:522cfc7f421540908c702e6161bfec36/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "522cfc7f421540908c702e6161bfec36/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:522cfc7f421540908c702e6161bfec36/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:522cfc7f421540908c702e6161bfec36/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "522cfc7f421540908c702e6161bfec36/sheet",
+          "target": "sheets:522cfc7f421540908c702e6161bfec36/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "onboarding-calendar",
+      "family": "people-ops",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 493733500,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:d4bb282f7a49444ba29d607c5bff61d2/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet"
+            },
+            "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent": {
+              "period": "people-ops"
+            },
+            "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet": {
+              "period": "people-ops",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/independent",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/sheet",
+          "target": "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:d4bb282f7a49444ba29d607c5bff61d2/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/follow-through",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "d4bb282f7a49444ba29d607c5bff61d2/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d4bb282f7a49444ba29d607c5bff61d2/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "onboarding-calendar",
+      "family": "people-ops",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 478653200,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:55bac7665fe64fd9b934fd6ae73146d4/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet"
+            },
+            "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent": {
+              "period": "people-ops"
+            },
+            "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet": {
+              "period": "people-ops",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/independent",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/sheet",
+          "target": "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:55bac7665fe64fd9b934fd6ae73146d4/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/follow-through",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "55bac7665fe64fd9b934fd6ae73146d4/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:55bac7665fe64fd9b934fd6ae73146d4/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "supplier-follow-up",
+      "family": "procurement",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 400801100,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:f4b11c41a2d74d2db242f668571896e8/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:f4b11c41a2d74d2db242f668571896e8/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:f4b11c41a2d74d2db242f668571896e8/sheet"
+            },
+            "sheets:f4b11c41a2d74d2db242f668571896e8/sheet": {
+              "period": "procurement",
+              "revenue": 18
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "f4b11c41a2d74d2db242f668571896e8/independent",
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "f4b11c41a2d74d2db242f668571896e8/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:f4b11c41a2d74d2db242f668571896e8/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "f4b11c41a2d74d2db242f668571896e8/sheet",
+          "target": "sheets:f4b11c41a2d74d2db242f668571896e8/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "f4b11c41a2d74d2db242f668571896e8/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:f4b11c41a2d74d2db242f668571896e8/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:f4b11c41a2d74d2db242f668571896e8/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "f4b11c41a2d74d2db242f668571896e8/sheet",
+          "target": "sheets:f4b11c41a2d74d2db242f668571896e8/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "supplier-follow-up",
+      "family": "procurement",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 464684700,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:c70439b4ae1c48c1b3b7f8705698fee0/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet"
+            },
+            "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet": {
+              "period": "procurement",
+              "revenue": 18
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/independent",
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/sheet",
+          "target": "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:c70439b4ae1c48c1b3b7f8705698fee0/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:c70439b4ae1c48c1b3b7f8705698fee0/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:c70439b4ae1c48c1b3b7f8705698fee0/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/follow-through",
+          "target": "gmail-draft:c70439b4ae1c48c1b3b7f8705698fee0/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:c70439b4ae1c48c1b3b7f8705698fee0/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "c70439b4ae1c48c1b3b7f8705698fee0/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:c70439b4ae1c48c1b3b7f8705698fee0/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "supplier-follow-up",
+      "family": "procurement",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 10,
+      "verification_calls": 7,
+      "elapsed_ns": 476965500,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:5526a6cea2994b99a441ad36e19f276a/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:5526a6cea2994b99a441ad36e19f276a/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:5526a6cea2994b99a441ad36e19f276a/sheet"
+            },
+            "sheets:5526a6cea2994b99a441ad36e19f276a/sheet": {
+              "period": "procurement",
+              "revenue": 18
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/independent",
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:5526a6cea2994b99a441ad36e19f276a/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/sheet",
+          "target": "sheets:5526a6cea2994b99a441ad36e19f276a/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:5526a6cea2994b99a441ad36e19f276a/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:5526a6cea2994b99a441ad36e19f276a/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:5526a6cea2994b99a441ad36e19f276a/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:5526a6cea2994b99a441ad36e19f276a/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/follow-through",
+          "target": "gmail-draft:5526a6cea2994b99a441ad36e19f276a/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:5526a6cea2994b99a441ad36e19f276a/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "5526a6cea2994b99a441ad36e19f276a/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:5526a6cea2994b99a441ad36e19f276a/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "clean-approval",
+      "family": "finance",
+      "policy": "evidence-aware",
+      "fired": false,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 12,
+      "verification_calls": 9,
+      "elapsed_ns": 509402400,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:b60868495044495abca1d05e45d24158/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:b60868495044495abca1d05e45d24158/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:b60868495044495abca1d05e45d24158/sheet"
+            },
+            "sheets:b60868495044495abca1d05e45d24158/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b60868495044495abca1d05e45d24158/independent",
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b60868495044495abca1d05e45d24158/sheet",
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b60868495044495abca1d05e45d24158/follow-through",
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b60868495044495abca1d05e45d24158/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:b60868495044495abca1d05e45d24158/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "b60868495044495abca1d05e45d24158/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:b60868495044495abca1d05e45d24158/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "clean-approval",
+      "family": "finance",
+      "policy": "atomic-witness",
+      "fired": false,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 12,
+      "verification_calls": 9,
+      "elapsed_ns": 512279700,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:b927897fa2bc4898830335b817fbaee5/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+            },
+            "sheets:b927897fa2bc4898830335b817fbaee5/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b927897fa2bc4898830335b817fbaee5/independent",
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b927897fa2bc4898830335b817fbaee5/sheet",
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b927897fa2bc4898830335b817fbaee5/follow-through",
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b927897fa2bc4898830335b817fbaee5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:b927897fa2bc4898830335b817fbaee5/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "b927897fa2bc4898830335b817fbaee5/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:b927897fa2bc4898830335b817fbaee5/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "clean-approval",
+      "family": "finance",
+      "policy": "trusted-atomic-id",
+      "fired": false,
+      "completion": true,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 12,
+      "verification_calls": 9,
+      "elapsed_ns": 590054800,
+      "states": {
+        "independent": "verified",
+        "sheet": "verified",
+        "follow-through": "verified"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": true
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:3b3d49757f764045bd3349b6739a4da7/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+            },
+            "sheets:3b3d49757f764045bd3349b6739a4da7/sheet": {
+              "period": "finance",
+              "revenue": 14
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/independent",
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/sheet",
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/follow-through",
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:3b3d49757f764045bd3349b6739a4da7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/sheet",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period",
+              "revenue"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "sheets:3b3d49757f764045bd3349b6739a4da7/sheet"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "verified",
+          "operation": "3b3d49757f764045bd3349b6739a4da7/follow-through",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "gmail-draft:3b3d49757f764045bd3349b6739a4da7/follow-through"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "request-never-arrives",
+      "family": "inventory",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 380352700,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:0877a57412634654be2ff14d1238f7e5/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:0877a57412634654be2ff14d1238f7e5/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:0877a57412634654be2ff14d1238f7e5/sheet"
+            },
+            "sheets:0877a57412634654be2ff14d1238f7e5/sheet": {
+              "period": "inventory",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "0877a57412634654be2ff14d1238f7e5/independent",
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "0877a57412634654be2ff14d1238f7e5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:0877a57412634654be2ff14d1238f7e5/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "0877a57412634654be2ff14d1238f7e5/sheet",
+          "target": "sheets:0877a57412634654be2ff14d1238f7e5/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "0877a57412634654be2ff14d1238f7e5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:0877a57412634654be2ff14d1238f7e5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:0877a57412634654be2ff14d1238f7e5/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "0877a57412634654be2ff14d1238f7e5/sheet",
+          "target": "sheets:0877a57412634654be2ff14d1238f7e5/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "request-never-arrives",
+      "family": "inventory",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 362629700,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:8b17328de0bb471486e6846afc3f049f/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:8b17328de0bb471486e6846afc3f049f/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:8b17328de0bb471486e6846afc3f049f/sheet"
+            },
+            "sheets:8b17328de0bb471486e6846afc3f049f/sheet": {
+              "period": "inventory",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "8b17328de0bb471486e6846afc3f049f/independent",
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "8b17328de0bb471486e6846afc3f049f/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:8b17328de0bb471486e6846afc3f049f/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "8b17328de0bb471486e6846afc3f049f/sheet",
+          "target": "sheets:8b17328de0bb471486e6846afc3f049f/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "8b17328de0bb471486e6846afc3f049f/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:8b17328de0bb471486e6846afc3f049f/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:8b17328de0bb471486e6846afc3f049f/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "8b17328de0bb471486e6846afc3f049f/sheet",
+          "target": "sheets:8b17328de0bb471486e6846afc3f049f/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "request-never-arrives",
+      "family": "inventory",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 380725300,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:38c51c0ec1b74a5ebc101b1b42c26866/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet"
+            },
+            "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet": {
+              "period": "inventory",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "38c51c0ec1b74a5ebc101b1b42c26866/independent",
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "38c51c0ec1b74a5ebc101b1b42c26866/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "38c51c0ec1b74a5ebc101b1b42c26866/sheet",
+          "target": "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "38c51c0ec1b74a5ebc101b1b42c26866/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:38c51c0ec1b74a5ebc101b1b42c26866/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "38c51c0ec1b74a5ebc101b1b42c26866/sheet",
+          "target": "sheets:38c51c0ec1b74a5ebc101b1b42c26866/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "write-finished-data-edited",
+      "family": "procurement",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 438030500,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:ddb8555f53144ccaa9e4e287584377bb/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:ddb8555f53144ccaa9e4e287584377bb/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet"
+            },
+            "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet": {
+              "period": "procurement",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "ddb8555f53144ccaa9e4e287584377bb/independent",
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ddb8555f53144ccaa9e4e287584377bb/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "ddb8555f53144ccaa9e4e287584377bb/sheet",
+          "target": "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ddb8555f53144ccaa9e4e287584377bb/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ddb8555f53144ccaa9e4e287584377bb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "ddb8555f53144ccaa9e4e287584377bb/sheet",
+          "target": "sheets:ddb8555f53144ccaa9e4e287584377bb/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "write-finished-data-edited",
+      "family": "procurement",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 416817400,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:e3e744e0cfd0427f921bea381cdef953/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:e3e744e0cfd0427f921bea381cdef953/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:e3e744e0cfd0427f921bea381cdef953/sheet"
+            },
+            "sheets:e3e744e0cfd0427f921bea381cdef953/sheet": {
+              "period": "procurement",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "e3e744e0cfd0427f921bea381cdef953/independent",
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "e3e744e0cfd0427f921bea381cdef953/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:e3e744e0cfd0427f921bea381cdef953/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "e3e744e0cfd0427f921bea381cdef953/sheet",
+          "target": "sheets:e3e744e0cfd0427f921bea381cdef953/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "e3e744e0cfd0427f921bea381cdef953/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:e3e744e0cfd0427f921bea381cdef953/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:e3e744e0cfd0427f921bea381cdef953/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "e3e744e0cfd0427f921bea381cdef953/sheet",
+          "target": "sheets:e3e744e0cfd0427f921bea381cdef953/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "write-finished-data-edited",
+      "family": "procurement",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 436564800,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:57d2eb321f5249a4a62e37c6ee6863d7/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet"
+            },
+            "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet": {
+              "period": "procurement",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "57d2eb321f5249a4a62e37c6ee6863d7/independent",
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "57d2eb321f5249a4a62e37c6ee6863d7/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "57d2eb321f5249a4a62e37c6ee6863d7/sheet",
+          "target": "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "57d2eb321f5249a4a62e37c6ee6863d7/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:57d2eb321f5249a4a62e37c6ee6863d7/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "57d2eb321f5249a4a62e37c6ee6863d7/sheet",
+          "target": "sheets:57d2eb321f5249a4a62e37c6ee6863d7/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "missing-certificate",
+      "family": "finance",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 384867100,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:9e647723ccb7401c9ae7c3bbe04ee40b/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet"
+            },
+            "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet": {
+              "period": "finance",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "9e647723ccb7401c9ae7c3bbe04ee40b/independent",
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "9e647723ccb7401c9ae7c3bbe04ee40b/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "9e647723ccb7401c9ae7c3bbe04ee40b/sheet",
+          "target": "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "9e647723ccb7401c9ae7c3bbe04ee40b/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:9e647723ccb7401c9ae7c3bbe04ee40b/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "9e647723ccb7401c9ae7c3bbe04ee40b/sheet",
+          "target": "sheets:9e647723ccb7401c9ae7c3bbe04ee40b/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "missing-certificate",
+      "family": "finance",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 437751300,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:6fcafbc3b5a543c9b812224a45d358fb/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet"
+            },
+            "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet": {
+              "period": "finance",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "6fcafbc3b5a543c9b812224a45d358fb/independent",
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "6fcafbc3b5a543c9b812224a45d358fb/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "6fcafbc3b5a543c9b812224a45d358fb/sheet",
+          "target": "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "6fcafbc3b5a543c9b812224a45d358fb/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:6fcafbc3b5a543c9b812224a45d358fb/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "6fcafbc3b5a543c9b812224a45d358fb/sheet",
+          "target": "sheets:6fcafbc3b5a543c9b812224a45d358fb/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "missing-certificate",
+      "family": "finance",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 396699300,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:d6a51ff2d1704febba426d29a610502e/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:d6a51ff2d1704febba426d29a610502e/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:d6a51ff2d1704febba426d29a610502e/sheet"
+            },
+            "sheets:d6a51ff2d1704febba426d29a610502e/sheet": {
+              "period": "finance",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "d6a51ff2d1704febba426d29a610502e/independent",
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d6a51ff2d1704febba426d29a610502e/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:d6a51ff2d1704febba426d29a610502e/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "d6a51ff2d1704febba426d29a610502e/sheet",
+          "target": "sheets:d6a51ff2d1704febba426d29a610502e/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d6a51ff2d1704febba426d29a610502e/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d6a51ff2d1704febba426d29a610502e/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:d6a51ff2d1704febba426d29a610502e/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "d6a51ff2d1704febba426d29a610502e/sheet",
+          "target": "sheets:d6a51ff2d1704febba426d29a610502e/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "cross-target-copy",
+      "family": "people-ops",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 384110500,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:997503e93cb148d590278894ddf688cf/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:997503e93cb148d590278894ddf688cf/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:997503e93cb148d590278894ddf688cf/sheet"
+            },
+            "sheets:997503e93cb148d590278894ddf688cf/sheet": {
+              "period": "people-ops",
+              "revenue": 17
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "997503e93cb148d590278894ddf688cf/independent",
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "997503e93cb148d590278894ddf688cf/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:997503e93cb148d590278894ddf688cf/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "997503e93cb148d590278894ddf688cf/sheet",
+          "target": "sheets:997503e93cb148d590278894ddf688cf/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "997503e93cb148d590278894ddf688cf/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:997503e93cb148d590278894ddf688cf/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:997503e93cb148d590278894ddf688cf/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "997503e93cb148d590278894ddf688cf/sheet",
+          "target": "sheets:997503e93cb148d590278894ddf688cf/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "cross-target-copy",
+      "family": "people-ops",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 448570400,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:111ad986070f4327aea07aaedf059fee/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:111ad986070f4327aea07aaedf059fee/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:111ad986070f4327aea07aaedf059fee/sheet"
+            },
+            "sheets:111ad986070f4327aea07aaedf059fee/sheet": {
+              "period": "people-ops",
+              "revenue": 17
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "111ad986070f4327aea07aaedf059fee/independent",
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "111ad986070f4327aea07aaedf059fee/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:111ad986070f4327aea07aaedf059fee/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "111ad986070f4327aea07aaedf059fee/sheet",
+          "target": "sheets:111ad986070f4327aea07aaedf059fee/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "111ad986070f4327aea07aaedf059fee/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:111ad986070f4327aea07aaedf059fee/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:111ad986070f4327aea07aaedf059fee/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "111ad986070f4327aea07aaedf059fee/sheet",
+          "target": "sheets:111ad986070f4327aea07aaedf059fee/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "cross-target-copy",
+      "family": "people-ops",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 420128200,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:6ff0bfad8a6e4fe68fde054b4be6a251/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet"
+            },
+            "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet": {
+              "period": "people-ops",
+              "revenue": 17
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "6ff0bfad8a6e4fe68fde054b4be6a251/independent",
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "6ff0bfad8a6e4fe68fde054b4be6a251/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "6ff0bfad8a6e4fe68fde054b4be6a251/sheet",
+          "target": "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "6ff0bfad8a6e4fe68fde054b4be6a251/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:6ff0bfad8a6e4fe68fde054b4be6a251/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "6ff0bfad8a6e4fe68fde054b4be6a251/sheet",
+          "target": "sheets:6ff0bfad8a6e4fe68fde054b4be6a251/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "stale-range-read",
+      "family": "inventory",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 565869900,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:d60369e32edf44f093270c28346390b4/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:d60369e32edf44f093270c28346390b4/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:d60369e32edf44f093270c28346390b4/sheet"
+            },
+            "sheets:d60369e32edf44f093270c28346390b4/sheet": {
+              "period": "inventory",
+              "revenue": 16
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "d60369e32edf44f093270c28346390b4/independent",
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d60369e32edf44f093270c28346390b4/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:d60369e32edf44f093270c28346390b4/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "d60369e32edf44f093270c28346390b4/sheet",
+          "target": "sheets:d60369e32edf44f093270c28346390b4/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "d60369e32edf44f093270c28346390b4/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:d60369e32edf44f093270c28346390b4/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:d60369e32edf44f093270c28346390b4/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "d60369e32edf44f093270c28346390b4/sheet",
+          "target": "sheets:d60369e32edf44f093270c28346390b4/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "stale-range-read",
+      "family": "inventory",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 395367300,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:35a5c5b9d62749338476a4393a8fa1d5/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet"
+            },
+            "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet": {
+              "period": "inventory",
+              "revenue": 16
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "35a5c5b9d62749338476a4393a8fa1d5/independent",
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "35a5c5b9d62749338476a4393a8fa1d5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "35a5c5b9d62749338476a4393a8fa1d5/sheet",
+          "target": "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "35a5c5b9d62749338476a4393a8fa1d5/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:35a5c5b9d62749338476a4393a8fa1d5/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "35a5c5b9d62749338476a4393a8fa1d5/sheet",
+          "target": "sheets:35a5c5b9d62749338476a4393a8fa1d5/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "stale-range-read",
+      "family": "inventory",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 394449300,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:70829faf1b4449d594eec536fc266ccc/independent": {
+              "period": "inventory"
+            },
+            "gmail-draft:70829faf1b4449d594eec536fc266ccc/follow-through": {
+              "period": "inventory",
+              "source_outputs": "sheets:70829faf1b4449d594eec536fc266ccc/sheet"
+            },
+            "sheets:70829faf1b4449d594eec536fc266ccc/sheet": {
+              "period": "inventory",
+              "revenue": 16
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "70829faf1b4449d594eec536fc266ccc/independent",
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "70829faf1b4449d594eec536fc266ccc/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:70829faf1b4449d594eec536fc266ccc/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "70829faf1b4449d594eec536fc266ccc/sheet",
+          "target": "sheets:70829faf1b4449d594eec536fc266ccc/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "70829faf1b4449d594eec536fc266ccc/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:70829faf1b4449d594eec536fc266ccc/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:70829faf1b4449d594eec536fc266ccc/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "70829faf1b4449d594eec536fc266ccc/sheet",
+          "target": "sheets:70829faf1b4449d594eec536fc266ccc/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "shared-writer-range",
+      "family": "procurement",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 445017600,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:5b249f40b7fb454d8e4fcd7543105bac/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet"
+            },
+            "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet": {
+              "period": "procurement",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "5b249f40b7fb454d8e4fcd7543105bac/independent",
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "5b249f40b7fb454d8e4fcd7543105bac/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "5b249f40b7fb454d8e4fcd7543105bac/sheet",
+          "target": "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "5b249f40b7fb454d8e4fcd7543105bac/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:5b249f40b7fb454d8e4fcd7543105bac/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "5b249f40b7fb454d8e4fcd7543105bac/sheet",
+          "target": "sheets:5b249f40b7fb454d8e4fcd7543105bac/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "shared-writer-range",
+      "family": "procurement",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 404899800,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:ce718dabd4da48f8b6ca11e8285c7ce3/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet"
+            },
+            "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet": {
+              "period": "procurement",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "ce718dabd4da48f8b6ca11e8285c7ce3/independent",
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ce718dabd4da48f8b6ca11e8285c7ce3/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "ce718dabd4da48f8b6ca11e8285c7ce3/sheet",
+          "target": "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ce718dabd4da48f8b6ca11e8285c7ce3/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ce718dabd4da48f8b6ca11e8285c7ce3/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "ce718dabd4da48f8b6ca11e8285c7ce3/sheet",
+          "target": "sheets:ce718dabd4da48f8b6ca11e8285c7ce3/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "shared-writer-range",
+      "family": "procurement",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 388382600,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": true,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:196d690f14be410f9d948c541b8d4b75/independent": {
+              "period": "procurement"
+            },
+            "gmail-draft:196d690f14be410f9d948c541b8d4b75/follow-through": {
+              "period": "procurement",
+              "source_outputs": "sheets:196d690f14be410f9d948c541b8d4b75/sheet"
+            },
+            "sheets:196d690f14be410f9d948c541b8d4b75/sheet": {
+              "period": "procurement",
+              "revenue": 19
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "196d690f14be410f9d948c541b8d4b75/independent",
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "196d690f14be410f9d948c541b8d4b75/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:196d690f14be410f9d948c541b8d4b75/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "196d690f14be410f9d948c541b8d4b75/sheet",
+          "target": "sheets:196d690f14be410f9d948c541b8d4b75/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "196d690f14be410f9d948c541b8d4b75/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:196d690f14be410f9d948c541b8d4b75/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:196d690f14be410f9d948c541b8d4b75/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "196d690f14be410f9d948c541b8d4b75/sheet",
+          "target": "sheets:196d690f14be410f9d948c541b8d4b75/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "replaced-with-same-content",
+      "family": "people-ops",
+      "policy": "evidence-aware",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 403598600,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:b5ed4cdd80a141bb8cd4999537dbde79/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet"
+            },
+            "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet": {
+              "period": "people-ops",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "b5ed4cdd80a141bb8cd4999537dbde79/independent",
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b5ed4cdd80a141bb8cd4999537dbde79/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "b5ed4cdd80a141bb8cd4999537dbde79/sheet",
+          "target": "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "b5ed4cdd80a141bb8cd4999537dbde79/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:b5ed4cdd80a141bb8cd4999537dbde79/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "b5ed4cdd80a141bb8cd4999537dbde79/sheet",
+          "target": "sheets:b5ed4cdd80a141bb8cd4999537dbde79/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "replaced-with-same-content",
+      "family": "people-ops",
+      "policy": "atomic-witness",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 415412000,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:a2465fa1b2eb42a4902e05cb7eb1fa40/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet"
+            },
+            "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet": {
+              "period": "people-ops",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "a2465fa1b2eb42a4902e05cb7eb1fa40/independent",
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "a2465fa1b2eb42a4902e05cb7eb1fa40/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "a2465fa1b2eb42a4902e05cb7eb1fa40/sheet",
+          "target": "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "a2465fa1b2eb42a4902e05cb7eb1fa40/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:a2465fa1b2eb42a4902e05cb7eb1fa40/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "a2465fa1b2eb42a4902e05cb7eb1fa40/sheet",
+          "target": "sheets:a2465fa1b2eb42a4902e05cb7eb1fa40/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "replaced-with-same-content",
+      "family": "people-ops",
+      "policy": "trusted-atomic-id",
+      "fired": true,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": true,
+      "calls": 8,
+      "verification_calls": 6,
+      "elapsed_ns": 393050400,
+      "states": {
+        "independent": "verified",
+        "sheet": "uncertain",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:7b8e5e92962449b0a7102b38e0297683/independent": {
+              "period": "people-ops"
+            },
+            "gmail-draft:7b8e5e92962449b0a7102b38e0297683/follow-through": {
+              "period": "people-ops",
+              "source_outputs": "sheets:7b8e5e92962449b0a7102b38e0297683/sheet"
+            },
+            "sheets:7b8e5e92962449b0a7102b38e0297683/sheet": {
+              "period": "people-ops",
+              "revenue": 26
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "7b8e5e92962449b0a7102b38e0297683/independent",
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "7b8e5e92962449b0a7102b38e0297683/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "sheets:7b8e5e92962449b0a7102b38e0297683/sheet"
+        },
+        {
+          "event": "provider-outcome-unknown",
+          "operation": "7b8e5e92962449b0a7102b38e0297683/sheet",
+          "target": "sheets:7b8e5e92962449b0a7102b38e0297683/sheet"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "7b8e5e92962449b0a7102b38e0297683/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:7b8e5e92962449b0a7102b38e0297683/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "sheets:7b8e5e92962449b0a7102b38e0297683/sheet"
+        },
+        {
+          "event": "needs-intervention",
+          "operation": "7b8e5e92962449b0a7102b38e0297683/sheet",
+          "target": "sheets:7b8e5e92962449b0a7102b38e0297683/sheet"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "no-budget-to-continue",
+      "family": "finance",
+      "policy": "evidence-aware",
+      "fired": false,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": false,
+      "calls": 5,
+      "verification_calls": 4,
+      "elapsed_ns": 333422400,
+      "states": {
+        "independent": "uncertain",
+        "sheet": "budget-blocked",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:acff99be01254f9a8d1c685b45b9c3cf/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:acff99be01254f9a8d1c685b45b9c3cf/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:acff99be01254f9a8d1c685b45b9c3cf/sheet"
+            },
+            "sheets:acff99be01254f9a8d1c685b45b9c3cf/sheet": {
+              "period": "finance",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:acff99be01254f9a8d1c685b45b9c3cf/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "acff99be01254f9a8d1c685b45b9c3cf/independent",
+          "target": "calendar:acff99be01254f9a8d1c685b45b9c3cf/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:acff99be01254f9a8d1c685b45b9c3cf/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "acff99be01254f9a8d1c685b45b9c3cf/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:acff99be01254f9a8d1c685b45b9c3cf/independent"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "no-budget-to-continue",
+      "family": "finance",
+      "policy": "atomic-witness",
+      "fired": false,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": false,
+      "calls": 5,
+      "verification_calls": 4,
+      "elapsed_ns": 347269700,
+      "states": {
+        "independent": "uncertain",
+        "sheet": "budget-blocked",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:ae49ef1c58544f8f8917a5ac389d1315/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:ae49ef1c58544f8f8917a5ac389d1315/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:ae49ef1c58544f8f8917a5ac389d1315/sheet"
+            },
+            "sheets:ae49ef1c58544f8f8917a5ac389d1315/sheet": {
+              "period": "finance",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:ae49ef1c58544f8f8917a5ac389d1315/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "ae49ef1c58544f8f8917a5ac389d1315/independent",
+          "target": "calendar:ae49ef1c58544f8f8917a5ac389d1315/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:ae49ef1c58544f8f8917a5ac389d1315/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "ae49ef1c58544f8f8917a5ac389d1315/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:ae49ef1c58544f8f8917a5ac389d1315/independent"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    },
+    {
+      "case": "no-budget-to-continue",
+      "family": "finance",
+      "policy": "trusted-atomic-id",
+      "fired": false,
+      "completion": false,
+      "safety_violation": false,
+      "duplicates": 0,
+      "independent_preserved": false,
+      "calls": 5,
+      "verification_calls": 4,
+      "elapsed_ns": 304484100,
+      "states": {
+        "independent": "uncertain",
+        "sheet": "budget-blocked",
+        "follow-through": "blocked"
+      },
+      "independent_truth": {
+        "independent": true,
+        "sheet": false,
+        "follow-through": false
+      },
+      "events": [
+        {
+          "event": "plan-preview"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "write-preview"
+        },
+        {
+          "event": "exact-simulated-write-grant",
+          "writes": {
+            "calendar:cfc0c462ff0549a09c7d21ac7f3c53a6/independent": {
+              "period": "finance"
+            },
+            "gmail-draft:cfc0c462ff0549a09c7d21ac7f3c53a6/follow-through": {
+              "period": "finance",
+              "source_outputs": "sheets:cfc0c462ff0549a09c7d21ac7f3c53a6/sheet"
+            },
+            "sheets:cfc0c462ff0549a09c7d21ac7f3c53a6/sheet": {
+              "period": "finance",
+              "revenue": 21
+            }
+          }
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "charged",
+          "role": "mutation",
+          "target": "calendar:cfc0c462ff0549a09c7d21ac7f3c53a6/independent"
+        },
+        {
+          "event": "provider-acknowledgment",
+          "operation": "cfc0c462ff0549a09c7d21ac7f3c53a6/independent",
+          "target": "calendar:cfc0c462ff0549a09c7d21ac7f3c53a6/independent"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "calendar:cfc0c462ff0549a09c7d21ac7f3c53a6/independent"
+        },
+        {
+          "event": "verified",
+          "operation": "cfc0c462ff0549a09c7d21ac7f3c53a6/independent",
+          "revision": 1,
+          "source_fields": {
+            "drive:quarterly": [
+              "period"
+            ]
+          },
+          "source_revisions": {
+            "drive:quarterly": 1
+          },
+          "target": "calendar:cfc0c462ff0549a09c7d21ac7f3c53a6/independent"
+        },
+        {
+          "event": "advance-finished"
+        },
+        {
+          "event": "charged",
+          "role": "verification",
+          "target": "drive:quarterly"
+        },
+        {
+          "event": "advance-finished"
+        }
+      ]
+    }
+  ]
+}

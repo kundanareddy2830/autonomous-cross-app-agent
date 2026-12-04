@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from backend.llm.planning_model import PlannerModel
 
-from .local import LocalWorkspace
+from .atomic_local import AtomicLocalWorkspace
 from .plans import catalog_proposer
 from .planner_config import hosted_planner
 from .runtime import Runtime
@@ -20,7 +20,7 @@ STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "tex
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> None:
     directory.mkdir(parents=True, exist_ok=True)
-    runtime = Runtime(directory / "product.sqlite", LocalWorkspace(directory / "provider.sqlite"),
+    runtime = Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"),
                       propose=catalog_proposer(model) if model is not None else None)
     origin = f"http://127.0.0.1:{port}"
 
