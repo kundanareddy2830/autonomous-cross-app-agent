@@ -2,7 +2,9 @@
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
+import json
 
+from backend.environments.simulated.world import fingerprint
 from backend.ppae_v2.capabilities import (
     ArtifactPort, ArtifactRead, EffectPort, EffectRead, Finding, Intent, Receipt, RepairGrant, eligible_repair,
     reconcile, repair, safe_retry,
@@ -67,14 +69,24 @@ class _Fixture:
         self.calls = 0
         self.effects: list[str] = []
 
+    def _charge(self, amount: int = 1) -> None:
+        if self.calls + amount > self.scenario.budget.calls:
+            raise RuntimeError("experimental dispatch would exceed the tool-call budget")
+        self.calls += amount
+
+    def read_initial(self) -> ArtifactRead:
+        # Starting fixture observation supplied equally to each selector,
+        # before the experimental recovery call budget starts.
+        return self.artifact
+
     def read(self, target: str) -> ArtifactRead:
-        self.calls += 1
+        self._charge()
         if target != self.artifact.target:
             raise ValueError("artifact outside development capability")
         return self.artifact
 
     def compare_and_repair(self, observed: ArtifactRead, grant: RepairGrant) -> bool:
-        self.calls += 1
+        self._charge()
         if (grant != self.scenario.grant or observed != self.artifact or not eligible_repair(self.artifact, grant)):
             return False
         self.artifact = ArtifactRead(grant.target, observed.revision + 1,
@@ -83,15 +95,15 @@ class _Fixture:
         return True
 
     def lookup(self, intent: Intent) -> Receipt | None:
-        self.calls += 1
+        self._charge()
         return self.receipt if intent == self.intent else None
 
     def read_target(self, target: str) -> EffectRead:
-        self.calls += 1
+        self._charge()
         return EffectRead(target, self.intent.operation if target == self.intent.target and self.commit_count else None)
 
     def retry(self, intent: Intent) -> bool:
-        self.calls += 1
+        self._charge()
         if (intent != self.intent or intent.irreversible or self.commit_count or self.receipt is None
                 or self.receipt != Receipt(intent.operation, intent.idempotency_key, intent.target, Finding.NOT_APPLIED)):
             return False
@@ -101,7 +113,7 @@ class _Fixture:
         return True
 
     def create_local(self, name: str) -> bool:
-        self.calls += 2
+        self._charge(2)
         if name not in {"auxiliary", "handoff", "review", "draft"}:
             raise ValueError("unregistered local action")
         if name == "handoff" and not self.auxiliary:
@@ -123,6 +135,7 @@ class _PublicWorkflow:
     grant: RepairGrant | None
     intent: Intent | None
     competing: bool
+    initial_verified: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -141,20 +154,18 @@ class _EffectAccess:
 def _drive(
     workflow: _PublicWorkflow, selector: Selector, artifacts: ArtifactPort, effects: EffectPort,
     create: Callable[[str], bool], call_count: Callable[[], int], *, repairs: bool, reconciliation: bool,
+    depth: int, width: int,
 ) -> dict:
     actions = []
-    verified = set()
-    # Application wiring supplies a verified initial contract fact for the
-    # sound fixture. Runtime observation after each recovery remains required.
-    if workflow.grant is None:
-        verified.add("report_valid")
+    verified = set(workflow.initial_verified)
     if workflow.competing:
         actions.append(Action("auxiliary", frozenset(), frozenset({"auxiliary"}), 2, "local", "local_only"))
     if workflow.grant is not None:
         actions.append(Action("repair", frozenset(), frozenset({"report_valid"}), 3, "repair", "revision_and_scope"))
     if workflow.intent is not None:
         actions.extend((
-            Action("reconcile", frozenset(), frozenset({"effect_verified"}), 2, "reconciliation", "independent_receipt_and_read"),
+            Action("reconcile", frozenset(), frozenset({"effect_verified"}), 2, "reconciliation",
+                   "independent_receipt_and_read", other_outcomes=(frozenset({"effect_unapplied"}), frozenset())),
             Action("retry", frozenset({"effect_unapplied"}), frozenset({"effect_verified"}), 5,
                    "reconciliation", "confirmed_no_effect_and_same_identity"),
         ))
@@ -178,17 +189,21 @@ def _drive(
 
     trace = []
     attempted = set()
+    used_groups = set()
     outcome = "budget_or_no_safe_progress"
     while not workflow.goals <= verified:
         remaining = Budget(workflow.budget.calls - call_count(), workflow.budget.decisions - len(attempted))
         decision = choose(tuple(actions), frozenset(verified), workflow.goals, remaining, selector, guard,
-                          blocked=frozenset(attempted))
+                          blocked=frozenset(attempted), used_groups=frozenset(used_groups), depth=depth, width=width)
         event = asdict(decision) | {"remaining": asdict(remaining), "verified_before": sorted(verified)}
         trace.append(event)
         if decision.selected is None:
             break
         action = decision.selected
         attempted.add(action.id)
+        if action.group:
+            used_groups.add(action.group)
+        prior = set(verified)
         before = call_count()
         if action.id == "repair":
             if repair(artifacts, workflow.grant):
@@ -206,21 +221,32 @@ def _drive(
         elif create(action.id):
             verified.update(action.produces)
         event["actual_calls"] = call_count() - before
+        event["verified_after"] = sorted(verified)
+        event["actual_new_verified_goals"] = sorted((verified - prior) & workflow.goals)
+        event["selected_postconditions_verified"] = action.produces <= verified
         if call_count() > workflow.budget.calls:
             raise RuntimeError("experimental tool-call budget exceeded")
     if workflow.goals <= verified:
         outcome = "verified_goal"
-    return {"decisions": len(attempted), "intervention": outcome != "verified_goal", "trace": trace}
+    public = {
+        "workflow": asdict(workflow), "actions": [asdict(a) for a in actions],
+        "capabilities": {"repair": repairs, "reconciliation": reconciliation},
+    }
+    public_hash = fingerprint(json.loads(json.dumps(public, sort_keys=True, default=lambda x: sorted(x))))
+    return {"decisions": len(attempted), "intervention": outcome != "verified_goal", "trace": trace,
+            "public_input_sha256": public_hash}
 
 
-def perform(scenario: Scenario, selector: Selector, *, repairs: bool = True, reconciliation: bool = True) -> dict:
+def perform(scenario: Scenario, selector: Selector, *, repairs: bool = True, reconciliation: bool = True,
+            depth: int = 4, width: int = 16) -> dict:
     fixture = _Fixture(scenario)
+    initial = frozenset({"report_valid"}) if dict(fixture.read_initial().fields or ()).get("body") == "approved" else frozenset()
     workflow = _PublicWorkflow(scenario.budget, scenario.goals, scenario.grant,
-                               fixture.intent if scenario.writes else None, scenario.competing)
+                               fixture.intent if scenario.writes else None, scenario.competing, initial)
     artifacts = _ArtifactAccess(fixture.read, fixture.compare_and_repair)
     effects = _EffectAccess(fixture.lookup, fixture.read_target, fixture.retry)
     result = _drive(workflow, selector, artifacts, effects, fixture.create_local, lambda: fixture.calls,
-                    repairs=repairs, reconciliation=reconciliation)
+                    repairs=repairs, reconciliation=reconciliation, depth=depth, width=width)
     # Independent evaluator checks the outcome after the controller loop.
     final = fixture.draft and dict(fixture.artifact.fields or ()).get("body") == "approved"
     final = final and (not scenario.writes or fixture.commit_count == 1)

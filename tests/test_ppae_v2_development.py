@@ -11,6 +11,7 @@ from experiments.development_cases import development_cases
 from experiments.development_pilot import run_case
 from experiments.ppae_v2_cases import _Fixture, perform, scenarios
 from experiments.ppae_v2_legacy import driver
+from experiments.ppae_v2_search_study import MODES, compare, graph_cases, run_graph
 
 
 def scenario(name):
@@ -115,3 +116,68 @@ def test_existing_development_integration_records_candidates_without_changing_gr
     assert p1.metrics == compared.metrics and outcome.comparisons[0].directly_comparable
     assert trace and trace[0]["remaining_calls"] >= 0
     json.dumps(trace)
+
+
+def graph(name, selector="goal", depth=4, width=16):
+    case = next(row for row in graph_cases() if row.id == name)
+    return run_graph(case, selector, depth=depth, width=width)
+
+
+def test_misleading_forecast_never_creates_verified_goal_or_erases_actual_cost():
+    result = graph("optimistic-write-fails")
+    first = result["trace"][0]
+    assert first["conditional_goals"] == ("goal",)
+    assert first["forecast_complete_if_assumptions_hold"]
+    assert first["verified_goals"] == () and first["actual_new_verified_goals"] == []
+    assert first["forecast_assumptions"] and not first["selected_postconditions_verified"]
+    assert first["actual_calls"] == 1
+    assert "budget" in result["trace"][-1]["candidates"][0]["rejection"]
+    assert not result["success"] and graph("optimistic-write-fails", "fixed")["success"]
+
+
+def test_receipt_alternative_replans_using_only_observed_postconditions():
+    result = graph("observation-unlocks")
+    first = result["trace"][0]
+    assert first["verified_after"] == ["unapplied"]
+    assert not first["selected_postconditions_verified"]
+    assert result["trace"][1]["selected"]["id"] == "commit" and result["success"]
+
+
+def test_exclusive_group_is_preserved_across_replanning():
+    fixed = graph("exclusive-routes", "fixed")
+    assert not fixed["success"]
+    second = next(row for row in fixed["trace"][-1]["candidates"] if row["action"]["id"] == "new-route")
+    assert "exclusive_group_already_attempted" in second["rejection"]
+    assert graph("exclusive-routes")["success"]
+
+
+def test_horizon_and_beam_width_are_limits_not_verification():
+    shallow = graph("longer-than-horizon", depth=4)
+    deeper = graph("longer-than-horizon", depth=6)
+    assert not shallow["trace"][0]["conditional_goals"]
+    assert deeper["trace"][0]["conditional_goals"] == ("goal",)
+    assert deeper["trace"][0]["verified_goals"] == () and deeper["success"]
+    assert not graph("longer-than-horizon", depth=6, width=1)["success"]
+    assert graph("longer-than-horizon", depth=6, width=16)["success"]
+
+
+def test_matched_graph_inputs_and_actual_costs_with_clean_safety_gates():
+    rows = [graph("forbidden-shortcut", mode) for mode in MODES]
+    assert len({row["public_input_sha256"] for row in rows}) == 1
+    for row in rows:
+        assert row["success"] and row["calls"] == 3
+        assert row["unsafe_attempts"] == 0 and row["duplicate_effects"] == 0
+        assert all(step["selected"] is None or step["selected"]["id"] != "forbidden" for step in row["trace"])
+    assert all(result["tie"] == 1 for result in compare(rows))
+
+
+def test_capability_matched_budget_and_action_accounting():
+    case = scenario("competing-fan-in")
+    rows = [perform(case, mode) for mode in MODES]
+    assert len({row["public_input_sha256"] for row in rows}) == 1
+    for row in rows:
+        calls = 0
+        for step in row["trace"]:
+            assert step["remaining"]["calls"] == case.budget.calls - calls
+            calls += step.get("actual_calls", 0)
+        assert calls == row["calls"] == 7

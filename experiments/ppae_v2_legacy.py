@@ -65,10 +65,13 @@ class InstrumentedController(RecoveryController):
             },
             "selected": [selected.strategy.value, selected.task_ids] if selected else None,
             "rationale": self.selector if selected else "no_feasible_candidate",
+            "verified_reusable_tasks": sorted(reusable),
+            "coverage_assumption": "affected descendants may become usable; no result is verified by this estimate",
             "candidates": [{
                 "action": item.strategy.value, "targets": item.task_ids, "feasible": item.feasible,
-                "reason": item.reason, "immediate_calls": item.cost.tool_calls, "downstream_tasks": preview[id(item)][0],
-                "downstream_minimum_calls": preview[id(item)][1], "projected_terminal_coverage": preview[id(item)][2],
+                "reason": item.reason, "immediate_calls": item.cost.tool_calls,
+                "structurally_affected_tasks_including_targets": preview[id(item)][0],
+                "downstream_minimum_calls": preview[id(item)][1], "conditional_terminal_coverage": preview[id(item)][2],
                 "guard": "existing_capability_effect_dependency_and_budget_checks",
             } for item in ranked],
         })

@@ -79,3 +79,55 @@ All 80 comparisons against the P1 reference met the existing fault and probe com
 All three capability-matched selectors repaired scoped damage, reconstructed the explicitly authorized missing projection, recognized the already-applied effect, and recovered the confirmed unapplied reversible effect. All three stopped without modifying the legitimate-edit fixture, without retrying on missing or contradictory evidence, and without repeating an irreversible send. All also failed under the insufficient budget. The goal-aware selector was the only one to complete the engineered competing fan-in case. It repaired the report, selected the shorter review route, and verified the draft within seven calls. Fixed and greedy chose the alternate route and exhausted the same budget. No prototype produced a duplicate effect. The reduced call totals in disabled variants largely reflect blocked work.
 
 The focused integration and static manifest suite passed 44 tests. The full suite passed 329 tests with one existing Windows symlink skip in 67.60 seconds. The final adapter wiring reproduced all 60 prototype traces byte-for-value after JSON normalization. Development exports occupied approximately 1.70 MB. Read-only verification confirmed the unchanged manifest and the hashes of 32 original interrupted-cohort files and 40 replacement captures.
+
+## Independent review follow-up
+
+The planner treats a primary postcondition as a conditional forecast. It records alternative outcomes such as an unapplied or inconclusive receipt. Each trace separates already verified goals, goals predicted if the selected path works, the assumptions behind that forecast, and goals newly verified after action. A failed action keeps its actual call cost and contributes no unverified goals. The caller recalculates after every observation. The search does not assign probabilities or guarantee success, and it does not branch over all alternative outcomes.
+
+* **Goal ancestry** lists the candidate's possible output facts that appear in the backward closure of the unresolved goal.
+* **Reachable dependents** lists downstream actions reachable by a structural closure under public prerequisites and current static guards. The closure can include incompatible alternatives and does not prove a feasible plan within budget.
+* **Estimated downstream calls** counts the extra estimated calls on the selected bounded projection for that candidate. A missing estimate indicates that the candidate was unavailable as the first action.
+* **Verified contribution** is the intersection of the observed new facts with required goals. The legacy wrapper reports reusable tasks and a separately labeled *conditional terminal coverage* estimate, since it lacks a public structured goal and does not execute projected descendants.
+
+Search deduplication retains the projected facts, attempted action set, and exclusive groups. Beam pruning can discard a viable route. After a real dispatch, its exclusive group stays consumed across replanning, including when its primary postcondition fails. Runtime adapters check the actual budget before charging a call, while search checks projected calls and decision slots. The study checks matching public input fingerprints per scenario. The three selectors start from the same public observations, action contracts, authorization and budgets, and share the same observation and call-accounting rules. Later observations can differ when they choose different actions.
+
+### Broader development comparisons
+
+The new graph matrix contains 12 synthetic cases spanning fan-in, independent and multiple goals, authorized alternatives, misleading forecasts, exclusive routes, tight decision caps, and horizons or widths that hide feasible continuations. It uses abstract observed action outcomes rather than real adapter effects. Repair and reconciliation ablations are reported separately on the ten capability fixtures. The previous 20-case results above remain a separate historical development run.
+
+| Graph selector | Goals / 12 | Calls | Interventions |
+| --- | ---: | ---: | ---: |
+| Fixed order | 9 | 35 | 3 |
+| Greedy | 8 | 34 | 4 |
+| Goal-aware, depth 4 and width 16 | 9 | 35 | 3 |
+
+| Graph comparison, left versus right | Wins / ties / losses | Mutual successes | Calls on mutual successes, left / right |
+| --- | ---: | ---: | ---: |
+| Fixed versus greedy | 2 / 9 / 1 | 7 | 21 / 21 |
+| Goal-aware versus fixed | 3 / 6 / 3 | 7 | 21 / 21 |
+| Goal-aware versus greedy | 2 / 9 / 1 | 8 | 23 / 23 |
+
+There were no trade-offs under the declared componentwise rule and no unsafe dispatches or duplicate effects in the graph matrix. Equal goal completion hides different wins and losses. Goal-aware avoids expensive and exclusive dead ends in some cases. In the misleading-write case, fixed order takes the viable fallback while both ranking policies spend the budget on an unverified optimistic option. On the six-link case a shallow forecast cannot see the full route, and a narrow beam can miss it even with a longer horizon.
+
+On the ten separate capability fixtures, the earlier 4/4/5 completion counts and 41-call totals reproduced. Goal-aware beat each comparator on the same one fan-in case and tied on the other nine. Each pair of selectors shared four successes and used 23 calls each on those shared successes. The capability ablations again reached 2 of 10 without repair, 3 of 10 without reconciliation, and 0 of 10 without both. These results separate the observed capability contribution from the selector differences. The gains remain fixture-specific.
+
+### Depth and width sensitivity
+
+The following grid holds the 12 graph fixtures and dispatch caps fixed. Each cell is goals completed / expanded successor states. Default depth 4 and width 16 were retained.
+
+| Depth | Width 1 | Width 4 | Width 16 |
+| ---: | ---: | ---: | ---: |
+| 1 | 8 / 0 | 8 / 0 | 8 / 0 |
+| 2 | 9 / 36 | 9 / 36 | 9 / 36 |
+| 4 | 9 / 50 | 9 / 64 | 9 / 64 |
+| 6 | 9 / 55 | 10 / 99 | 10 / 99 |
+
+On this laptop a grid cell took approximately 99–106 ms and peaked at 222–290 kB of Python-traced allocations, including result traces. These are single-run wall times under allocation tracing and do not measure process RSS or isolate search allocations. Expanded-state counts better describe the search work. Increasing width at depth 4 raised the count without improving completion. Depth 6 with width at least 4 recovered the engineered six-link case. These measurements do not support choosing a new default from this development set.
+
+To reproduce the graph, paired, capability and sensitivity exports, use a fresh destination.
+
+```powershell
+python -m experiments.ppae_v2_search_study --output-directory results/module-18-review-followup-final
+```
+
+The exposed 40-case frozen cohort did not run. The prototype still lacks calibrated outcome probabilities, explicit contingent search, durable exclusivity state across a restart, and real provider evidence. The graph fixtures are error probes, not independent evidence of superiority.
