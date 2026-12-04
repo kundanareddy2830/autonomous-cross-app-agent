@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .plans import plan
 from .provider import Provider
+from .recovery import RecoveryPolicy
 
 
 def encode(data: object) -> str:
@@ -17,9 +18,11 @@ def encode(data: object) -> str:
 
 
 class Runtime:
-    def __init__(self, path: Path, provider: Provider) -> None:
+    def __init__(self, path: Path, provider: Provider, *,
+                 policy: RecoveryPolicy = RecoveryPolicy()) -> None:
         self.path = path
         self.provider = provider
+        self.policy = policy
         with self._db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
@@ -39,9 +42,12 @@ class Runtime:
             db.execute("INSERT INTO events(run, detail) VALUES (?, ?)",
                        (run["id"], encode({"event": event, **detail})))
 
-    def preview(self, goal: str) -> dict:
+    def preview(self, goal: str, *, budget: int = 40) -> dict:
+        if not 1 <= budget <= 100:
+            raise ValueError("Tool-call budget must be between 1 and 100.")
         run_id = uuid4().hex
-        run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": 40, "approved": None,
+        run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": budget, "approved": None,
+               "policy": asdict(self.policy),
                "steps": [dict(asdict(step), target=f"{step.app}:{run_id}", status="pending")
                          for step in plan(goal)]}
         self._save(run, "plan-preview")
@@ -52,6 +58,7 @@ class Runtime:
         run["proposed"] = {step["target"]: self._payload(
             step, source.fields, [targets[name] for name in step["needs"]]
         ) for step in run["steps"]}
+        run["source_revision"] = source.revision
         self._save(run, "write-preview")
         return self.get(run_id)
 
@@ -68,6 +75,8 @@ class Runtime:
         del run["events"]
         if run["mode"] != self.provider.mode:
             raise ValueError("Provider mode does not match the stored run.")
+        if run.get("policy", asdict(RecoveryPolicy())) != asdict(self.policy):
+            raise ValueError("Recovery policy does not match the stored run.")
         return run
 
     def _charge(self, run: dict, role: str, target: str) -> None:
@@ -114,7 +123,8 @@ class Runtime:
                 step["status"] = "blocked"
                 continue
             expected = self._payload(step, source.fields, [verified[name] for name in step["needs"]])
-            if expected != run["approved"][target]:
+            revision_changed = source.revision != run.get("source_revision", source.revision)
+            if expected != run["approved"][target] or (revision_changed and not self.policy.field_scoped):
                 step["status"] = "approval-stale"
                 continue
             if step.get("dispatched"):
@@ -138,9 +148,12 @@ class Runtime:
                 if interrupt:
                     self._save(run, "simulated-interruption", target=target, operation=operation)
                     break
+                step["acknowledged"] = True
+                self._save(run, "provider-acknowledgment", target=target, operation=operation)
                 observed = self._read(run, target)
-            if (observed is not None and observed.target == target and observed.operation == operation
-                    and observed.fields == expected):
+            if self.policy.confirms(observed, target=target, operation=operation, expected=expected,
+                                    acknowledged=step.get("acknowledged", False)):
+                assert observed is not None
                 step["status"] = "verified"
                 verified[step["app"]] = target
                 self._save(run, "verified", target=target, revision=observed.revision, operation=operation,

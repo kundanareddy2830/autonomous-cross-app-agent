@@ -159,3 +159,7 @@ The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is 
 ## Product checkpoint 1
 
 An isolated product branch adds a local UI, a single-owner execution ledger and the first provider boundary. See [the local restart demonstration and research boundary](PRODUCT_CHECKPOINT.md). The stacked PR #17 and #18 research drafts remain separate.
+
+### Controlled product recovery study
+
+The provider port now separates durable acknowledgments from operation markers and supports scoped and whole-revision comparisons on the same runtime. The development study found three completion gains over acknowledgment-only recovery and a tie with the evidence-set adaptation. See [the study and its limitations](PRODUCT_RECOVERY_STUDY.md). No independent evaluation ran.
