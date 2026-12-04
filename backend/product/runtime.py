@@ -9,7 +9,7 @@ import sqlite3
 from uuid import uuid4
 
 from .plans import plan
-from .provider import Provider
+from .provider import LOCAL_ACCOUNT, Provider
 from .recovery import RecoveryPolicy
 
 
@@ -47,7 +47,7 @@ class Runtime:
             raise ValueError("Tool-call budget must be between 1 and 100.")
         run_id = uuid4().hex
         run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": budget, "approved": None,
-               "policy": asdict(self.policy),
+               "policy": asdict(self.policy), "account_id": self.provider.account_id,
                "steps": [dict(asdict(step), target=f"{step.app}:{run_id}", status="pending")
                          for step in plan(goal)]}
         self._save(run, "plan-preview")
@@ -73,6 +73,8 @@ class Runtime:
     def _load(self, run_id: str) -> dict:
         run = self.get(run_id)
         del run["events"]
+        if run.get("account_id", LOCAL_ACCOUNT) != self.provider.account_id:
+            raise ValueError("Provider account does not match the stored run.")
         if run["mode"] != self.provider.mode:
             raise ValueError("Provider mode does not match the stored run.")
         if run.get("policy", asdict(RecoveryPolicy())) != asdict(self.policy):
@@ -87,7 +89,11 @@ class Runtime:
 
     def _read(self, run: dict, target: str):
         self._charge(run, "verification", target)
-        return self.provider.read(target)
+        observed = self.provider.read(target)
+        if (observed is None or observed.account_id != self.provider.account_id
+                or observed.target != target or not observed.fresh):
+            return None
+        return observed
 
     @staticmethod
     def _payload(step: dict, source: dict, dependencies: list[str]) -> dict:
@@ -152,7 +158,8 @@ class Runtime:
                 self._save(run, "provider-acknowledgment", target=target, operation=operation)
                 observed = self._read(run, target)
             if self.policy.confirms(observed, target=target, operation=operation, expected=expected,
-                                    acknowledged=step.get("acknowledged", False)):
+                                    acknowledged=step.get("acknowledged", False),
+                                    account_id=run.get("account_id", LOCAL_ACCOUNT)):
                 assert observed is not None
                 step["status"] = "verified"
                 verified[step["app"]] = target

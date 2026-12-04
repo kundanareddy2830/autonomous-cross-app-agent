@@ -24,3 +24,10 @@ details { margin: 1rem 0; }
 summary { cursor: pointer; font-weight: 650; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5ef; border-radius: 8px; padding: .7rem; max-height: 22rem; overflow: auto; }
 #notice:empty { display: none; }
+
+#summary { color: #466152; margin-bottom: .5rem; }
+.steps li, #events li { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+.steps li[data-state="verified"] strong, #events li[data-state="verified"] strong { color: #216444; }
+.steps li[data-state="uncertain"] strong, #events li[data-state="needs-intervention"] strong { color: #99451b; }
+.steps li span, #events li span { color: #466152; }
+#events { padding-left: 0; max-height: 25rem; overflow: auto; }

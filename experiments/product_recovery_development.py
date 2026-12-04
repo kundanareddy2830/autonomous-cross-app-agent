@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
 from backend.product.local import LocalWorkspace
-from backend.product.provider import Fields, Observation
+from backend.product.provider import Fields, LOCAL_ACCOUNT, Observation
 from backend.product.recovery import RecoveryPolicy
 from backend.product.runtime import Runtime
 
@@ -64,6 +64,7 @@ class FaultPort:
     """All policies see this same port. Evaluator inspection bypasses it."""
 
     mode = "simulated"
+    account_id = LOCAL_ACCOUNT
 
     def __init__(self, world: LocalWorkspace, case: Case) -> None:
         self.world = world
@@ -104,6 +105,14 @@ class FaultPort:
                     return None
                 case "unmarked":
                     return replace(found, operation=None)
+                case "known-stale":
+                    return replace(found, fresh=False)
+                case "wrong-account":
+                    return replace(found, account_id="other-tenant")
+                case "copied" | "copy-detected":
+                    _, run_id = target.split(":", 1)
+                    return replace(found, operation=f"{run_id}/calendar",
+                                   marker_eligible=self.case.read == "copied")
                 case "wrong":
                     return replace(found, operation="superseded-operation")
         return found

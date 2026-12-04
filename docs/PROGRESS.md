@@ -163,3 +163,7 @@ An isolated product branch adds a local UI, a single-owner execution ledger and 
 ### Controlled product recovery study
 
 The provider port now separates durable acknowledgments from operation markers and supports scoped and whole-revision comparisons on the same runtime. The development study found three completion gains over acknowledgment-only recovery and a tie with the evidence-set adaptation. See [the study and its limitations](PRODUCT_RECOVERY_STUDY.md). No independent evaluation ran.
+
+### Product recovery protocol review
+
+The [protocol proposal](PRODUCT_RECOVERY_PROTOCOL_PROPOSAL.md) defines account-bound operation contracts and separates content, attribution and dependent authorization. Marker sensitivity includes an indistinguishable copied marker that exposes the limits of both matched evidence rules. The mock UI now shows human-readable run status and evidence. The protocol remains open for independent review.

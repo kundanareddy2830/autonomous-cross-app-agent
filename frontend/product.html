@@ -21,14 +21,15 @@
     </section>
     <section id="run" hidden>
       <div class="section-header"><h2>Workflow</h2><span id="budget"></span></div>
-      <ul id="steps"></ul>
+      <p id="summary" role="status"></p>
+      <ul id="steps" class="steps"></ul>
       <details open><summary>Exact proposed writes</summary><pre id="writes"></pre></details>
       <div class="actions">
         <button id="approve">Approve simulated writes</button>
         <button id="advance" hidden>Run or resume</button>
         <button id="interrupt" class="secondary" hidden>Pause after first write</button>
       </div>
-      <details><summary>Evidence timeline</summary><pre id="events"></pre></details>
+      <details><summary>Evidence timeline</summary><ol id="events"></ol></details>
     </section>
   </main>
 </body>

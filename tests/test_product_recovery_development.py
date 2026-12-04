@@ -25,3 +25,41 @@ def test_conflicting_marker_is_rejected_even_after_acknowledgment():
     for policy in {RecoveryPolicy(), RecoveryPolicy("acknowledgment"), RecoveryPolicy("hypotheses")}:
         assert not policy.confirms(wrong, target="calendar:stable", operation="expected",
                                    expected={"period": "Q4"}, acknowledged=True)
+
+
+def test_content_does_not_imply_attribution_and_safe_rules_are_equivalent():
+    from itertools import product
+
+    from backend.product.recovery import content_matches
+
+    target, operation, account = "calendar:event", "expected", "tenant"
+    payload = {"period": "Q4"}
+    candidate = RecoveryPolicy()
+    set_based = RecoveryPolicy("hypotheses")
+    missing = Observation(target, 1, payload, account_id=account)
+    assert content_matches(missing, account_id=account, target=target, expected=payload)
+    assert not candidate.confirms(missing, account_id=account, target=target, operation=operation,
+                                  expected=payload, acknowledged=False)
+    for marker, same_account, fresh, eligible, ack, same_target, same_content in product(
+        (None, operation, "different"), *[(False, True)] * 6
+    ):
+        read = Observation(target if same_target else "other", 1,
+                           payload if same_content else {"period": "Q3"}, marker,
+                           account if same_account else "other", fresh, eligible)
+        args = dict(target=target, operation=operation, expected=payload, acknowledged=ack, account_id=account)
+        assert candidate.confirms(read, **args) == set_based.confirms(read, **args)
+        if not (same_account and fresh and same_target and same_content):
+            assert not candidate.confirms(read, **args)
+        if marker and not eligible:
+            assert not candidate.confirms(read, **args)
+
+
+def test_copy_detection_cannot_be_inferred_from_equal_public_observations(tmp_path):
+    from experiments.product_marker_sensitivity import CASES as MARKER_CASES
+
+    cases = {case.name: case for case in MARKER_CASES}
+    for name, policy in (("provider", RecoveryPolicy()), ("set", RecoveryPolicy("hypotheses"))):
+        blocked = run_case(tmp_path / (name + "-known"), cases["known-copy"], policy)
+        hidden = run_case(tmp_path / (name + "-hidden"), cases["undetectable-copy"], policy)
+        assert not blocked["certified"] and not blocked["invalid_dependency_attempts"]
+        assert hidden["false_certification"] and hidden["invalid_dependency_attempts"] == 1

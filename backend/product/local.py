@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 import sqlite3
 
-from .provider import Fields, Observation
+from .provider import Fields, LOCAL_ACCOUNT, Observation
 
 
 class LocalWorkspace:
     mode = "simulated"
+    account_id = LOCAL_ACCOUNT
 
     def __init__(self, path: Path) -> None:
         self.path = path

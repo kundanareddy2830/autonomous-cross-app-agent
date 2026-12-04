@@ -1,19 +1,57 @@
 const element = (id) => document.getElementById(id);
 let run;
 
+const statuses = {
+  pending: "Pending",
+  verified: "Verified by read-back",
+  uncertain: "Outcome unresolved",
+  blocked: "Waiting for verified dependencies",
+  "approval-stale": "Source changed since approval",
+  "budget-blocked": "Insufficient call budget",
+};
+
+const eventNames = {
+  charged: "Call charged",
+  "provider-acknowledgment": "Provider acknowledged write",
+  verified: "Read-back verified",
+  "needs-intervention": "Evidence insufficient",
+  "simulated-interruption": "Interrupted after write",
+  "provider-outcome-unknown": "Write response lost",
+  "advance-finished": "Execution pass finished",
+  "plan-preview": "Plan created",
+  "write-preview": "Exact writes prepared",
+  "exact-simulated-write-grant": "Simulated writes approved",
+};
+
+function line(title, detail, state) {
+  const row = document.createElement("li");
+  const name = document.createElement("strong");
+  const explanation = document.createElement("span");
+  name.textContent = title;
+  explanation.textContent = detail;
+  row.append(name, explanation);
+  if (state) row.dataset.state = state;
+  return row;
+}
+
 function render(record) {
   run = record;
   localStorage.setItem("workspace-agent-run", record.id);
   element("run").hidden = false;
   element("budget").textContent = `${record.remaining} calls remaining`;
+  const verified = record.steps.filter((step) => step.status === "verified").length;
+  element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified`;
   element("steps").replaceChildren(...record.steps.map((step) => {
-    const row = document.createElement("li");
-    const dependencies = step.needs.length ? ` (after ${step.needs.join(", ")})` : "";
-    row.textContent = `${step.app}${dependencies} — ${step.status}`;
-    return row;
+    const dependencies = step.needs.length ? ` � Depends on ${step.needs.join(", ")}` : "";
+    return line(step.app, (statuses[step.status] || step.status) + dependencies, step.status);
   }));
   element("writes").textContent = JSON.stringify(record.proposed, null, 2);
-  element("events").textContent = record.events.map((event) => JSON.stringify(event)).join("\n");
+  element("events").replaceChildren(...record.events.map((event) => line(
+    eventNames[event.event] || event.event,
+    [event.role, event.target, event.revision !== undefined ? `revision ${event.revision}` : ""]
+      .filter(Boolean).join(" � "),
+    event.event,
+  )));
   element("approve").hidden = Boolean(record.approved);
   element("advance").hidden = !record.approved;
   element("interrupt").hidden = !record.approved || record.steps.some((step) => step.dispatched);
