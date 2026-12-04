@@ -155,3 +155,43 @@ PR #14 merged normally at `ebd2d121adb695b416db985f8711ccee8ce2c941`. Local main
 The read-only command `python -m experiments.heldout_evaluation` verified all 40 workflows in manifest v1.0. The frozen SHA-256 is `83059f909a12455b3f9834bbbf910728fdf12bc51f27943c769bd58667f7d74b`.
 
 The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is a trusted operator attestation and does not authenticate the approving identity. Interrupted attempts with incomplete records have unknown effects. The frozen roster supports descriptive comparisons. No authorization file was created, no held-out workflow ran, and no held-out performance results exist. Separate explicit authorization is required before execution.
+
+## Product checkpoint 1
+
+An isolated product branch adds a local UI, a single-owner execution ledger and the first provider boundary. See [the local restart demonstration and research boundary](PRODUCT_CHECKPOINT.md). The stacked PR #17 and #18 research drafts remain separate.
+
+### Controlled product recovery study
+
+The provider port now separates durable acknowledgments from operation markers and supports scoped and whole-revision comparisons on the same runtime. The development study found three completion gains over acknowledgment-only recovery and a tie with the evidence-set adaptation. See [the study and its limitations](PRODUCT_RECOVERY_STUDY.md). No independent evaluation ran.
+
+### Product recovery protocol review
+
+The [protocol proposal](PRODUCT_RECOVERY_PROTOCOL_PROPOSAL.md) defines account-bound operation contracts and separates content, attribution and dependent authorization. Marker sensitivity includes an indistinguishable copied marker that exposes the limits of both matched evidence rules. The mock UI now shows human-readable run status and evidence. The protocol remains open for independent review.
+
+### Product evaluation freeze candidate
+
+The [freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) pins the proposed operation contracts, matched comparator settings, safety rules, scoring and execution gate. The launcher was exercised on synthetic fixtures only. Mock Google mappings and a structured planner boundary advance the application separately. Review and separate execution authorization remain outstanding.
+
+### Multi-family product freeze candidate
+
+Version 2 replaces the quarterly-only evaluation schema with declarative source scopes, task DAGs, permitted operations and evaluator-owned goals. Four public synthetic diagnostics exercise family diversity and comparator parity. See [the revised candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md). Earlier exports remain unchanged and the unseen cohort remains outside the implementation team's custody.
+
+### Product evaluation scoring correction
+
+The [v3 freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) requires certified evidence throughout the goal dependency chain and compares actual paired timing, effects and delivery. The four public synthetic families remain separate from all previous and future independent cohorts.
+
+### Reviewer custody handoff and integration preflight
+
+The [independent reviewer handoff](PRODUCT_REVIEWER_HANDOFF.md) identifies the exact reviewed package and how to seal an unseen roster without exposing it to the implementation team. A separate product branch tests read-only Google transport, hosted planner opt-in and UI connection status. See the [Google OAuth checklist](GOOGLE_OAUTH_CHECKLIST.md). No consent or authorization record was created.
+
+### Live Workspace comparison preparation
+
+The [comparison plan](LIVE_WORKSPACE_COMPARISON.md) defines nine fresh-resource trials with the pinned LIMBO guard, PPAE with atomic evidence, and LIMBO with the same evidence. Local mock coverage exercises response loss, independent scoring, exclusive-writer qualification and approval boundaries. Live execution requires a dedicated test identity, exact approved resource targets and consent for the specified writes.
+
+### Published primary recovery controls
+
+The [13-workflow primary comparison](PUBLISHED_PRIMARY_COMPARISON.md) adds 26 original-evidence control runs and reuses the three archived atomic-evidence arms. PPAE completed 5/13 versus 1/13 for each primary control and tied both enhanced controls at 5/13. The comparison requires no live Google access.
+
+### Final project consolidation
+
+The [checkpoint](../FINAL_PROJECT_STATUS.md) identifies the selected runtime, historical variants, experiment provenance and remaining review gates. The localhost server now uses the signed atomic witness for simulated Sheets writes. Live provider account access and independent evaluation remain separate review steps.

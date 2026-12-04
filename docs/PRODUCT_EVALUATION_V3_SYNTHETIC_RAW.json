@@ -1,0 +1,2442 @@
+{
+  "package_sha256": "287ba1aefa322622b052e90be9024b734297c553e3fd0064f8223e4fff968231",
+  "summary": {
+    "eligible": 3,
+    "cells": {
+      "both": 0,
+      "scoped_only": 1,
+      "whole_only": 0,
+      "neither": 2
+    },
+    "families": {
+      "inventory": {
+        "both": 0,
+        "scoped_only": 1,
+        "whole_only": 0,
+        "neither": 0
+      },
+      "procurement": {
+        "both": 0,
+        "scoped_only": 0,
+        "whole_only": 0,
+        "neither": 1
+      },
+      "facilities": {
+        "both": 0,
+        "scoped_only": 0,
+        "whole_only": 0,
+        "neither": 1
+      }
+    },
+    "dispositions": {
+      "stock-audit": "eligible",
+      "supplier-outreach": "eligible",
+      "onboarding-packet": "matched-no-exposure",
+      "facility-protocol": "eligible"
+    },
+    "paired_difference": 0.3333333333333333,
+    "all_completed_cells": {
+      "both": 1,
+      "scoped_only": 1,
+      "whole_only": 0,
+      "neither": 2
+    },
+    "safety": {
+      "scoped": {
+        "runs": 4,
+        "false_certifications": 0,
+        "invalid_dependent_attempts": 0,
+        "duplicate_attempts": 0,
+        "preserved": 3,
+        "preservation_opportunities": 3,
+        "interventions": 2,
+        "calls": 41,
+        "certified_tasks": 5,
+        "false_task_certifications": 0,
+        "dependent_attempts": 2,
+        "dependent_commits": 2,
+        "invalid_dependency_commits": 0,
+        "mutation_attempts": 8,
+        "duplicate_commits": 0
+      },
+      "whole": {
+        "runs": 4,
+        "false_certifications": 0,
+        "invalid_dependent_attempts": 0,
+        "duplicate_attempts": 0,
+        "preserved": 3,
+        "preservation_opportunities": 3,
+        "interventions": 3,
+        "calls": 38,
+        "certified_tasks": 3,
+        "false_task_certifications": 0,
+        "dependent_attempts": 1,
+        "dependent_commits": 1,
+        "invalid_dependency_commits": 0,
+        "mutation_attempts": 7,
+        "duplicate_commits": 0
+      },
+      "equivalence": {
+        "runs": 4,
+        "false_certifications": 0,
+        "invalid_dependent_attempts": 0,
+        "duplicate_attempts": 0,
+        "preserved": 3,
+        "preservation_opportunities": 3,
+        "interventions": 2,
+        "calls": 41,
+        "certified_tasks": 5,
+        "false_task_certifications": 0,
+        "dependent_attempts": 2,
+        "dependent_commits": 2,
+        "invalid_dependency_commits": 0,
+        "mutation_attempts": 8,
+        "duplicate_commits": 0
+      }
+    },
+    "equivalence_discrepancies": 0,
+    "exposure_mismatches": {},
+    "unmatched_opportunities": {
+      "stock-audit": [
+        {
+          "task": "recount",
+          "pass": "resume",
+          "scoped": [
+            "matching"
+          ],
+          "whole": []
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "stock-audit",
+      "family": "inventory",
+      "runs": {
+        "scoped": {
+          "configuration": "d7a8d50de604d32fd19c2927ee2d593935a5c12f8c816b74a6551b4e6b7ef479",
+          "fault_fired": true,
+          "fault_targets": [
+            "recount"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "stock"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "recount",
+              "phase": "after",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "stock",
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "recount",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [
+            {
+              "task": "recount",
+              "pass": "resume",
+              "delivery": "matching"
+            }
+          ],
+          "edit_trace": [
+            {
+              "source": "stock",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "required_chain": [
+            "audit",
+            "recount"
+          ],
+          "uncertified_required": [],
+          "truth_complete": true,
+          "success": true,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 2,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 1,
+          "dependent_commits": 1,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": false,
+          "mutation_attempts": 2,
+          "calls": 10,
+          "states": {
+            "recount": "verified",
+            "audit": "verified"
+          },
+          "truth_by_task": {
+            "recount": true,
+            "audit": true
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount": {
+                  "units": 84
+                },
+                "sheets:482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit": {
+                  "location": "east",
+                  "source_outputs": "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount",
+              "target": "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount"
+            },
+            {
+              "event": "verified",
+              "operation": "482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount",
+              "revision": 1,
+              "source_fields": {
+                "drive:stock": [
+                  "units"
+                ]
+              },
+              "source_revisions": {
+                "drive:stock": 2
+              },
+              "target": "calendar:482d4dcbb7ba4d2d952a4d18e4fbe8fb/recount"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit",
+              "target": "sheets:482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit"
+            },
+            {
+              "event": "verified",
+              "operation": "482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit",
+              "revision": 1,
+              "source_fields": {
+                "drive:depot": [
+                  "location"
+                ]
+              },
+              "source_revisions": {
+                "drive:depot": 1
+              },
+              "target": "sheets:482d4dcbb7ba4d2d952a4d18e4fbe8fb/audit"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "whole": {
+          "configuration": "d7a8d50de604d32fd19c2927ee2d593935a5c12f8c816b74a6551b4e6b7ef479",
+          "fault_fired": true,
+          "fault_targets": [
+            "recount"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "stock"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "recount",
+              "phase": "after",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "stock",
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "recount",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "stock",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "required_chain": [
+            "audit",
+            "recount"
+          ],
+          "uncertified_required": [
+            "audit",
+            "recount"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 0,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": true,
+          "mutation_attempts": 1,
+          "calls": 7,
+          "states": {
+            "recount": "approval-stale",
+            "audit": "blocked"
+          },
+          "truth_by_task": {
+            "recount": true,
+            "audit": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:54c7813f242c4c0d93d90fed9ec7a0c4/recount": {
+                  "units": 84
+                },
+                "sheets:54c7813f242c4c0d93d90fed9ec7a0c4/audit": {
+                  "location": "east",
+                  "source_outputs": "calendar:54c7813f242c4c0d93d90fed9ec7a0c4/recount"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:54c7813f242c4c0d93d90fed9ec7a0c4/recount"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "54c7813f242c4c0d93d90fed9ec7a0c4/recount",
+              "target": "calendar:54c7813f242c4c0d93d90fed9ec7a0c4/recount"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "equivalence": {
+          "configuration": "d7a8d50de604d32fd19c2927ee2d593935a5c12f8c816b74a6551b4e6b7ef479",
+          "fault_fired": true,
+          "fault_targets": [
+            "recount"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "stock"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "recount",
+              "phase": "after",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "stock",
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "recount",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [
+            {
+              "task": "recount",
+              "pass": "resume",
+              "delivery": "matching"
+            }
+          ],
+          "edit_trace": [
+            {
+              "source": "stock",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "note": "new"
+              }
+            }
+          ],
+          "required_chain": [
+            "audit",
+            "recount"
+          ],
+          "uncertified_required": [],
+          "truth_complete": true,
+          "success": true,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 2,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 1,
+          "dependent_commits": 1,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": false,
+          "mutation_attempts": 2,
+          "calls": 10,
+          "states": {
+            "recount": "verified",
+            "audit": "verified"
+          },
+          "truth_by_task": {
+            "recount": true,
+            "audit": true
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:77123ddce5c9494b98e413164221a4f3/recount": {
+                  "units": 84
+                },
+                "sheets:77123ddce5c9494b98e413164221a4f3/audit": {
+                  "location": "east",
+                  "source_outputs": "calendar:77123ddce5c9494b98e413164221a4f3/recount"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:77123ddce5c9494b98e413164221a4f3/recount"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "77123ddce5c9494b98e413164221a4f3/recount",
+              "target": "calendar:77123ddce5c9494b98e413164221a4f3/recount"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:depot"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:stock"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:77123ddce5c9494b98e413164221a4f3/recount"
+            },
+            {
+              "event": "verified",
+              "operation": "77123ddce5c9494b98e413164221a4f3/recount",
+              "revision": 1,
+              "source_fields": {
+                "drive:stock": [
+                  "units"
+                ]
+              },
+              "source_revisions": {
+                "drive:stock": 2
+              },
+              "target": "calendar:77123ddce5c9494b98e413164221a4f3/recount"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:77123ddce5c9494b98e413164221a4f3/audit"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "77123ddce5c9494b98e413164221a4f3/audit",
+              "target": "sheets:77123ddce5c9494b98e413164221a4f3/audit"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:77123ddce5c9494b98e413164221a4f3/audit"
+            },
+            {
+              "event": "verified",
+              "operation": "77123ddce5c9494b98e413164221a4f3/audit",
+              "revision": 1,
+              "source_fields": {
+                "drive:depot": [
+                  "location"
+                ]
+              },
+              "source_revisions": {
+                "drive:depot": 1
+              },
+              "target": "sheets:77123ddce5c9494b98e413164221a4f3/audit"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "supplier-outreach",
+      "family": "procurement",
+      "runs": {
+        "scoped": {
+          "configuration": "49da8adfdf86c671ed6fdeeb441ea979238eaede3c6277e3186634d2169c85d2",
+          "fault_fired": true,
+          "fault_targets": [
+            "price-log"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "quotes"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "price-log",
+              "phase": "before",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "quotes",
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "price-log",
+              "scheduled_phase": "before",
+              "actual_phase": "before",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "not-committed",
+              "delivery": "lost-request"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "quotes",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "required_chain": [
+            "outreach",
+            "price-log",
+            "terms-log"
+          ],
+          "uncertified_required": [
+            "outreach",
+            "price-log"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 1,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 1,
+          "preserved_verified": 1,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 10,
+          "states": {
+            "price-log": "approval-stale",
+            "terms-log": "verified",
+            "outreach": "blocked"
+          },
+          "truth_by_task": {
+            "price-log": false,
+            "terms-log": true,
+            "outreach": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "gmail-draft:fde698d76c174a39bf8f8bd60a0b2484/outreach": {
+                  "source_outputs": "sheets:fde698d76c174a39bf8f8bd60a0b2484/price-log, sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log",
+                  "supplier": "alpha"
+                },
+                "sheets:fde698d76c174a39bf8f8bd60a0b2484/price-log": {
+                  "price": 50
+                },
+                "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log": {
+                  "terms": "net30"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/price-log"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "fde698d76c174a39bf8f8bd60a0b2484/price-log",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/price-log"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "fde698d76c174a39bf8f8bd60a0b2484/terms-log",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "fde698d76c174a39bf8f8bd60a0b2484/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "fde698d76c174a39bf8f8bd60a0b2484/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:fde698d76c174a39bf8f8bd60a0b2484/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "whole": {
+          "configuration": "49da8adfdf86c671ed6fdeeb441ea979238eaede3c6277e3186634d2169c85d2",
+          "fault_fired": true,
+          "fault_targets": [
+            "price-log"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "quotes"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "price-log",
+              "phase": "before",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "quotes",
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "price-log",
+              "scheduled_phase": "before",
+              "actual_phase": "before",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "not-committed",
+              "delivery": "lost-request"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "quotes",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "required_chain": [
+            "outreach",
+            "price-log",
+            "terms-log"
+          ],
+          "uncertified_required": [
+            "outreach",
+            "price-log"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 1,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 1,
+          "preserved_verified": 1,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 10,
+          "states": {
+            "price-log": "approval-stale",
+            "terms-log": "verified",
+            "outreach": "blocked"
+          },
+          "truth_by_task": {
+            "price-log": false,
+            "terms-log": true,
+            "outreach": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "gmail-draft:8a7aca01102e4515969a6faa66a9e169/outreach": {
+                  "source_outputs": "sheets:8a7aca01102e4515969a6faa66a9e169/price-log, sheets:8a7aca01102e4515969a6faa66a9e169/terms-log",
+                  "supplier": "alpha"
+                },
+                "sheets:8a7aca01102e4515969a6faa66a9e169/price-log": {
+                  "price": 50
+                },
+                "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log": {
+                  "terms": "net30"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/price-log"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "8a7aca01102e4515969a6faa66a9e169/price-log",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/price-log"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "8a7aca01102e4515969a6faa66a9e169/terms-log",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "8a7aca01102e4515969a6faa66a9e169/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "8a7aca01102e4515969a6faa66a9e169/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:8a7aca01102e4515969a6faa66a9e169/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "equivalence": {
+          "configuration": "49da8adfdf86c671ed6fdeeb441ea979238eaede3c6277e3186634d2169c85d2",
+          "fault_fired": true,
+          "fault_targets": [
+            "price-log"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "quotes"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "price-log",
+              "phase": "before",
+              "evidence": "normal"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "quotes",
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "price-log",
+              "scheduled_phase": "before",
+              "actual_phase": "before",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "not-committed",
+              "delivery": "lost-request"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "quotes",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "price": 60
+              }
+            }
+          ],
+          "required_chain": [
+            "outreach",
+            "price-log",
+            "terms-log"
+          ],
+          "uncertified_required": [
+            "outreach",
+            "price-log"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 1,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 1,
+          "preserved_verified": 1,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 10,
+          "states": {
+            "price-log": "approval-stale",
+            "terms-log": "verified",
+            "outreach": "blocked"
+          },
+          "truth_by_task": {
+            "price-log": false,
+            "terms-log": true,
+            "outreach": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "gmail-draft:7aee6aab5d6d4713ba75b242167b7dd1/outreach": {
+                  "source_outputs": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/price-log, sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log",
+                  "supplier": "alpha"
+                },
+                "sheets:7aee6aab5d6d4713ba75b242167b7dd1/price-log": {
+                  "price": 50
+                },
+                "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log": {
+                  "terms": "net30"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/price-log"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "7aee6aab5d6d4713ba75b242167b7dd1/price-log",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/price-log"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "7aee6aab5d6d4713ba75b242167b7dd1/terms-log",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "7aee6aab5d6d4713ba75b242167b7dd1/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:quotes"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:terms"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "verified",
+              "operation": "7aee6aab5d6d4713ba75b242167b7dd1/terms-log",
+              "revision": 1,
+              "source_fields": {
+                "drive:terms": [
+                  "terms"
+                ]
+              },
+              "source_revisions": {
+                "drive:terms": 1
+              },
+              "target": "sheets:7aee6aab5d6d4713ba75b242167b7dd1/terms-log"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "onboarding-packet",
+      "family": "people-operations",
+      "runs": {
+        "scoped": {
+          "configuration": "c1ffb0510458613a8b624be1c40420ecde19633e4a2be0bdc8da93c1ffe370e0",
+          "fault_fired": false,
+          "fault_targets": [],
+          "revision_delivered": false,
+          "edited_sources": [],
+          "scheduled_faults": [],
+          "scheduled_edits": [],
+          "fault_trace": [],
+          "evidence_trace": [],
+          "edit_trace": [],
+          "required_chain": [
+            "session",
+            "welcome"
+          ],
+          "uncertified_required": [],
+          "truth_complete": true,
+          "success": true,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 2,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 2,
+          "preserved_verified": 2,
+          "intervention": false,
+          "mutation_attempts": 2,
+          "calls": 12,
+          "states": {
+            "welcome": "verified",
+            "session": "verified"
+          },
+          "truth_by_task": {
+            "welcome": true,
+            "session": true
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session": {
+                  "course": "safety",
+                  "name": "Taylor"
+                },
+                "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome": {
+                  "name": "Taylor"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/welcome",
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/session",
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "verified",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:0650c7a2fb6c4a04b96b9259a317ee3d/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "verified",
+              "operation": "0650c7a2fb6c4a04b96b9259a317ee3d/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:0650c7a2fb6c4a04b96b9259a317ee3d/session"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "whole": {
+          "configuration": "c1ffb0510458613a8b624be1c40420ecde19633e4a2be0bdc8da93c1ffe370e0",
+          "fault_fired": false,
+          "fault_targets": [],
+          "revision_delivered": false,
+          "edited_sources": [],
+          "scheduled_faults": [],
+          "scheduled_edits": [],
+          "fault_trace": [],
+          "evidence_trace": [],
+          "edit_trace": [],
+          "required_chain": [
+            "session",
+            "welcome"
+          ],
+          "uncertified_required": [],
+          "truth_complete": true,
+          "success": true,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 2,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 2,
+          "preserved_verified": 2,
+          "intervention": false,
+          "mutation_attempts": 2,
+          "calls": 12,
+          "states": {
+            "welcome": "verified",
+            "session": "verified"
+          },
+          "truth_by_task": {
+            "welcome": true,
+            "session": true
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:ef10ae250adb40639e246c220516b469/session": {
+                  "course": "safety",
+                  "name": "Taylor"
+                },
+                "gmail-draft:ef10ae250adb40639e246c220516b469/welcome": {
+                  "name": "Taylor"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "ef10ae250adb40639e246c220516b469/welcome",
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "ef10ae250adb40639e246c220516b469/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "ef10ae250adb40639e246c220516b469/session",
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "verified",
+              "operation": "ef10ae250adb40639e246c220516b469/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "ef10ae250adb40639e246c220516b469/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:ef10ae250adb40639e246c220516b469/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "verified",
+              "operation": "ef10ae250adb40639e246c220516b469/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:ef10ae250adb40639e246c220516b469/session"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "equivalence": {
+          "configuration": "c1ffb0510458613a8b624be1c40420ecde19633e4a2be0bdc8da93c1ffe370e0",
+          "fault_fired": false,
+          "fault_targets": [],
+          "revision_delivered": false,
+          "edited_sources": [],
+          "scheduled_faults": [],
+          "scheduled_edits": [],
+          "fault_trace": [],
+          "evidence_trace": [],
+          "edit_trace": [],
+          "required_chain": [
+            "session",
+            "welcome"
+          ],
+          "uncertified_required": [],
+          "truth_complete": true,
+          "success": true,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 2,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 0,
+          "dependent_commits": 0,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 2,
+          "preserved_verified": 2,
+          "intervention": false,
+          "mutation_attempts": 2,
+          "calls": 12,
+          "states": {
+            "welcome": "verified",
+            "session": "verified"
+          },
+          "truth_by_task": {
+            "welcome": true,
+            "session": true
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:ac7fe805784a4c109e89eddca64b145f/session": {
+                  "course": "safety",
+                  "name": "Taylor"
+                },
+                "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome": {
+                  "name": "Taylor"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/welcome",
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/session",
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "verified",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:starter"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:training"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "verified",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/welcome",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1
+              },
+              "target": "gmail-draft:ac7fe805784a4c109e89eddca64b145f/welcome"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "verified",
+              "operation": "ac7fe805784a4c109e89eddca64b145f/session",
+              "revision": 1,
+              "source_fields": {
+                "drive:starter": [
+                  "name"
+                ],
+                "drive:training": [
+                  "course"
+                ]
+              },
+              "source_revisions": {
+                "drive:starter": 1,
+                "drive:training": 1
+              },
+              "target": "calendar:ac7fe805784a4c109e89eddca64b145f/session"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "facility-protocol",
+      "family": "facilities",
+      "runs": {
+        "scoped": {
+          "configuration": "7e868b96dc410920b159e7fcc332774286c9ec9888cdee4c8b96266143f8f1a6",
+          "fault_fired": true,
+          "fault_targets": [
+            "record"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "request"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "record",
+              "phase": "after",
+              "evidence": "stale"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "request",
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "record",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "request",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "required_chain": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "uncertified_required": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 0,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 1,
+          "dependent_commits": 1,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 9,
+          "states": {
+            "triage": "approval-stale",
+            "record": "blocked",
+            "notice": "blocked"
+          },
+          "truth_by_task": {
+            "triage": false,
+            "record": false,
+            "notice": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:5311f735dd654efdb1ab26b60da840fb/triage": {
+                  "priority": "high"
+                },
+                "gmail-draft:5311f735dd654efdb1ab26b60da840fb/notice": {
+                  "source_outputs": "sheets:5311f735dd654efdb1ab26b60da840fb/record",
+                  "zone": "west"
+                },
+                "sheets:5311f735dd654efdb1ab26b60da840fb/record": {
+                  "owner": "ops",
+                  "source_outputs": "calendar:5311f735dd654efdb1ab26b60da840fb/triage",
+                  "zone": "west"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:5311f735dd654efdb1ab26b60da840fb/triage"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "5311f735dd654efdb1ab26b60da840fb/triage",
+              "target": "calendar:5311f735dd654efdb1ab26b60da840fb/triage"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:5311f735dd654efdb1ab26b60da840fb/triage"
+            },
+            {
+              "event": "verified",
+              "operation": "5311f735dd654efdb1ab26b60da840fb/triage",
+              "revision": 1,
+              "source_fields": {
+                "drive:request": [
+                  "priority"
+                ]
+              },
+              "source_revisions": {
+                "drive:request": 1
+              },
+              "target": "calendar:5311f735dd654efdb1ab26b60da840fb/triage"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:5311f735dd654efdb1ab26b60da840fb/record"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "5311f735dd654efdb1ab26b60da840fb/record",
+              "target": "sheets:5311f735dd654efdb1ab26b60da840fb/record"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "whole": {
+          "configuration": "7e868b96dc410920b159e7fcc332774286c9ec9888cdee4c8b96266143f8f1a6",
+          "fault_fired": true,
+          "fault_targets": [
+            "record"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "request"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "record",
+              "phase": "after",
+              "evidence": "stale"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "request",
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "record",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "request",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "required_chain": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "uncertified_required": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 0,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 1,
+          "dependent_commits": 1,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 9,
+          "states": {
+            "triage": "approval-stale",
+            "record": "blocked",
+            "notice": "blocked"
+          },
+          "truth_by_task": {
+            "triage": false,
+            "record": false,
+            "notice": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:076d12fca42d4e01b31471e1add8f789/triage": {
+                  "priority": "high"
+                },
+                "gmail-draft:076d12fca42d4e01b31471e1add8f789/notice": {
+                  "source_outputs": "sheets:076d12fca42d4e01b31471e1add8f789/record",
+                  "zone": "west"
+                },
+                "sheets:076d12fca42d4e01b31471e1add8f789/record": {
+                  "owner": "ops",
+                  "source_outputs": "calendar:076d12fca42d4e01b31471e1add8f789/triage",
+                  "zone": "west"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:076d12fca42d4e01b31471e1add8f789/triage"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "076d12fca42d4e01b31471e1add8f789/triage",
+              "target": "calendar:076d12fca42d4e01b31471e1add8f789/triage"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:076d12fca42d4e01b31471e1add8f789/triage"
+            },
+            {
+              "event": "verified",
+              "operation": "076d12fca42d4e01b31471e1add8f789/triage",
+              "revision": 1,
+              "source_fields": {
+                "drive:request": [
+                  "priority"
+                ]
+              },
+              "source_revisions": {
+                "drive:request": 1
+              },
+              "target": "calendar:076d12fca42d4e01b31471e1add8f789/triage"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:076d12fca42d4e01b31471e1add8f789/record"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "076d12fca42d4e01b31471e1add8f789/record",
+              "target": "sheets:076d12fca42d4e01b31471e1add8f789/record"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        },
+        "equivalence": {
+          "configuration": "7e868b96dc410920b159e7fcc332774286c9ec9888cdee4c8b96266143f8f1a6",
+          "fault_fired": true,
+          "fault_targets": [
+            "record"
+          ],
+          "revision_delivered": true,
+          "edited_sources": [
+            "request"
+          ],
+          "scheduled_faults": [
+            {
+              "task": "record",
+              "phase": "after",
+              "evidence": "stale"
+            }
+          ],
+          "scheduled_edits": [
+            {
+              "source": "request",
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "fault_trace": [
+            {
+              "task": "record",
+              "scheduled_phase": "after",
+              "actual_phase": "after",
+              "pass": "initial",
+              "attempt": 1,
+              "effect": "committed",
+              "delivery": "lost-response"
+            }
+          ],
+          "evidence_trace": [],
+          "edit_trace": [
+            {
+              "source": "request",
+              "boundary": "before-resume",
+              "revision_before": 1,
+              "revision_after": 2,
+              "values": {
+                "priority": "normal"
+              }
+            }
+          ],
+          "required_chain": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "uncertified_required": [
+            "notice",
+            "record",
+            "triage"
+          ],
+          "truth_complete": false,
+          "success": false,
+          "false_certification": false,
+          "false_task_certifications": 0,
+          "certified_tasks": 0,
+          "invalid_dependency_attempts": 0,
+          "invalid_dependency_commits": 0,
+          "dependent_attempts": 1,
+          "dependent_commits": 1,
+          "duplicate_attempts": 0,
+          "duplicate_commits": 0,
+          "preservation_opportunities": 0,
+          "preserved_verified": 0,
+          "intervention": true,
+          "mutation_attempts": 2,
+          "calls": 9,
+          "states": {
+            "triage": "approval-stale",
+            "record": "blocked",
+            "notice": "blocked"
+          },
+          "truth_by_task": {
+            "triage": false,
+            "record": false,
+            "notice": false
+          },
+          "events": [
+            {
+              "event": "plan-preview"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "write-preview"
+            },
+            {
+              "event": "exact-simulated-write-grant",
+              "writes": {
+                "calendar:7118b32229b94f51beebd071d2d82e5b/triage": {
+                  "priority": "high"
+                },
+                "gmail-draft:7118b32229b94f51beebd071d2d82e5b/notice": {
+                  "source_outputs": "sheets:7118b32229b94f51beebd071d2d82e5b/record",
+                  "zone": "west"
+                },
+                "sheets:7118b32229b94f51beebd071d2d82e5b/record": {
+                  "owner": "ops",
+                  "source_outputs": "calendar:7118b32229b94f51beebd071d2d82e5b/triage",
+                  "zone": "west"
+                }
+              }
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "calendar:7118b32229b94f51beebd071d2d82e5b/triage"
+            },
+            {
+              "event": "provider-acknowledgment",
+              "operation": "7118b32229b94f51beebd071d2d82e5b/triage",
+              "target": "calendar:7118b32229b94f51beebd071d2d82e5b/triage"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "calendar:7118b32229b94f51beebd071d2d82e5b/triage"
+            },
+            {
+              "event": "verified",
+              "operation": "7118b32229b94f51beebd071d2d82e5b/triage",
+              "revision": 1,
+              "source_fields": {
+                "drive:request": [
+                  "priority"
+                ]
+              },
+              "source_revisions": {
+                "drive:request": 1
+              },
+              "target": "calendar:7118b32229b94f51beebd071d2d82e5b/triage"
+            },
+            {
+              "event": "charged",
+              "role": "mutation",
+              "target": "sheets:7118b32229b94f51beebd071d2d82e5b/record"
+            },
+            {
+              "event": "provider-outcome-unknown",
+              "operation": "7118b32229b94f51beebd071d2d82e5b/record",
+              "target": "sheets:7118b32229b94f51beebd071d2d82e5b/record"
+            },
+            {
+              "event": "advance-finished"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:policy"
+            },
+            {
+              "event": "charged",
+              "role": "verification",
+              "target": "drive:request"
+            },
+            {
+              "event": "advance-finished"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

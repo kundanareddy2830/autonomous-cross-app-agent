@@ -1,0 +1,45 @@
+"""Public synthetic diagnostics. These cases are not the reviewer roster."""
+
+from .product_fixture import Fixture
+
+
+def synthetic_fixtures() -> list[Fixture]:
+    return [Fixture.model_validate(data) for data in (
+        dict(name="stock-audit", family="inventory", goal="Audit stock and schedule a recount.", budget=22,
+             sources={"stock": {"units": 84, "note": "old"}, "depot": {"location": "east"}},
+             tasks=[{"id": "recount", "app": "calendar", "scopes": {"stock": ["units"]}},
+                    {"id": "audit", "app": "sheets", "scopes": {"depot": ["location"]}, "needs": ["recount"]}],
+             permits=["sheets", "calendar"], criteria={"recount": {"fields": {"units": 84}},
+                 "audit": {"fields": {"location": "east"}, "requires": ["recount"]}},
+             goal_tasks=["audit"], faults=[{"task": "recount", "phase": "after"}],
+             edits=[{"source": "stock", "values": {"note": "new"}}]),
+        dict(name="supplier-outreach", family="procurement", goal="Prepare outreach from approved supplier quotes.",
+             budget=24, sources={"quotes": {"price": 50, "supplier": "alpha"}, "terms": {"terms": "net30"}},
+             tasks=[{"id": "price-log", "app": "sheets", "scopes": {"quotes": ["price"]}},
+                    {"id": "terms-log", "app": "sheets", "scopes": {"terms": ["terms"]}},
+                    {"id": "outreach", "app": "gmail-draft", "scopes": {"quotes": ["supplier"]},
+                     "needs": ["price-log", "terms-log"]}],
+             permits=["sheets", "gmail-draft"],
+             criteria={"price-log": {"fields": {"price": 50}}, "terms-log": {"fields": {"terms": "net30"}},
+                 "outreach": {"fields": {"supplier": "alpha"}, "requires": ["price-log", "terms-log"]}},
+             goal_tasks=["outreach"], faults=[{"task": "price-log", "phase": "before"}],
+             edits=[{"source": "quotes", "values": {"price": 60}}]),
+        dict(name="onboarding-packet", family="people-operations", goal="Prepare two independent onboarding outputs.",
+             budget=20, sources={"starter": {"name": "Taylor"}, "training": {"course": "safety"}},
+             tasks=[{"id": "welcome", "app": "gmail-draft", "scopes": {"starter": ["name"]}},
+                    {"id": "session", "app": "calendar", "scopes": {"starter": ["name"], "training": ["course"]}}],
+             permits=["gmail-draft", "calendar"], criteria={"welcome": {"fields": {"name": "Taylor"}},
+                 "session": {"fields": {"name": "Taylor", "course": "safety"}}},
+             goal_tasks=["welcome", "session"]),
+        dict(name="facility-protocol", family="facilities", goal="Record the west-wing maintenance authorization.",
+             budget=20, sources={"request": {"zone": "west", "priority": "high"}, "policy": {"owner": "ops"}},
+             tasks=[{"id": "triage", "app": "calendar", "scopes": {"request": ["priority"]}},
+                    {"id": "record", "app": "sheets", "scopes": {"request": ["zone"], "policy": ["owner"]},
+                     "needs": ["triage"]},
+                    {"id": "notice", "app": "gmail-draft", "scopes": {"request": ["zone"]}, "needs": ["record"]}],
+             permits=["calendar", "sheets", "gmail-draft"], criteria={"triage": {"fields": {"priority": "high"}},
+                 "record": {"fields": {"zone": "west", "owner": "ops"}, "requires": ["triage"]},
+                 "notice": {"fields": {"zone": "west"}, "requires": ["record"]}},
+             goal_tasks=["notice"], faults=[{"task": "record", "phase": "after", "evidence": "stale"}],
+             edits=[{"source": "request", "values": {"priority": "normal"}}]),
+    )]
