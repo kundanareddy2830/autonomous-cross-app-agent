@@ -25,6 +25,7 @@ class State:
     decisions: int
     used: frozenset[str] = frozenset()
     applied: frozenset[str] = frozenset()
+    correlations: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,10 @@ def rejection(action: Action, state: State) -> str | None:
         return "missing verified prerequisites"
     if action.mutation and action.effect in (state.unresolved | state.applied):
         return "unresolved effect"
+    if action.mutation and any(
+        action.effect in group and state.unresolved.intersection(group) for group in state.correlations
+    ):
+        return "correlated unresolved effect"
     if action.observes and not action.observes & state.unresolved:
         return "no unresolved intent in observation scope"
     return None

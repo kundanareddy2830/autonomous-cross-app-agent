@@ -159,3 +159,7 @@ The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is 
 ## Module 20 experimental PPAE v3
 
 The separate simulator prototype adds conservative contingency search, uniform reservation accounting, and scoped trusted observations. The development reports record a completion loss relative to the optimistic selector and one successful case with lower call cost. See [the design](PPAE_V3_CONTINGENCY_DESIGN.md) and [development results](PPAE_V3_DEVELOPMENT.md). Independent review is pending.
+
+### Independent implementation review follow-up
+
+The simulator journal now requires bound semantic findings for certification and charges interrupted verification durably. The unchanged development roster still produced 7/19 v3 completions versus 8/19 optimistic completions. The [case audit and redesign recommendation](PPAE_V3_REVIEW.md) preserve the original report and raw results. PR #18 remains in draft.
