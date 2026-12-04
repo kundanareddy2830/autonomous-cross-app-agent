@@ -10,6 +10,7 @@ from backend.llm.planning_model import PlannerModel
 
 from .local import LocalWorkspace
 from .plans import catalog_proposer
+from .planner_config import hosted_planner
 from .runtime import Runtime
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -41,6 +42,9 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> N
             if path in STATIC:
                 name, mime = STATIC[path]
                 self.reply(200, mime, (FRONTEND / name).read_bytes())
+            elif path == "/api/capabilities":
+                self.result({"execution": "simulated", "google_connected": False,
+                             "planning": "configured-model" if model is not None else "offline"})
             elif path.startswith("/api/run/"):
                 try:
                     self.result(runtime.get(path.removeprefix("/api/run/")))
@@ -86,5 +90,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("results/product-local"))
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--allow-hosted-planner", action="store_true")
+    parser.add_argument("--hosted-request-limit", type=int)
     options = parser.parse_args()
-    serve(options.data, options.port)
+    try:
+        model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
+    except ValueError as exc:
+        parser.error(str(exc))
+    serve(options.data, options.port, model=model)

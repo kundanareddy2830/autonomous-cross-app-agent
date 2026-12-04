@@ -179,3 +179,7 @@ Version 2 replaces the quarterly-only evaluation schema with declarative source 
 ### Product evaluation scoring correction
 
 The [v3 freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) requires certified evidence throughout the goal dependency chain and compares actual paired timing, effects and delivery. The four public synthetic families remain separate from all previous and future independent cohorts.
+
+### Reviewer custody handoff and integration preflight
+
+The [independent reviewer handoff](PRODUCT_REVIEWER_HANDOFF.md) identifies the exact reviewed package and how to seal an unseen roster without exposing it to the implementation team. A separate product branch tests read-only Google transport, hosted planner opt-in and UI connection status. See the [Google OAuth checklist](GOOGLE_OAUTH_CHECKLIST.md). No consent or authorization record was created.
