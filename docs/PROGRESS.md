@@ -155,3 +155,7 @@ PR #14 merged normally at `ebd2d121adb695b416db985f8711ccee8ce2c941`. Local main
 The read-only command `python -m experiments.heldout_evaluation` verified all 40 workflows in manifest v1.0. The frozen SHA-256 is `83059f909a12455b3f9834bbbf910728fdf12bc51f27943c769bd58667f7d74b`.
 
 The launcher covers the P1-v1 and B5-v1 primary pair. Its authorization file is a trusted operator attestation and does not authenticate the approving identity. Interrupted attempts with incomplete records have unknown effects. The frozen roster supports descriptive comparisons. No authorization file was created, no held-out workflow ran, and no held-out performance results exist. Separate explicit authorization is required before execution.
+
+## Module 20 experimental PPAE v3
+
+The separate simulator prototype adds conservative contingency search, uniform reservation accounting, and scoped trusted observations. The development reports record a completion loss relative to the optimistic selector and one successful case with lower call cost. See [the design](PPAE_V3_CONTINGENCY_DESIGN.md) and [development results](PPAE_V3_DEVELOPMENT.md). Independent review is pending.
