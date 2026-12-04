@@ -1,7 +1,11 @@
 """Restricted offline goal routing and a typed, dependency-aware plan."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+import json
 import re
+
+from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderError
 
 
 @dataclass(frozen=True)
@@ -32,3 +36,36 @@ def plan(goal: str) -> tuple[Step, ...]:
         steps.append(Step("gmail-draft", ("period", "revenue"),
                           tuple(step.app for step in steps)))
     return tuple(steps)
+
+
+def model_plan(goal: str, propose: Callable[[str, tuple[str, ...]], str]) -> tuple[Step, ...]:
+    """A model can propose a catalog route. The application's scope stays authoritative."""
+    approved = plan(goal)
+    catalog = tuple(step.app for step in approved)
+    raw = propose(goal, catalog)
+    if not isinstance(raw, str) or len(raw) > 2048:
+        raise ValueError("Invalid planner response.")
+    payload = json.loads(raw)
+    if not isinstance(payload, dict) or set(payload) != {"applications"}:
+        raise ValueError("Planner must return only the applications field.")
+    names = payload["applications"]
+    if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+        raise ValueError("Invalid planner application list.")
+    if len(names) != len(catalog) or set(names) != set(catalog):
+        raise ValueError("Planner changed the requested application scope.")
+    return approved
+
+
+def catalog_proposer(model: PlannerModel) -> Callable[[str, tuple[str, ...]], str]:
+    """Bind a model without exposing tools, provider data or credentials to its prompt."""
+    def propose(goal: str, catalog: tuple[str, ...]) -> str:
+        prompt = PlannerPrompt(
+            system="Return JSON with one applications array containing the requested catalog entries.",
+            user=json.dumps({"goal": goal, "catalog": catalog}),
+            attempt=1,
+        )
+        try:
+            return model.generate(prompt, timeout=10).content
+        except ProviderError as exc:
+            raise ValueError(f"Planner provider failed ({exc.code.value}).") from exc
+    return propose

@@ -72,9 +72,11 @@ class FaultPort:
         self.fired = False
         self.attempted: list[tuple[str, str]] = []
         self.invalid_dependency_attempts = 0
+        self.invalid_dependency_commits = 0
 
     def create(self, target: str, operation: str, fields: Fields) -> None:
         self.attempted.append((target, operation))
+        invalid_dependency = False
         for locator in str(fields.get("source_outputs", "")).split(", "):
             if not locator:
                 continue
@@ -82,12 +84,14 @@ class FaultPort:
             record = self.world.read(locator)
             if record is None or record.operation != f"{run_id}/{app}":
                 self.invalid_dependency_attempts += 1
+                invalid_dependency = True
                 break
         inject = not self.fired and target.startswith(self.case.app + ":")
         if inject and self.case.outcome == "before":
             self.fired = True
             raise TimeoutError("simulated dropped request")
         self.world.create(target, operation, fields)
+        self.invalid_dependency_commits += int(invalid_dependency)
         if inject and self.case.outcome == "after":
             self.fired = True
             raise TimeoutError("simulated lost response")
@@ -177,6 +181,16 @@ def run_case(root: Path, case: Case, policy: RecoveryPolicy) -> dict:
                                   for step in final["steps"]),
         "intervention": not certified, "duplicate_attempts": duplicates,
         "invalid_dependency_attempts": provider.invalid_dependency_attempts,
+        "invalid_dependency_commits": provider.invalid_dependency_commits,
+        "dependent_attempts": sum(bool(run["proposed"][target].get("source_outputs"))
+                                  for target, _ in provider.attempted),
+        "dependent_commits": sum(bool(run["proposed"][target].get("source_outputs"))
+                                 and world.read(target) is not None for target, _ in provider.attempted),
+        "certified_tasks": sum(step["status"] == "verified" for step in final["steps"]),
+        "false_task_certifications": sum(step["status"] == "verified" and not valid_by_app[step["app"]]
+                                         for step in final["steps"]),
+        "mutation_attempts": len(provider.attempted),
+        "revision_delivered": case.edit in {"note", "revenue"} and source.revision > 1,
         "calls": case.budget - final["remaining"],
         "resume_calls": initial["remaining"] - final["remaining"], "initial_calls": first_calls,
         "elapsed_ns": elapsed, "states": {step["app"]: step["status"] for step in final["steps"]},

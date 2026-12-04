@@ -1,6 +1,6 @@
 """Single-owner durable product execution and independent simulator read-back."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import asdict
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
-from .plans import plan
+from .plans import model_plan, plan
 from .provider import LOCAL_ACCOUNT, Provider
 from .recovery import RecoveryPolicy
 
@@ -19,10 +19,12 @@ def encode(data: object) -> str:
 
 class Runtime:
     def __init__(self, path: Path, provider: Provider, *,
-                 policy: RecoveryPolicy = RecoveryPolicy()) -> None:
+                 policy: RecoveryPolicy = RecoveryPolicy(),
+                 propose: Callable[[str, tuple[str, ...]], str] | None = None) -> None:
         self.path = path
         self.provider = provider
         self.policy = policy
+        self.propose = propose
         with self._db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
@@ -45,11 +47,13 @@ class Runtime:
     def preview(self, goal: str, *, budget: int = 40) -> dict:
         if not 1 <= budget <= 100:
             raise ValueError("Tool-call budget must be between 1 and 100.")
+        steps = plan(goal) if self.propose is None else model_plan(goal, self.propose)
         run_id = uuid4().hex
         run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": budget, "approved": None,
                "policy": asdict(self.policy), "account_id": self.provider.account_id,
+               "planner": "offline-catalog" if self.propose is None else "model-catalog",
                "steps": [dict(asdict(step), target=f"{step.app}:{run_id}", status="pending")
-                         for step in plan(goal)]}
+                         for step in steps]}
         self._save(run, "plan-preview")
         source = self._read(run, "drive:quarterly")
         if source is None or source.target != "drive:quarterly":
@@ -114,6 +118,8 @@ class Runtime:
 
     def advance(self, run_id: str, *, interrupt: bool = False) -> dict:
         run = self._load(run_id)
+        if self.provider.mode != "simulated":
+            raise PermissionError("Live execution is not enabled in this product checkpoint.")
         if run["approved"] is None:
             raise ValueError("Review and approve the exact simulated writes first.")
         if run["remaining"] < 1:

@@ -167,3 +167,7 @@ The provider port now separates durable acknowledgments from operation markers a
 ### Product recovery protocol review
 
 The [protocol proposal](PRODUCT_RECOVERY_PROTOCOL_PROPOSAL.md) defines account-bound operation contracts and separates content, attribution and dependent authorization. Marker sensitivity includes an indistinguishable copied marker that exposes the limits of both matched evidence rules. The mock UI now shows human-readable run status and evidence. The protocol remains open for independent review.
+
+### Product evaluation freeze candidate
+
+The [freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) pins the proposed operation contracts, matched comparator settings, safety rules, scoring and execution gate. The launcher was exercised on synthetic fixtures only. Mock Google mappings and a structured planner boundary advance the application separately. Review and separate execution authorization remain outstanding.

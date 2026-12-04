@@ -40,16 +40,16 @@ function render(record) {
   element("run").hidden = false;
   element("budget").textContent = `${record.remaining} calls remaining`;
   const verified = record.steps.filter((step) => step.status === "verified").length;
-  element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified`;
+  element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified · ${record.planner === "model-catalog" ? "Model-assisted route" : "Offline route"}`;
   element("steps").replaceChildren(...record.steps.map((step) => {
-    const dependencies = step.needs.length ? ` � Depends on ${step.needs.join(", ")}` : "";
+    const dependencies = step.needs.length ? ` ï¿½ Depends on ${step.needs.join(", ")}` : "";
     return line(step.app, (statuses[step.status] || step.status) + dependencies, step.status);
   }));
   element("writes").textContent = JSON.stringify(record.proposed, null, 2);
   element("events").replaceChildren(...record.events.map((event) => line(
     eventNames[event.event] || event.event,
     [event.role, event.target, event.revision !== undefined ? `revision ${event.revision}` : ""]
-      .filter(Boolean).join(" � "),
+      .filter(Boolean).join(" ï¿½ "),
     event.event,
   )));
   element("approve").hidden = Boolean(record.approved);

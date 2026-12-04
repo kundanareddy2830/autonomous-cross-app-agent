@@ -6,7 +6,10 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from backend.llm.planning_model import PlannerModel
+
 from .local import LocalWorkspace
+from .plans import catalog_proposer
 from .runtime import Runtime
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -14,9 +17,10 @@ STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "tex
           "/product.css": ("product.css", "text/css")}
 
 
-def serve(directory: Path, port: int) -> None:
+def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> None:
     directory.mkdir(parents=True, exist_ok=True)
-    runtime = Runtime(directory / "product.sqlite", LocalWorkspace(directory / "provider.sqlite"))
+    runtime = Runtime(directory / "product.sqlite", LocalWorkspace(directory / "provider.sqlite"),
+                      propose=catalog_proposer(model) if model is not None else None)
     origin = f"http://127.0.0.1:{port}"
 
     class Handler(BaseHTTPRequestHandler):
