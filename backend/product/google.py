@@ -6,6 +6,7 @@ opens a connection or obtains credentials on its own.
 
 from dataclasses import dataclass
 import json
+import re
 from typing import Protocol
 from urllib.parse import quote
 
@@ -25,6 +26,15 @@ class WorkspaceResources:
     spreadsheet_id: str
     owned_range: str
     calendar_id: str
+
+    def __post_init__(self) -> None:
+        if not all(value and value == value.strip() for value in (
+            self.account_id, self.report_id, self.spreadsheet_id, self.calendar_id,
+        )) or self.calendar_id.casefold() == "primary":
+            raise ValueError("Use explicit account-bound resource identifiers")
+        cells = re.fullmatch(r"[^!]+!([A-Y])([1-9][0-9]*):([B-Z])([1-9][0-9]*)", self.owned_range)
+        if not cells or ord(cells[3]) != ord(cells[1]) + 1 or cells[2] != cells[4]:
+            raise ValueError("The owned range must identify exactly two adjacent cells on one row")
 
 
 class GoogleWorkspace:

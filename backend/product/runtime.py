@@ -45,24 +45,32 @@ class Runtime:
                        (run["id"], encode({"event": event, **detail})))
 
     def preview(self, goal: str, *, budget: int = 40) -> dict:
+        steps = plan(goal) if self.propose is None else model_plan(goal, self.propose)
+        return self.preview_workflow(
+            goal, [dict(asdict(step), id=step.app, sources={"drive:quarterly": list(step.fields)})
+                   for step in steps], budget=budget,
+            planner="offline-catalog" if self.propose is None else "model-catalog",
+        )
+
+    def preview_workflow(self, goal: str, steps: list[dict], *, budget: int, planner: str) -> dict:
+        """Accept application-validated plans, never caller JSON from the HTTP surface."""
         if not 1 <= budget <= 100:
             raise ValueError("Tool-call budget must be between 1 and 100.")
-        steps = plan(goal) if self.propose is None else model_plan(goal, self.propose)
         run_id = uuid4().hex
         run = {"id": run_id, "goal": goal, "mode": self.provider.mode, "remaining": budget, "approved": None,
-               "policy": asdict(self.policy), "account_id": self.provider.account_id,
-               "planner": "offline-catalog" if self.propose is None else "model-catalog",
-               "steps": [dict(asdict(step), target=f"{step.app}:{run_id}", status="pending")
+               "policy": asdict(self.policy), "account_id": self.provider.account_id, "planner": planner,
+               "steps": [dict(step, target=f"{step['app']}:{run_id}" +
+                              (f"/{step['id']}" if planner == "validated-fixture" else ""), status="pending")
                          for step in steps]}
         self._save(run, "plan-preview")
-        source = self._read(run, "drive:quarterly")
-        if source is None or source.target != "drive:quarterly":
-            raise ValueError("The configured sample report is unavailable.")
-        targets = {step["app"]: step["target"] for step in run["steps"]}
+        sources = self._read_sources(run)
+        if any(source is None for source in sources.values()):
+            raise ValueError("A configured source is unavailable.")
+        targets = {step["id"]: step["target"] for step in run["steps"]}
         run["proposed"] = {step["target"]: self._payload(
-            step, source.fields, [targets[name] for name in step["needs"]]
+            step, sources, [targets[name] for name in step["needs"]]
         ) for step in run["steps"]}
-        run["source_revision"] = source.revision
+        run["source_revisions"] = {key: source.revision for key, source in sources.items()}
         self._save(run, "write-preview")
         return self.get(run_id)
 
@@ -100,8 +108,17 @@ class Runtime:
         return observed
 
     @staticmethod
-    def _payload(step: dict, source: dict, dependencies: list[str]) -> dict:
-        data = {field: source[field] for field in step["fields"]}
+    def _scopes(step: dict) -> dict:
+        return step.get("sources", {"drive:quarterly": step["fields"]})
+
+    def _read_sources(self, run: dict) -> dict:
+        targets = sorted({target for step in run["steps"] for target in self._scopes(step)})
+        return {target: self._read(run, target) if run["remaining"] else None for target in targets}
+
+    @classmethod
+    def _payload(cls, step: dict, sources: dict, dependencies: list[str]) -> dict:
+        data = {field: sources[target].fields[field]
+                for target, fields in cls._scopes(step).items() for field in fields}
         if dependencies:
             data["source_outputs"] = ", ".join(dependencies)
         return data
@@ -124,18 +141,23 @@ class Runtime:
             raise ValueError("Review and approve the exact simulated writes first.")
         if run["remaining"] < 1:
             raise ValueError("Tool-call budget exhausted.")
-        source = self._read(run, "drive:quarterly")
-        if source is None or source.target != "drive:quarterly":
-            raise ValueError("The source report cannot be verified.")
+        sources = self._read_sources(run)
+        original = run.get("source_revisions", {"drive:quarterly": run.get("source_revision")})
         verified: dict[str, str] = {}
         for step in run["steps"]:
             target = step["target"]
-            operation = f'{run["id"]}/{step["app"]}'
+            task_id = step.get("id", step["app"])
+            operation = f'{run["id"]}/{task_id}'
+            scopes = self._scopes(step)
             if not all(name in verified for name in step["needs"]):
                 step["status"] = "blocked"
                 continue
-            expected = self._payload(step, source.fields, [verified[name] for name in step["needs"]])
-            revision_changed = source.revision != run.get("source_revision", source.revision)
+            if any(sources[key] is None or not set(fields) <= sources[key].fields.keys()
+                   for key, fields in scopes.items()):
+                step["status"] = "source-unverified"
+                continue
+            expected = self._payload(step, sources, [verified[name] for name in step["needs"]])
+            revision_changed = any(sources[key].revision != original.get(key) for key in scopes)
             if expected != run["approved"][target] or (revision_changed and not self.policy.field_scoped):
                 step["status"] = "approval-stale"
                 continue
@@ -168,9 +190,9 @@ class Runtime:
                                     account_id=run.get("account_id", LOCAL_ACCOUNT)):
                 assert observed is not None
                 step["status"] = "verified"
-                verified[step["app"]] = target
+                verified[task_id] = target
                 self._save(run, "verified", target=target, revision=observed.revision, operation=operation,
-                           source_revision=source.revision, source_fields=step["fields"])
+                           source_revisions={key: sources[key].revision for key in scopes}, source_fields=scopes)
             else:
                 step["status"] = "uncertain"
                 self._save(run, "needs-intervention", target=target, operation=operation)

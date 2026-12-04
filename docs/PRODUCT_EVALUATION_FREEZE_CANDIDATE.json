@@ -5,15 +5,18 @@
   },
   "files": {
     "backend/llm/planning_model.py": "2787f8d1119b3152d05d2e673f09b83a11cb211580ff81c96cd3489ee4e0cf6e",
-    "backend/product/google.py": "eee3459e53488cce6ae03735f383c13e0b76d7daa48f8c0b6c836977111bf104",
+    "backend/product/google.py": "1c2a17fa97797aca1d7ebf1737b63c385fb7cccfcfa60c1f026a1c784d458b86",
     "backend/product/local.py": "6ceb2990589fa04396e3c49762470f7897c8a29252e12e16aaf1499b9c6b250c",
     "backend/product/plans.py": "b216e65236c50c6b1a6787a9c1a61332de13bc9e32bef31ffe2161cdde949f25",
     "backend/product/provider.py": "7d4ce614f5471d8a32685f8b9e975033458cc6fdb0df24243a63fbaaa23d917e",
     "backend/product/recovery.py": "684fdd69f591c60e3b59a56e772bf95bf18eaf086d5aa1bf66bfa63bda9bee20",
-    "backend/product/runtime.py": "50f2932257fe9d38f800ea2d4b109452fcc6b8302a6328afe40f8d4d8fa8552d",
-    "docs/PRODUCT_EVALUATION_FREEZE_CANDIDATE.md": "cca010fe9f1da423965be99a5301ced2f80d36a1b9ad75e694c1d725aff3f08b",
+    "backend/product/runtime.py": "7e1a0a7709360a44dd7f025bc926527d18d8d181229a38ead2955bdaca256ef8",
+    "docs/PRODUCT_EVALUATION_FREEZE_CANDIDATE.md": "8766421c9e4463a8cf9ff9e3e6d8327f3ffa558d36cd6e15ca48d41ea3d9507e",
     "docs/PRODUCT_RECOVERY_PROTOCOL_PROPOSAL.md": "ed4fe37528d7e30a82442c17bb47c435606784e494c105af8771ae007422ff34",
-    "experiments/product_independent_evaluation.py": "b01e4235d4e0e7113ec4f5e5172bf12174768307513ed69550c1ad217bee673c",
+    "experiments/product_fixture.py": "bbfdb9fd09ba476b9f11e25b6d66b521ae020ef32dbc8fdd54276e942102c94d",
+    "experiments/product_fixture_diagnostics.py": "f0e245f409066fe9ec5024e46ab428823da98798f990d6658c22ca41c19e8a76",
+    "experiments/product_fixture_runner.py": "1a2461eb10aed0b20c1d3f998d0bbc51fedb743e7b6fbe7b9294a2212a8eb6cf",
+    "experiments/product_independent_evaluation.py": "aa7aa6e3ad86e318b170554ac2c5937eac7da2658aac362756145a2eb975e383",
     "experiments/product_recovery_development.py": "dff850b74099fff2677f643bb99a031401a0da1e54d18e2fe8b127a7f737cb55",
     "requirements.lock": "4c3cee9af099128b54f2e74b23d4d67cbba8b7ceeec41884fa4fe26112c5dd30"
   },
@@ -32,5 +35,5 @@
     }
   },
   "python": "3.13.2",
-  "version": "product-recovery-candidate-v1"
+  "version": "product-recovery-candidate-v2"
 }

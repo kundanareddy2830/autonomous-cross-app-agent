@@ -7,6 +7,7 @@ const statuses = {
   uncertain: "Outcome unresolved",
   blocked: "Waiting for verified dependencies",
   "approval-stale": "Source changed since approval",
+  "source-unverified": "Source evidence unavailable",
   "budget-blocked": "Insufficient call budget",
 };
 
@@ -43,7 +44,9 @@ function render(record) {
   element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified · ${record.planner === "model-catalog" ? "Model-assisted route" : "Offline route"}`;
   element("steps").replaceChildren(...record.steps.map((step) => {
     const dependencies = step.needs.length ? ` ï¿½ Depends on ${step.needs.join(", ")}` : "";
-    return line(step.app, (statuses[step.status] || step.status) + dependencies, step.status);
+    const fields = Object.values(step.sources || {}).flat();
+    const requiredFields = fields.length ? ` · Checks ${fields.join(", ")}` : "";
+    return line(step.app, (statuses[step.status] || step.status) + dependencies + requiredFields, step.status);
   }));
   element("writes").textContent = JSON.stringify(record.proposed, null, 2);
   element("events").replaceChildren(...record.events.map((event) => line(

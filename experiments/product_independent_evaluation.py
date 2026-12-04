@@ -13,7 +13,9 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from backend.product.recovery import RecoveryPolicy
-from experiments.product_recovery_development import CALENDAR, Case, run_case
+from experiments.product_fixture import Fixture
+from experiments.product_fixture_diagnostics import synthetic_fixtures
+from experiments.product_fixture_runner import run_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "docs" / "PRODUCT_EVALUATION_FREEZE_CANDIDATE.json"
@@ -33,7 +35,7 @@ def text_fingerprint(path: Path) -> str:
 
 def verify_package() -> str:
     package = json.loads(PACKAGE.read_text(encoding="utf-8"))
-    if package["version"] != "product-recovery-candidate-v1":
+    if package["version"] != "product-recovery-candidate-v2":
         raise ValueError("Unexpected package version")
     if package["policies"] != {name: asdict(policy) for name, policy in ARMS.items()}:
         raise ValueError("Comparator configuration differs from the package")
@@ -52,7 +54,7 @@ def score(rows: list[dict]) -> dict:
                         duplicate_attempts=0, preserved=0, preservation_opportunities=0,
                         interventions=0, calls=0, certified_tasks=0, false_task_certifications=0,
                         dependent_attempts=0, dependent_commits=0, invalid_dependency_commits=0,
-                        mutation_attempts=0) for arm in ARMS}
+                        mutation_attempts=0, duplicate_commits=0) for arm in ARMS}
     if len({row["id"] for row in rows}) != len(rows):
         raise ValueError("Duplicate scoring case")
     completed = dict(cells)
@@ -72,12 +74,17 @@ def score(rows: list[dict]) -> dict:
             totals["interventions"] += result["intervention"]
             totals["calls"] += result["calls"]
             for field in ("certified_tasks", "false_task_certifications", "dependent_attempts",
-                          "dependent_commits", "invalid_dependency_commits", "mutation_attempts"):
+                          "dependent_commits", "invalid_dependency_commits", "mutation_attempts", "duplicate_commits"):
                 totals[field] += result[field]
         scoped, whole = runs["scoped"], runs["whole"]
         if scoped is None or whole is None:
             dispositions[row["id"]] = "missing-infrastructure-run"
             continue
+        if scoped["configuration"] != whole["configuration"] or (
+            runs["equivalence"] is not None
+            and runs["equivalence"]["configuration"] != scoped["configuration"]
+        ):
+            raise ValueError("Matched configuration fingerprint differs")
         a, b = scoped["success"], whole["success"]
         cell = "both" if a and b else "scoped_only" if a else "whole_only" if b else "neither"
         completed[cell] += 1
@@ -86,11 +93,11 @@ def score(rows: list[dict]) -> dict:
             for field in ("success", "calls", "false_certification", "invalid_dependency_attempts", "states")
         ):
             equivalent += 1
-        if scoped["fault_fired"] != whole["fault_fired"]:
+        if scoped["fault_targets"] != whole["fault_targets"]:
             dispositions[row["id"]] = "asymmetric-fault"
         elif not scoped["fault_fired"]:
             dispositions[row["id"]] = "matched-no-exposure"
-        elif scoped["revision_delivered"] != whole["revision_delivered"]:
+        elif scoped["edited_sources"] != whole["edited_sources"]:
             dispositions[row["id"]] = "asymmetric-revision"
         elif not scoped["revision_delivered"]:
             dispositions[row["id"]] = "non-primary-control"
@@ -105,17 +112,17 @@ def score(rows: list[dict]) -> dict:
             "all_completed_cells": completed, "safety": safety, "equivalence_discrepancies": equivalent}
 
 
-def evaluate(fixtures: list[tuple[str, Case]], output: Path) -> dict:
+def evaluate(fixtures: list[Fixture], output: Path) -> dict:
     """Sequential execution with a fresh state per arm. An interruption leaves prior case journals."""
     output.mkdir(exist_ok=False)
     rows = []
-    for family, case in fixtures:
-        row = {"id": case.name, "family": family, "edit": case.edit, "runs": {}}
+    for case in fixtures:
+        row = {"id": case.name, "family": case.family, "runs": {}}
         case_dir = output / case.name
         case_dir.mkdir()
         for arm, policy in ARMS.items():
             try:
-                result = run_case(case_dir / arm, case, policy)
+                result = run_fixture(case_dir / arm, case, policy)
             except (OSError, sqlite3.OperationalError) as exc:
                 result = None
                 (case_dir / f"{arm}-infrastructure.txt").write_text(type(exc).__name__, encoding="utf-8")
@@ -128,7 +135,7 @@ def evaluate(fixtures: list[tuple[str, Case]], output: Path) -> dict:
 
 
 def authorized_fixtures(manifest: Path, record: Path, output: Path, package_sha: str,
-                        expected_record_sha: str) -> list[tuple[str, Case]]:
+                        expected_record_sha: str) -> list[Fixture]:
     # Do not read or hash the unseen manifest until the separately supplied
     # authorization record, code revision, destination and package are checked.
     approval_bytes = record.read_bytes()
@@ -159,24 +166,20 @@ def authorized_fixtures(manifest: Path, record: Path, output: Path, package_sha:
     if sha256(manifest_bytes).hexdigest() != approval.get("manifest_sha256"):
         raise PermissionError("Sealed reviewer manifest fingerprint mismatch")
     loaded = json.loads(manifest_bytes)
-    if loaded["schema"] != "reviewer-product-cases-v1":
+    return parse_roster(loaded)
+
+
+def parse_roster(loaded: dict) -> list[Fixture]:
+    if not isinstance(loaded, dict) or set(loaded) != {"schema", "cases"}:
+        raise ValueError("Invalid sealed roster envelope")
+    if loaded["schema"] != "reviewer-product-cases-v2":
         raise ValueError("Invalid sealed roster schema")
-    fixtures = []
-    names = set()
-    for item in loaded["cases"]:
-        case = Case(**item["case"])
-        family = item["family"]
-        if (not isinstance(family, str) or not family or not re.fullmatch(r"[a-z0-9-]{1,50}", case.name)
-                or case.name in names or type(case.budget) is not int or not 5 <= case.budget <= 40
-                or case.app not in {"calendar", "sheets", "gmail-draft"}
-                or case.outcome not in {"none", "before", "after"}
-                or case.edit not in {"", "note", "revenue", "replacement", "output"}
-                or case.read not in {"current", "unmarked", "wrong", "unavailable", "known-stale",
-                                     "wrong-account", "copied", "copy-detected"}):
-            raise ValueError("Invalid or duplicate reviewer assignment")
-        names.add(case.name)
-        fixtures.append((family, case))
-    if not 1 <= len(fixtures) <= 100 or len({family for family, _ in fixtures}) < 4:
+    if not isinstance(loaded["cases"], list) or not 4 <= len(loaded["cases"]) <= 100:
+        raise ValueError("Reviewer roster must contain 4 to 100 cases")
+    fixtures = [Fixture.model_validate(case) for case in loaded["cases"]]
+    if len({case.name for case in fixtures}) != len(fixtures):
+        raise ValueError("Duplicate reviewer assignment")
+    if len({case.family for case in fixtures}) < 4:
         raise ValueError("Reviewer roster must span at least four distinct families")
     return fixtures
 
@@ -197,8 +200,7 @@ def main() -> None:
         print(package_sha)
     elif args.synthetic_self_check:
         with TemporaryDirectory(prefix="product-eval-smoke-") as directory:
-            report = evaluate([("synthetic", Case("synthetic-edit", goal=CALENDAR, edit="note"))],
-                              Path(directory) / "run")
+            report = evaluate(synthetic_fixtures(), Path(directory) / "run")
             print(json.dumps(report, indent=2))
     else:
         if not all((args.manifest, args.authorization, args.approval_sha256, args.output)):

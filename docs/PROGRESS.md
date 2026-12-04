@@ -171,3 +171,7 @@ The [protocol proposal](PRODUCT_RECOVERY_PROTOCOL_PROPOSAL.md) defines account-b
 ### Product evaluation freeze candidate
 
 The [freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) pins the proposed operation contracts, matched comparator settings, safety rules, scoring and execution gate. The launcher was exercised on synthetic fixtures only. Mock Google mappings and a structured planner boundary advance the application separately. Review and separate execution authorization remain outstanding.
+
+### Multi-family product freeze candidate
+
+Version 2 replaces the quarterly-only evaluation schema with declarative source scopes, task DAGs, permitted operations and evaluator-owned goals. Four public synthetic diagnostics exercise family diversity and comparator parity. See [the revised candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md). Earlier exports remain unchanged and the unseen cohort remains outside the implementation team's custody.

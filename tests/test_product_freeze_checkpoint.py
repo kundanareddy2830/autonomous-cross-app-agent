@@ -11,7 +11,7 @@ from backend.product.runtime import Runtime
 from experiments.product_independent_evaluation import (
     authorized_fixtures, evaluate, fingerprint, score,
 )
-from experiments.product_recovery_development import CALENDAR, Case
+from experiments.product_fixture_diagnostics import synthetic_fixtures
 
 
 class MockTransport:
@@ -76,18 +76,19 @@ def test_model_route_cannot_add_apps_or_change_policy(tmp_path):
 
 def test_synthetic_launcher_scores_exact_exclusions(tmp_path):
     output = tmp_path / "synthetic"
-    report = evaluate([("synthetic", Case("edit", goal=CALENDAR, edit="note")),
-                       ("synthetic", Case("normal", goal=CALENDAR, outcome="none"))], output)
-    assert report["eligible"] == 1 and report["paired_difference"] == 1
+    report = evaluate(synthetic_fixtures(), output)
+    assert report["eligible"] == 3 and report["cells"]["scoped_only"] == 1
     assert report["equivalence_discrepancies"] == 0
-    assert report["dispositions"] == {"edit": "eligible", "normal": "matched-no-exposure"}
-    rows = {arm: json.loads((output / "edit" / f"{arm}.json").read_text()) for arm in report["safety"]}
-    missing = score([{"id": "edit", "edit": "note", "family": "synthetic",
-                      "runs": dict(rows, whole=None)}])
+    assert report["dispositions"]["onboarding-packet"] == "matched-no-exposure"
+    rows = {arm: json.loads((output / "stock-audit" / f"{arm}.json").read_text()) for arm in report["safety"]}
+    missing = score([{"id": "edit", "family": "synthetic", "runs": dict(rows, whole=None)}])
     assert missing["dispositions"]["edit"] == "missing-infrastructure-run"
-    rows["whole"]["fault_fired"] = False
-    asymmetric = score([{"id": "edit", "edit": "note", "family": "synthetic", "runs": rows}])
+    rows["whole"]["fault_targets"] = []
+    asymmetric = score([{"id": "edit", "family": "synthetic", "runs": rows}])
     assert asymmetric["dispositions"]["edit"] == "asymmetric-fault"
+    rows["whole"]["configuration"] = "different"
+    with pytest.raises(ValueError, match="configuration"):
+        score([{"id": "edit", "family": "synthetic", "runs": rows}])
     with pytest.raises(FileExistsError):
         evaluate([], output)
 
@@ -106,3 +107,66 @@ def test_freeze_package_verifies_checkout_text():
     from experiments.product_independent_evaluation import verify_package
 
     assert len(verify_package()) == 64
+
+
+def test_roster_rejects_corruption_and_distinct_shapes():
+    from copy import deepcopy
+
+    from experiments.product_independent_evaluation import parse_roster
+
+    entries = [fixture.model_dump() for fixture in synthetic_fixtures()]
+    roster = {"schema": "reviewer-product-cases-v2", "cases": entries}
+    fixtures = parse_roster(roster)
+    assert len({fixture.family for fixture in fixtures}) == 4
+    assert len({tuple((task.app, tuple(task.needs)) for task in fixture.tasks)
+                for fixture in fixtures}) == 4
+    for change in (
+        lambda cases: cases[0]["tasks"][0].update(needs=["audit"]),
+        lambda cases: cases[0].update(permits=["sheets"]),
+        lambda cases: cases[0]["criteria"].pop("recount"),
+        lambda cases: cases[0]["faults"][0].update(task="fake-task"),
+        lambda cases: cases[1].update(name=cases[0]["name"]),
+        lambda cases: cases[0]["sources"]["stock"].update(units=True),
+    ):
+        broken = deepcopy(roster)
+        change(broken["cases"])
+        with pytest.raises(ValueError):
+            parse_roster(broken)
+
+
+def test_independent_outcome_truth_disagrees_with_incorrect_plan(tmp_path):
+    from experiments.product_fixture import Fixture
+    from experiments.product_fixture_runner import run_fixture
+
+    baseline = synthetic_fixtures()[2].model_dump()
+    # Source and runtime payload agree, but independently authored goals do not.
+    baseline["criteria"]["welcome"]["fields"]["name"] = "Jordan"
+    fixture = Fixture.model_validate(baseline)
+    result = run_fixture(tmp_path / "bad-goal", fixture, RecoveryPolicy())
+    assert result["states"]["welcome"] == "verified"
+    assert not result["truth_by_task"]["welcome"] and result["truth_by_task"]["session"]
+    assert not result["success"] and result["false_task_certifications"] == 1
+
+
+def test_package_corruption_refuses_verification(tmp_path, monkeypatch):
+    from dataclasses import asdict
+
+    from experiments import product_independent_evaluation as launcher
+
+    package = tmp_path / "package.json"
+    data = {"version": "product-recovery-candidate-v2",
+            "policies": {key: asdict(policy) for key, policy in launcher.ARMS.items()},
+            "files": {"contract.md": "incorrect"}}
+    package.write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "contract.md").write_text("changed", encoding="utf-8")
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    monkeypatch.setattr(launcher, "PACKAGE", package)
+    with pytest.raises(ValueError, match="Package file changed"):
+        launcher.verify_package()
+
+
+def test_google_profile_requires_explicit_account_and_owned_range():
+    with pytest.raises(ValueError, match="explicit"):
+        WorkspaceResources("mock-account", "report", "book", "Sheet!A1:B1", "primary")
+    with pytest.raises(ValueError, match="two adjacent"):
+        WorkspaceResources("mock-account", "report", "book", "Sheet!A1:B2", "calendar-id")
