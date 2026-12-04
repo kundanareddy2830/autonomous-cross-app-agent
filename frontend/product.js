@@ -90,3 +90,14 @@ element("advance").addEventListener("click", () => request("/api/advance", {id: 
 element("interrupt").addEventListener("click", () => request("/api/advance", {id: run.id, interrupt: true}));
 const previous = localStorage.getItem("workspace-agent-run");
 if (previous) request(`/api/run/${encodeURIComponent(previous)}`);
+
+fetch("/api/capabilities")
+  .then((response) => {
+    if (!response.ok) throw new Error("Connection status unavailable");
+    return response.json();
+  })
+  .then((state) => {
+    const planning = state.planning === "configured-model" ? "Configured model planner" : "Offline planner";
+    element("connections").textContent = `${planning} · Google accounts disconnected`;
+  })
+  .catch(() => { element("connections").textContent = "Connection status unavailable"; });
