@@ -39,7 +39,10 @@ function render(record) {
   run = record;
   localStorage.setItem("workspace-agent-run", record.id);
   element("run").hidden = false;
-  element("budget").textContent = `${record.remaining} calls remaining`;
+  const calls = record.events.filter((event) => event.event === "charged");
+  const writes = calls.filter((event) => event.role === "mutation").length;
+  element("budget").textContent =
+    `${record.remaining} calls remaining · ${writes} writes attempted · ${calls.length - writes} verification reads`;
   const verified = record.steps.filter((step) => step.status === "verified").length;
   element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified · ${record.planner === "model-catalog" ? "Model-assisted route" : "Offline route"}`;
   element("steps").replaceChildren(...record.steps.map((step) => {

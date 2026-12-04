@@ -175,3 +175,7 @@ The [freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) pins the proposed
 ### Multi-family product freeze candidate
 
 Version 2 replaces the quarterly-only evaluation schema with declarative source scopes, task DAGs, permitted operations and evaluator-owned goals. Four public synthetic diagnostics exercise family diversity and comparator parity. See [the revised candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md). Earlier exports remain unchanged and the unseen cohort remains outside the implementation team's custody.
+
+### Product evaluation scoring correction
+
+The [v3 freeze candidate](PRODUCT_EVALUATION_FREEZE_CANDIDATE.md) requires certified evidence throughout the goal dependency chain and compares actual paired timing, effects and delivery. The four public synthetic families remain separate from all previous and future independent cohorts.

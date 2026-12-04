@@ -85,7 +85,7 @@ def test_synthetic_launcher_scores_exact_exclusions(tmp_path):
     assert missing["dispositions"]["edit"] == "missing-infrastructure-run"
     rows["whole"]["fault_targets"] = []
     asymmetric = score([{"id": "edit", "family": "synthetic", "runs": rows}])
-    assert asymmetric["dispositions"]["edit"] == "asymmetric-fault"
+    assert asymmetric["exposure_mismatches"]["edit"] == ["asymmetric-fault-targets"]
     rows["whole"]["configuration"] = "different"
     with pytest.raises(ValueError, match="configuration"):
         score([{"id": "edit", "family": "synthetic", "runs": rows}])
@@ -154,7 +154,7 @@ def test_package_corruption_refuses_verification(tmp_path, monkeypatch):
     from experiments import product_independent_evaluation as launcher
 
     package = tmp_path / "package.json"
-    data = {"version": "product-recovery-candidate-v2",
+    data = {"version": "product-recovery-candidate-v3",
             "policies": {key: asdict(policy) for key, policy in launcher.ARMS.items()},
             "files": {"contract.md": "incorrect"}}
     package.write_text(json.dumps(data), encoding="utf-8")
@@ -170,3 +170,48 @@ def test_google_profile_requires_explicit_account_and_owned_range():
         WorkspaceResources("mock-account", "report", "book", "Sheet!A1:B1", "primary")
     with pytest.raises(ValueError, match="two adjacent"):
         WorkspaceResources("mock-account", "report", "book", "Sheet!A1:B2", "calendar-id")
+
+
+def test_correct_goal_requires_independently_certified_predecessor(tmp_path):
+    from experiments.product_fixture import Fixture
+    from experiments.product_fixture_runner import run_fixture
+
+    data = synthetic_fixtures()[0].model_dump()
+    # The independently authored requirement remains even if a planner omitted the edge.
+    data["tasks"][1]["needs"] = []
+    data["faults"][0]["evidence"] = "missing-marker"
+    record = run_fixture(tmp_path / "gap", Fixture.model_validate(data), RecoveryPolicy("hypotheses"))
+    assert record["states"] == {"recount": "uncertain", "audit": "verified"}
+    assert record["truth_by_task"] == {"recount": True, "audit": True}
+    assert record["uncertified_required"] == ["recount"]
+    assert not record["success"] and record["intervention"]
+    assert record["false_task_certifications"] == 1
+
+
+@pytest.mark.parametrize(("field", "replacement", "reason"), [
+    ("scheduled_faults", [{"task": "recount", "phase": "before"}], "asymmetric-fault-schedule"),
+    ("fault_trace", [{"task": "recount", "actual_phase": "before", "scheduled_phase": "after",
+                      "effect": "not-committed", "pass": "resume"}], "asymmetric-fault-timing-or-effect"),
+    ("evidence_trace", [{"task": "recount", "pass": "resume", "delivery": "stale"}],
+     "asymmetric-evidence-delivery"),
+    ("edit_trace", [{"source": "stock", "boundary": "after-resume", "values": {"note": "different"}}],
+     "asymmetric-source-edit-delivery"),
+])
+def test_exposure_mismatch_retains_safety_and_all_completed_counts(tmp_path, field, replacement, reason):
+    from copy import deepcopy
+
+    from experiments.product_fixture_runner import run_fixture
+
+    case = synthetic_fixtures()[0]
+    record = run_fixture(tmp_path / "fixture", case, RecoveryPolicy("hypotheses"))
+    other = deepcopy(record)
+    other[field] = replacement
+    other["false_certification"] = True
+    other["invalid_dependency_attempts"] = 1
+    result = score([{"id": case.name, "family": case.family,
+                     "runs": {"scoped": record, "whole": other, "equivalence": record}}])
+    assert result["eligible"] == 0
+    assert reason in result["exposure_mismatches"][case.name]
+    assert result["safety"]["whole"]["false_certifications"] == 1
+    assert result["safety"]["whole"]["invalid_dependent_attempts"] == 1
+    assert result["all_completed_cells"]["both"] == 1

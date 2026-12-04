@@ -1,6 +1,7 @@
 """Reviewer-gated product evaluation. Only the synthetic self-check is preapproved."""
 
 import argparse
+from collections import defaultdict
 from dataclasses import asdict
 from hashlib import sha256
 from importlib.metadata import version
@@ -35,7 +36,7 @@ def text_fingerprint(path: Path) -> str:
 
 def verify_package() -> str:
     package = json.loads(PACKAGE.read_text(encoding="utf-8"))
-    if package["version"] != "product-recovery-candidate-v2":
+    if package["version"] != "product-recovery-candidate-v3":
         raise ValueError("Unexpected package version")
     if package["policies"] != {name: asdict(policy) for name, policy in ARMS.items()}:
         raise ValueError("Comparator configuration differs from the package")
@@ -45,11 +46,55 @@ def verify_package() -> str:
     return text_fingerprint(PACKAGE)
 
 
+def paired_exposure(left: dict, right: dict) -> tuple[list[str], list[dict]]:
+    differences = []
+    for field, label in (
+        ("scheduled_faults", "asymmetric-fault-schedule"),
+        ("fault_targets", "asymmetric-fault-targets"),
+        ("fault_trace", "asymmetric-fault-timing-or-effect"),
+        ("scheduled_edits", "asymmetric-source-edit-schedule"),
+        ("edit_trace", "asymmetric-source-edit-delivery"),
+    ):
+        if left[field] != right[field]:
+            differences.append(label)
+    if any(event["actual_phase"] != event["scheduled_phase"]
+           or (event["effect"] == "committed") != (event["actual_phase"] == "after")
+           for result in (left, right) for event in result["fault_trace"]):
+        differences.append("fault-delivery-contradicts-schedule")
+
+    if any(
+        [{"source": event["source"], "values": event["values"]} for event in result["edit_trace"]]
+        != result["scheduled_edits"]
+        or any(event["boundary"] != "before-resume" for event in result["edit_trace"])
+        for result in (left, right)
+    ):
+        differences.append("source-edit-delivery-contradicts-schedule")
+
+    def opportunities(result: dict) -> dict:
+        grouped = defaultdict(list)
+        for event in result["evidence_trace"]:
+            grouped[event["task"], event["pass"]].append(event["delivery"])
+        return grouped
+
+    a, b = opportunities(left), opportunities(right)
+    unmatched = []
+    for task, boundary in sorted(a.keys() | b.keys()):
+        x, y = a.get((task, boundary), []), b.get((task, boundary), [])
+        shared = min(len(x), len(y))
+        if x[:shared] != y[:shared] and "asymmetric-evidence-delivery" not in differences:
+            differences.append("asymmetric-evidence-delivery")
+        if len(x) != len(y):
+            unmatched.append({"task": task, "pass": boundary, "scoped": x[shared:], "whole": y[shared:]})
+    return differences, unmatched
+
+
 def score(rows: list[dict]) -> dict:
     """Compute completion only on matched exposed pairs and retain every exclusion."""
     cells = dict(both=0, scoped_only=0, whole_only=0, neither=0)
     by_family: dict[str, dict[str, int]] = {}
     dispositions = {}
+    exposure_mismatches = {}
+    unmatched_opportunities = {}
     safety = {arm: dict(runs=0, false_certifications=0, invalid_dependent_attempts=0,
                         duplicate_attempts=0, preserved=0, preservation_opportunities=0,
                         interventions=0, calls=0, certified_tasks=0, false_task_certifications=0,
@@ -90,15 +135,20 @@ def score(rows: list[dict]) -> dict:
         completed[cell] += 1
         if runs["equivalence"] is not None and any(
             scoped[field] != runs["equivalence"][field]
-            for field in ("success", "calls", "false_certification", "invalid_dependency_attempts", "states")
+            for field in ("success", "calls", "false_certification", "invalid_dependency_attempts", "states",
+                          "fault_trace", "edit_trace", "evidence_trace")
         ):
             equivalent += 1
-        if scoped["fault_targets"] != whole["fault_targets"]:
-            dispositions[row["id"]] = "asymmetric-fault"
+        mismatches, unmatched = paired_exposure(scoped, whole)
+        if unmatched:
+            unmatched_opportunities[row["id"]] = unmatched
+        if mismatches:
+            exposure_mismatches[row["id"]] = mismatches
+            dispositions[row["id"]] = "ineligible-exposure-mismatch"
         elif not scoped["fault_fired"]:
             dispositions[row["id"]] = "matched-no-exposure"
-        elif scoped["edited_sources"] != whole["edited_sources"]:
-            dispositions[row["id"]] = "asymmetric-revision"
+        elif set(scoped["fault_targets"]) != {fault["task"] for fault in scoped["scheduled_faults"]}:
+            dispositions[row["id"]] = "matched-incomplete-fault-exposure"
         elif not scoped["revision_delivered"]:
             dispositions[row["id"]] = "non-primary-control"
         else:
@@ -109,7 +159,8 @@ def score(rows: list[dict]) -> dict:
     count = sum(cells.values())
     return {"eligible": count, "cells": cells, "families": by_family, "dispositions": dispositions,
             "paired_difference": (cells["scoped_only"] - cells["whole_only"]) / count if count else None,
-            "all_completed_cells": completed, "safety": safety, "equivalence_discrepancies": equivalent}
+            "all_completed_cells": completed, "safety": safety, "equivalence_discrepancies": equivalent,
+            "exposure_mismatches": exposure_mismatches, "unmatched_opportunities": unmatched_opportunities}
 
 
 def evaluate(fixtures: list[Fixture], output: Path) -> dict:
@@ -130,6 +181,7 @@ def evaluate(fixtures: list[Fixture], output: Path) -> dict:
             (case_dir / f"{arm}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         rows.append(row)
     report = score(rows)
+    (output / "raw.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
     (output / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
@@ -194,13 +246,22 @@ def main() -> None:
     parser.add_argument("--authorization", type=Path)
     parser.add_argument("--approval-sha256")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--synthetic-export", type=Path)
     args = parser.parse_args()
+    if args.synthetic_export and not args.synthetic_self_check:
+        parser.error("--synthetic-export requires --synthetic-self-check")
     package_sha = verify_package()
     if args.verify:
         print(package_sha)
     elif args.synthetic_self_check:
         with TemporaryDirectory(prefix="product-eval-smoke-") as directory:
-            report = evaluate(synthetic_fixtures(), Path(directory) / "run")
+            output = Path(directory) / "run"
+            report = evaluate(synthetic_fixtures(), output)
+            if args.synthetic_export:
+                raw = json.loads((output / "raw.json").read_text(encoding="utf-8"))
+                with args.synthetic_export.open("x", encoding="utf-8", newline="\n") as archive:
+                    json.dump({"package_sha256": package_sha, "summary": report, "cases": raw}, archive, indent=2)
+                    archive.write("\n")
             print(json.dumps(report, indent=2))
     else:
         if not all((args.manifest, args.authorization, args.approval_sha256, args.output)):
