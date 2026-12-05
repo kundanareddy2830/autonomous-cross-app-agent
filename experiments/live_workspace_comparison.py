@@ -17,7 +17,7 @@ from urllib.parse import quote
 from urllib.request import Request
 
 from backend.product.commit_witness import Witness, bind_readback, issue
-from backend.product.google_transport import _send
+from backend.product.google_transport import _send, google_url
 from backend.product.provider import Observation
 from backend.product.recovery import RecoveryPolicy
 from experiments.published_recovery_comparison import LimboPort, load_guard
@@ -57,12 +57,12 @@ class GoogleHTTP:
             raise PermissionError("Missing usable OAuth access token")
         self._token = access_token
         self._sender = sender
-        who = self.request("GET", "/oauth2/v3/userinfo")
+        who = self.request("GET", "/v1/userinfo")
         if who.get("sub") != subject:
             raise PermissionError("Google account differs from approved subject")
 
     def request(self, method: str, path: str, body: dict | None = None) -> dict:
-        request = Request("https://www.googleapis.com" + path, method=method,
+        request = Request(google_url(path), method=method,
                           data=json.dumps(body).encode() if body is not None else None,
                           headers={"Authorization": "Bearer " + self._token,
                                    "Content-Type": "application/json", "Cache-Control": "no-cache"})

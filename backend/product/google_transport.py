@@ -16,6 +16,17 @@ ROUTES = (
 )
 
 
+def google_url(path: str) -> str:
+    """Map fixed service routes to their documented HTTPS origins."""
+    if path.startswith("/v4/spreadsheets/"):
+        return "https://sheets.googleapis.com" + path
+    if path.startswith(("/drive/v3/files/", "/calendar/v3/calendars/")):
+        return "https://www.googleapis.com" + path
+    if path == "/v1/userinfo":
+        return "https://openidconnect.googleapis.com" + path
+    raise PermissionError("Unsupported Google service route")
+
+
 @dataclass(frozen=True)
 class AccessGrant:
     """Produced by trusted OAuth wiring after validating the ID token and consent."""
@@ -56,7 +67,7 @@ class GoogleReadTransport:
         grant = self._credentials()
         if grant.subject != self.account_id or not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", grant.access_token):
             raise PermissionError("Google access token is missing or belongs to another account")
-        request = Request("https://www.googleapis.com" + path, headers={
+        request = Request(google_url(path), headers={
             "Authorization": "Bearer " + grant.access_token, "Accept": "application/json",
         })
         try:

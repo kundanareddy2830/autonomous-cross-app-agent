@@ -33,3 +33,15 @@ After review, the owner reference and approval file digest must correspond to th
 ```
 
 The comparison has been exercised with synthetic provider responses. Live conformance and any resulting research claim require the approved real-account run.
+
+## Read-only checkpoint
+
+The first live preflight isolated a Sheets host mismatch. The documented `sheets.googleapis.com` origin answered the tab metadata request while the old common host returned 404. The product read transport and standalone launcher now share service-origin routing. The mock regression checks that the atomic payload and its marker still go in a single batch.
+
+The separately consented preflight helper uses the system browser, an ephemeral loopback callback, PKCE S256 and callback state. It verifies identity through Google UserInfo and checks that the separate Picker grant belongs to the same account. The Picker scope is write-capable for the selected files. Workspace resource requests from this helper use GET only, and Calendar consent uses the owned-events read-only scope. The OAuth token exchange is a POST to Google's token endpoint. Tokens stay in process memory, and the helper writes only a local draft with `exclusive_writer: false`.
+
+```powershell
+.venv/Scripts/python -m experiments.google_read_only_preflight --output results/google-conformance-preparation/<fresh-draft.json>
+```
+
+Use the existing ignored local target and draft files or provide their paths with `--targets` and `--draft`. The helper uses the newest matching Desktop client download and checks its project against the local targets. Repeating preflight requires interactive consent and never authorizes the comparison launcher.
