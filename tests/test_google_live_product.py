@@ -123,6 +123,10 @@ def test_calendar_lost_response_stays_uncertain_without_witness(tmp_path):
     assert world.event is not None
     assert states(runtime.advance(run_id)) == ["verified", "uncertain"]
     assert len(world.posts) == 2
+    world.event = None
+    reopened = GoogleRuntime(runtime.path, world.provider())
+    assert states(reopened.advance(run_id)) == ["verified", "uncertain"]
+    assert len(world.posts) == 2
 
 
 def test_source_change_preserves_only_independent_scope(tmp_path):
@@ -211,10 +215,86 @@ def test_google_browser_api_flow_uses_mock_workspace(tmp_path, monkeypatch):
         assert "account_id" not in preview and "provider_binding" not in preview
         assert not world.posts and preview["steps"][1]["needs"] == ["sheets"]
         call("/api/approve", {"id": preview["id"], "writes": preview["proposed"]})
+        with pytest.raises(HTTPError, match="400"):
+            call("/api/advance", {"id": preview["id"], "interrupt": True})
+        assert not world.posts
         outcome = json.loads(call("/api/advance", {"id": preview["id"]}))
         assert states(outcome) == ["verified", "verified"]
+        assert all("target" not in e and "operation" not in e and "writes" not in e and "payload" not in e
+                   for e in outcome["events"])
         assert world.posts[0][0] == "sheets.googleapis.com"
         assert not json.loads(call("/api/google/disconnect", {}))["google_connected"]
     finally:
         bound.shutdown()
         thread.join(timeout=5)
+
+
+def test_public_run_projects_only_approval_and_task_summary():
+    target = "sheets:exact-workbook:0:2"
+    payload = {"period": "Q4", "revenue": 42}
+    view = server.public_run({
+        "id": "run", "mode": "google", "remaining": 3, "planner": "offline-catalog",
+        "approved": {target: payload}, "proposed": {target: payload, "unexpected": {"oauth_token": "private"}},
+        "account_id": "private", "provider_binding": "private", "goal": "unnecessary private goal",
+        "steps": [{"target": target, "app": "sheets", "fields": ["period", "revenue"],
+                   "needs": [], "status": "verified", "marker": "private", "operation": "private"}],
+        "events": [{"event": "verified", "target": target, "operation": "private", "reason": "private",
+                    "source_revisions": {"private": 1}}, {"event": "private-provider-event", "raw": "private"}],
+    })
+    assert view["approved"] is True and view["proposed"] == {target: payload}
+    assert view["events"] == [{"event": "verified", "task": "sheets"}]
+    assert "private" not in json.dumps(view)
+
+
+def test_mock_demo_interruption_through_http_and_process_restart(tmp_path):
+    from contextlib import contextmanager
+    import socket
+    import subprocess
+    import sys
+    from time import monotonic, sleep
+    from urllib.error import URLError
+
+    with socket.socket() as endpoint:
+        endpoint.bind(("127.0.0.1", 0))
+        port = endpoint.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+
+    def call(path, payload=None):
+        prefix = Request(origin + path, data=json.dumps(payload).encode() if payload is not None else None,
+                         headers={"Origin": origin, "Content-Type": "application/json"})
+        with urlopen(prefix, timeout=3) as response:
+            return json.load(response)
+
+    @contextmanager
+    def app():
+        with subprocess.Popen([sys.executable, "-m", "experiments.google_product_mock_demo",
+                               "--data", str(tmp_path), "--port", str(port)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                deadline = monotonic() + 10
+                while monotonic() < deadline:
+                    try:
+                        assert call("/api/capabilities")["mock_demo"]
+                        break
+                    except URLError:
+                        if process.poll() is not None:
+                            raise
+                        sleep(0.05)
+                else:
+                    pytest.fail("Mock Google application did not start")
+                yield
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    with app():
+        preview = call("/api/preview", {"goal": GOAL})
+        run_id = preview["id"]
+        call("/api/approve", {"id": run_id, "writes": preview["proposed"]})
+        first = call("/api/advance", {"id": run_id, "interrupt": True})
+        assert first["steps"][0]["status"] == "uncertain"
+    with app():
+        assert call("/api/run/" + run_id)["steps"][0]["status"] == "uncertain"
+        recovered = call("/api/advance", {"id": run_id})
+        assert recovered["steps"][0]["recovered"] and states(recovered) == ["verified", "verified"]
+        assert json.loads((tmp_path / "mock-provider.json").read_bytes())["posts"] == ["sheets", "calendar"]

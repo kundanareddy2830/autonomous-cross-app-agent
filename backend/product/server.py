@@ -19,21 +19,71 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "text/javascript"),
           "/product.css": ("product.css", "text/css")}
 
+TIMELINE = {
+    "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
+    "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
+    "exact-simulated-write-grant", "exact-google-write-grant",
+}
+INTERVENTION = {
+    "Target already has a durable intent", "Reserved target is occupied", "Independent evidence is insufficient",
+}
+
+
+def public_run(record: dict) -> dict:
+    """Keep exact proposals for consent, and expose only task aliases in the timeline."""
+    aliases = {step["target"]: step["app"] for step in record["steps"]}
+    allowed_fields = {"period", "revenue", "summary", "start", "end", "source_outputs"}
+    proposed = {key: value for key, value in record.get("proposed", {}).items() if key in aliases}
+    if any(not isinstance(values, dict) or not values.keys() <= allowed_fields
+           or any(type(value) not in (str, int) for value in values.values()) for values in proposed.values()):
+        raise ValueError("Unexpected public approval payload")
+    events = []
+    for item in record["events"]:
+        if item["event"] not in TIMELINE:
+            continue
+        entry = {"event": item["event"]}
+        if item.get("role") in {"verification", "mutation"}:
+            entry["role"] = item["role"]
+        if item.get("target") in aliases:
+            entry["task"] = aliases[item["target"]]
+        elif item.get("target") == "drive:quarterly":
+            entry["task"] = "Drive source"
+        if item.get("reason") in INTERVENTION:
+            entry["reason"] = item["reason"]
+        events.append(entry)
+    return {
+        "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
+        "planner": record["planner"], "approved": record["approved"] is not None,
+        "proposed": proposed,
+        "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"], "status": s["status"],
+                   "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered"))}
+                  for s in record["steps"]],
+        "events": events,
+    }
+
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
-          google: GoogleProvider | None = None) -> None:
+          google: GoogleProvider | None = None, mock_demo: bool = False) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     propose = catalog_proposer(model) if model is not None else None
-    runtime = (GoogleRuntime(directory / "product-google.sqlite", google, propose=propose) if google else
+    ledger = "product-google-mock.sqlite" if mock_demo else "product-google.sqlite"
+    runtime = (GoogleRuntime(directory / ledger, google, propose=propose) if google else
                Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"), propose=propose))
     origin = f"http://127.0.0.1:{port}"
+    if mock_demo and (google is None or google.client_path is not None):
+        raise ValueError("Mock demo requires an injected provider with no OAuth client")
 
     def capabilities():
         return {"execution": "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
+                "mock_demo": mock_demo,
                 "planning": "configured-model" if model is not None else "offline"}
 
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args) -> None:
+            # Request paths, OAuth material and provider exceptions are never console diagnostics.
+            pass
+
         def reply(self, status: int, mime: str, body: bytes) -> None:
             self.send_response(status)
             self.send_header("Content-Type", f"{mime}; charset=utf-8")
@@ -44,7 +94,6 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             self.wfile.write(body)
 
         def result(self, payload: dict, status: int = 200) -> None:
-            payload = {k: v for k, v in payload.items() if k not in {"account_id", "provider_binding"}}
             self.reply(status, "application/json", json.dumps(payload).encode())
 
         def do_GET(self) -> None:
@@ -59,9 +108,11 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.result(capabilities())
             elif path.startswith("/api/run/"):
                 try:
-                    self.result(runtime.get(path.removeprefix("/api/run/")))
-                except ValueError as exc:
-                    self.result({"error": str(exc)}, 404)
+                    self.result(public_run(runtime.get(path.removeprefix("/api/run/"))))
+                except ValueError:
+                    self.result({"error": "Unknown run."}, 404)
+                except Exception:
+                    self.result({"error": "Saved state unavailable."}, 500)
             else:
                 self.result({"error": "Page not found."}, 404)
 
@@ -77,29 +128,36 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
                 match self.path:
-                    case "/api/google/connect" if google is not None:
+                    case "/api/google/connect" if google is not None and not mock_demo:
                         google.connect()
                         result = capabilities()
-                    case "/api/google/disconnect" if google is not None:
+                    case "/api/google/disconnect" if google is not None and not mock_demo:
                         google.disconnect()
                         result = capabilities()
                     case "/api/preview":
                         goal = data.get("goal")
                         if not isinstance(goal, str):
                             raise ValueError("Enter a workflow objective.")
-                        result = runtime.preview(goal)
+                        result = public_run(runtime.preview(goal))
                     case "/api/approve":
-                        result = runtime.approve(data["id"], data["writes"])
+                        result = public_run(runtime.approve(data["id"], data["writes"]))
                     case "/api/advance":
-                        result = runtime.advance(data["id"], interrupt=google is None and data.get("interrupt") is True)
+                        if data.get("interrupt") is True and google is not None and not mock_demo:
+                            self.result({"error": "Interruption controls are available only in offline demonstrations."}, 400)
+                            return
+                        result = public_run(runtime.advance(data["id"], interrupt=data.get("interrupt") is True))
                     case _:
                         self.result({"error": "Unknown action."}, 404)
                         return
                 self.result(result)
-            except (KeyError, ValueError, PermissionError) as exc:
-                self.result({"error": str(exc)}, 400)
+            except PermissionError:
+                self.result({"error": "Action blocked. Check the connection, approved targets and original recovery profile."}, 403)
+            except (KeyError, ValueError, TypeError):
+                self.result({"error": "Action rejected. Check the goal, exact write preview and connection settings."}, 400)
             except (ConnectionError, FileNotFoundError):
                 self.result({"error": "Provider evidence unavailable. Resume to check the saved state."}, 503)
+            except Exception:
+                self.result({"error": "Execution interrupted. Inspect the saved run before resuming."}, 500)
 
     with HTTPServer(("127.0.0.1", port), Handler) as server:
         print(f"Workspace Agent at {origin}", flush=True)

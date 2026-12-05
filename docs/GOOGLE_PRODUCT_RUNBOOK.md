@@ -59,3 +59,17 @@ Use a dedicated account and new test destinations. Never reuse a row or event fr
 The product uses a new live adapter and durable Google runtime backed by SQLite, separate from the pinned simulator/evaluator code. Destination identity probes at account connection and each execution pass are separate from charged workflow reads and mutations. Mutation targets are reserved durably before dispatch. A reservation is never automatically released. A new run on the same still-reserved target will block. Exclusive writer qualification is an operator declaration rather than a distributed lock.
 
 The Google product path has mock HTTP and runtime tests. The separately reviewed harness validated the underlying Google operations live. This application path still needs end-to-end live conformance on separately approved resources. It has no general Google planner, shared-writer guarantee, automatic credential refresh, or autonomous repair of uncertain Calendar actions.
+
+## Offline Google interruption demo
+
+```powershell
+.venv/Scripts/python -m experiments.google_product_mock_demo --data results/google-product-mock --port 8766
+```
+
+Open `http://127.0.0.1:8766`. The header identifies the **Mock Google demonstration**. Preview the default goal, approve simulated writes, and click **Pause after first write**. The Sheet has committed to a separate local mock state file. The controller has persisted its intent and has no acknowledgment recorded. Stop the process and run the same command again with the same data directory. Select **Run or resume**. The Sheet should show recovered by read-back, and Calendar should show verified. Use a new data directory for a fresh demo. This entry point has a synthetic credential and no Google network transport or OAuth client. The live application's API rejects interruption requests.
+
+## Local HTTP disclosure boundary
+
+The API returns the exact target and payload once in the approval preview. Task rows and timeline entries use task names. OAuth material, witness signatures, account subjects, provider bindings, source identifiers, and internal operation IDs stay out of the browser response. The local approval preview intentionally displays the exact workbook, row, Calendar and event target. It should not be included in screenshots for external distribution. The browser remembers only the last run ID per mode, and request logging omits paths and payloads.
+
+The approval remains bound to the run's provider account, configured targets and witness key. A missing or ambiguous read-back cannot clear a durable intent. A Calendar acknowledgment recorded before failure is still subject to read-back. An unacknowledged Calendar dispatch remains unresolved even if a matching event is visible. Use the same ledger on restart, and keep the qualified resource exclusive to this installation during execution and reconciliation.
