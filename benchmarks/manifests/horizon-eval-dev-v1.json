@@ -1,0 +1,26 @@
+{
+  "body": {
+    "accepted_product_base": "e671322a16425ae2dc51bfcc96b6040a6daa20e1",
+    "classification": "development-only-review-candidate",
+    "diagnostics_sha256": "5a4efa96d8dfda9eddd2c7f65d8f984dfacdcc4beb570a56aff0783a74b3cfd1",
+    "files": {
+      "backend/product/atomic_local.py": "6bdbc13471ea45e46cbdd67c1b19919642f69a8bf1276fc69b9351f076d6ca0f",
+      "backend/product/commit_witness.py": "e610bd2915bcd3e9ab055b3cd6c0fde63533a6caec2f3c1d1aba1be7d4202f32",
+      "backend/product/horizon_catalog.py": "5f07b930ccc4daded7f7fcf199034dbaf57ec6307d490a7fb2f231294f2dfd82",
+      "backend/product/horizon_runtime.py": "521e617a173c093c226068f020a0088773c9a9b9ba25ed663d04a8f4e78becec",
+      "backend/product/local.py": "6ceb2990589fa04396e3c49762470f7897c8a29252e12e16aaf1499b9c6b250c",
+      "backend/product/provider.py": "7d4ce614f5471d8a32685f8b9e975033458cc6fdb0df24243a63fbaaa23d917e",
+      "backend/product/recovery.py": "684fdd69f591c60e3b59a56e772bf95bf18eaf086d5aa1bf66bfa63bda9bee20",
+      "backend/product/runtime.py": "7e1a0a7709360a44dd7f025bc926527d18d8d181229a38ead2955bdaca256ef8",
+      "docs/HORIZON_EVALUATOR_PROTOCOL.md": "83f6ad9c04192829898992857eae45a64d7b266aa60c56d127c8fedbbf69744b",
+      "experiments/horizon_eval_contract.py": "a212d620d66965de21dbee63436803965ac1634da280d84731a56ec98c00eb98",
+      "experiments/horizon_eval_diagnostics.py": "ae74a10d21e612489d23761872a2f5bffc672149348ef1ab2893dcb4d805440a",
+      "experiments/horizon_eval_scoring.py": "b431a9a6fa62f27fcf5f89044d400f0dbca269a4b535b665a7372994a295ae2c",
+      "experiments/horizon_evaluator.py": "ecb7dcc337d532c4977dea0d2fa3a74605dc460c573e8b9c3ce7d6dd626b904a",
+      "requirements.lock": "4c3cee9af099128b54f2e74b23d4d67cbba8b7ceeec41884fa4fe26112c5dd30"
+    },
+    "newline_normalization": "CRLF to LF",
+    "version": "horizon-eval-v1"
+  },
+  "sha256": "2bfcdd2064cc66087248b28fb0917771005af79eb86f64897562f9cecce51bfe"
+}
