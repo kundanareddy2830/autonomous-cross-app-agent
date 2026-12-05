@@ -96,7 +96,7 @@ def test_http_application_reopens_same_run_after_process_restart(tmp_path):
                         with urlopen(origin, timeout=1) as response:
                             assert b"Workspace Agent" in response.read()
                         break
-                    except URLError:
+                    except (URLError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
                         if process.poll() is not None:
                             raise
                         sleep(.05)
@@ -120,7 +120,8 @@ def test_http_application_reopens_same_run_after_process_restart(tmp_path):
         assert result["steps"][0]["status"] == "uncertain"
         with closing(sqlite3.connect(tmp_path / "provider.sqlite")) as db:
             target, = db.execute("SELECT target FROM app_witnesses").fetchone()
-            assert target == result["steps"][0]["target"]
+            assert target in result["proposed"] and target.startswith("sheets:")
+            assert "target" not in result["steps"][0]
     with application():
         result = post("/api/advance", {"id": run["id"]})
     assert [step["status"] for step in result["steps"]] == ["verified"] * 3

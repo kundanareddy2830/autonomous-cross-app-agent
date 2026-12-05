@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 from backend.llm.planning_model import PlannerModel
 
 from .atomic_local import AtomicLocalWorkspace
+from .google_live import GoogleProvider, GoogleTarget
+from .google_runtime import GoogleRuntime
 from .plans import catalog_proposer
 from .planner_config import hosted_planner
 from .runtime import Runtime
@@ -17,14 +19,71 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "text/javascript"),
           "/product.css": ("product.css", "text/css")}
 
+TIMELINE = {
+    "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
+    "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
+    "exact-simulated-write-grant", "exact-google-write-grant",
+}
+INTERVENTION = {
+    "Target already has a durable intent", "Reserved target is occupied", "Independent evidence is insufficient",
+}
 
-def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> None:
+
+def public_run(record: dict) -> dict:
+    """Keep exact proposals for consent, and expose only task aliases in the timeline."""
+    aliases = {step["target"]: step["app"] for step in record["steps"]}
+    allowed_fields = {"period", "revenue", "summary", "start", "end", "source_outputs"}
+    proposed = {key: value for key, value in record.get("proposed", {}).items() if key in aliases}
+    if any(not isinstance(values, dict) or not values.keys() <= allowed_fields
+           or any(type(value) not in (str, int) for value in values.values()) for values in proposed.values()):
+        raise ValueError("Unexpected public approval payload")
+    events = []
+    for item in record["events"]:
+        if item["event"] not in TIMELINE:
+            continue
+        entry = {"event": item["event"]}
+        if item.get("role") in {"verification", "mutation"}:
+            entry["role"] = item["role"]
+        if item.get("target") in aliases:
+            entry["task"] = aliases[item["target"]]
+        elif item.get("target") == "drive:quarterly":
+            entry["task"] = "Drive source"
+        if item.get("reason") in INTERVENTION:
+            entry["reason"] = item["reason"]
+        events.append(entry)
+    return {
+        "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
+        "planner": record["planner"], "approved": record["approved"] is not None,
+        "proposed": proposed,
+        "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"], "status": s["status"],
+                   "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered"))}
+                  for s in record["steps"]],
+        "events": events,
+    }
+
+
+def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
+          google: GoogleProvider | None = None, mock_demo: bool = False) -> None:
     directory.mkdir(parents=True, exist_ok=True)
-    runtime = Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"),
-                      propose=catalog_proposer(model) if model is not None else None)
+    propose = catalog_proposer(model) if model is not None else None
+    ledger = "product-google-mock.sqlite" if mock_demo else "product-google.sqlite"
+    runtime = (GoogleRuntime(directory / ledger, google, propose=propose) if google else
+               Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"), propose=propose))
     origin = f"http://127.0.0.1:{port}"
+    if mock_demo and (google is None or google.client_path is not None):
+        raise ValueError("Mock demo requires an injected provider with no OAuth client")
+
+    def capabilities():
+        return {"execution": "google" if google else "simulated",
+                "google_connected": bool(google and google.connected),
+                "mock_demo": mock_demo,
+                "planning": "configured-model" if model is not None else "offline"}
 
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args) -> None:
+            # Request paths, OAuth material and provider exceptions are never console diagnostics.
+            pass
+
         def reply(self, status: int, mime: str, body: bytes) -> None:
             self.send_response(status)
             self.send_header("Content-Type", f"{mime}; charset=utf-8")
@@ -38,18 +97,22 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> N
             self.reply(status, "application/json", json.dumps(payload).encode())
 
         def do_GET(self) -> None:
+            if self.headers.get("Host") != f"127.0.0.1:{port}":
+                self.result({"error": "Open the app at its localhost address."}, 403)
+                return
             path = urlsplit(self.path).path
             if path in STATIC:
                 name, mime = STATIC[path]
                 self.reply(200, mime, (FRONTEND / name).read_bytes())
             elif path == "/api/capabilities":
-                self.result({"execution": "simulated", "google_connected": False,
-                             "planning": "configured-model" if model is not None else "offline"})
+                self.result(capabilities())
             elif path.startswith("/api/run/"):
                 try:
-                    self.result(runtime.get(path.removeprefix("/api/run/")))
-                except ValueError as exc:
-                    self.result({"error": str(exc)}, 404)
+                    self.result(public_run(runtime.get(path.removeprefix("/api/run/"))))
+                except ValueError:
+                    self.result({"error": "Unknown run."}, 404)
+                except Exception:
+                    self.result({"error": "Saved state unavailable."}, 500)
             else:
                 self.result({"error": "Page not found."}, 404)
 
@@ -65,21 +128,36 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None) -> N
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
                 match self.path:
+                    case "/api/google/connect" if google is not None and not mock_demo:
+                        google.connect()
+                        result = capabilities()
+                    case "/api/google/disconnect" if google is not None and not mock_demo:
+                        google.disconnect()
+                        result = capabilities()
                     case "/api/preview":
                         goal = data.get("goal")
                         if not isinstance(goal, str):
                             raise ValueError("Enter a workflow objective.")
-                        result = runtime.preview(goal)
+                        result = public_run(runtime.preview(goal))
                     case "/api/approve":
-                        result = runtime.approve(data["id"], data["writes"])
+                        result = public_run(runtime.approve(data["id"], data["writes"]))
                     case "/api/advance":
-                        result = runtime.advance(data["id"], interrupt=data.get("interrupt") is True)
+                        if data.get("interrupt") is True and google is not None and not mock_demo:
+                            self.result({"error": "Interruption controls are available only in offline demonstrations."}, 400)
+                            return
+                        result = public_run(runtime.advance(data["id"], interrupt=data.get("interrupt") is True))
                     case _:
                         self.result({"error": "Unknown action."}, 404)
                         return
                 self.result(result)
-            except (KeyError, ValueError, PermissionError) as exc:
-                self.result({"error": str(exc)}, 400)
+            except PermissionError:
+                self.result({"error": "Action blocked. Check the connection, approved targets and original recovery profile."}, 403)
+            except (KeyError, ValueError, TypeError):
+                self.result({"error": "Action rejected. Check the goal, exact write preview and connection settings."}, 400)
+            except (ConnectionError, FileNotFoundError):
+                self.result({"error": "Provider evidence unavailable. Resume to check the saved state."}, 503)
+            except Exception:
+                self.result({"error": "Execution interrupted. Inspect the saved run before resuming."}, 500)
 
     with HTTPServer(("127.0.0.1", port), Handler) as server:
         print(f"Workspace Agent at {origin}", flush=True)
@@ -92,9 +170,24 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--allow-hosted-planner", action="store_true")
     parser.add_argument("--hosted-request-limit", type=int)
+    parser.add_argument("--google-profile", type=Path)
+    parser.add_argument("--google-client", type=Path)
+    parser.add_argument("--google-witness-key", type=Path)
     options = parser.parse_args()
     try:
         model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
-    except ValueError as exc:
-        parser.error(str(exc))
-    serve(options.data, options.port, model=model)
+        paths = (options.google_profile, options.google_client, options.google_witness_key)
+        google = None
+        if any(paths):
+            checkout = Path(__file__).resolve().parents[2]
+            if not all(paths) or any(path.resolve().is_relative_to(checkout) for path in paths):
+                raise ValueError("Specify all three Google files outside the repository")
+            profile_path, client_path, key_path = paths
+            profile = GoogleTarget(**json.loads(profile_path.read_bytes()))
+            if key_path.stat().st_size > 256:
+                raise ValueError("Invalid witness key file")
+            key = bytes.fromhex(key_path.read_text(encoding="utf-8-sig").strip())
+            google = GoogleProvider(profile, key, client_path)
+    except (ValueError, TypeError, OSError) as exc:
+        parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
+    serve(options.data, options.port, model=model, google=google)

@@ -195,3 +195,7 @@ The [13-workflow primary comparison](PUBLISHED_PRIMARY_COMPARISON.md) adds 26 or
 ### Final project consolidation
 
 The [checkpoint](../FINAL_PROJECT_STATUS.md) identifies the selected runtime, historical variants, experiment provenance and remaining review gates. The localhost server now uses the signed atomic witness for simulated Sheets writes. Live provider account access and independent evaluation remain separate review steps.
+
+### Google product integration
+
+The [Windows product guide](GOOGLE_PRODUCT_RUNBOOK.md) covers the simulator and the dedicated Google profile. The new product path persists exact approval and intent, supports authenticated Sheets read-back across restart, and blocks ambiguous Calendar replay. The implementation was exercised through mocked Google HTTP and the localhost application endpoints. The standalone pilot and pinned research files remain separate.
