@@ -11,6 +11,8 @@ from backend.llm.planning_model import PlannerModel
 from .atomic_local import AtomicLocalWorkspace
 from .google_live import GoogleProvider, GoogleTarget
 from .google_runtime import GoogleRuntime
+from .horizon_catalog import seed
+from .horizon_runtime import HorizonRuntime
 from .plans import catalog_proposer
 from .planner_config import hosted_planner
 from .runtime import Runtime
@@ -23,6 +25,7 @@ TIMELINE = {
     "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
     "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
     "exact-simulated-write-grant", "exact-google-write-grant",
+    "revalidation-started", "scope-revalidated", "stage-approval-invalidated",
 }
 INTERVENTION = {
     "Target already has a durable intent", "Reserved target is occupied", "Independent evidence is insufficient",
@@ -31,11 +34,13 @@ INTERVENTION = {
 
 def public_run(record: dict) -> dict:
     """Keep exact proposals for consent, and expose only task aliases in the timeline."""
-    aliases = {step["target"]: step["app"] for step in record["steps"]}
+    horizon = record["planner"] == "horizon-catalog"
+    aliases = {step["target"]: step["id"] if horizon else step["app"] for step in record["steps"]}
     allowed_fields = {"period", "revenue", "summary", "start", "end", "source_outputs"}
     proposed = {key: value for key, value in record.get("proposed", {}).items() if key in aliases}
-    if any(not isinstance(values, dict) or not values.keys() <= allowed_fields
-           or any(type(value) not in (str, int) for value in values.values()) for values in proposed.values()):
+    horizon_fields = {s["target"]: {*s["fields"], "label"} for s in record["steps"]}
+    if any(not isinstance(values, dict) or not values.keys() <= (horizon_fields[key] if horizon else allowed_fields)
+           or any(type(value) not in (str, int) for value in values.values()) for key, values in proposed.items()):
         raise ValueError("Unexpected public approval payload")
     events = []
     for item in record["events"]:
@@ -46,7 +51,7 @@ def public_run(record: dict) -> dict:
             entry["role"] = item["role"]
         if item.get("target") in aliases:
             entry["task"] = aliases[item["target"]]
-        elif item.get("target") == "drive:quarterly":
+        elif str(item.get("target", "")).startswith("drive:"):
             entry["task"] = "Drive source"
         if item.get("reason") in INTERVENTION:
             entry["reason"] = item["reason"]
@@ -55,26 +60,35 @@ def public_run(record: dict) -> dict:
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
         "planner": record["planner"], "approved": record["approved"] is not None,
         "proposed": proposed,
+        **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
         "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"], "status": s["status"],
-                   "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered"))}
+                   "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered")),
+                   **({"id": s["id"], "label": s["label"], "preserved": s.get("preserved", False)} if horizon else {})}
                   for s in record["steps"]],
         "events": events,
     }
 
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
-          google: GoogleProvider | None = None, mock_demo: bool = False) -> None:
+          google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False) -> None:
+    if long_horizon and (google is not None or model is not None or mock_demo):
+        raise ValueError("Long-horizon mode uses the deterministic offline provider")
     directory.mkdir(parents=True, exist_ok=True)
     propose = catalog_proposer(model) if model is not None else None
     ledger = "product-google-mock.sqlite" if mock_demo else "product-google.sqlite"
-    runtime = (GoogleRuntime(directory / ledger, google, propose=propose) if google else
-               Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"), propose=propose))
+    if long_horizon:
+        world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
+        seed(world.path)
+        runtime = HorizonRuntime(directory / "horizon.sqlite", world)
+    else:
+        runtime = (GoogleRuntime(directory / ledger, google, propose=propose) if google else
+                   Runtime(directory / "product.sqlite", AtomicLocalWorkspace(directory / "provider.sqlite"), propose=propose))
     origin = f"http://127.0.0.1:{port}"
     if mock_demo and (google is None or google.client_path is not None):
         raise ValueError("Mock demo requires an injected provider with no OAuth client")
 
     def capabilities():
-        return {"execution": "google" if google else "simulated",
+        return {"execution": "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
                 "mock_demo": mock_demo,
                 "planning": "configured-model" if model is not None else "offline"}
@@ -170,6 +184,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--allow-hosted-planner", action="store_true")
     parser.add_argument("--hosted-request-limit", type=int)
+    parser.add_argument("--long-horizon", action="store_true")
     parser.add_argument("--google-profile", type=Path)
     parser.add_argument("--google-client", type=Path)
     parser.add_argument("--google-witness-key", type=Path)
@@ -177,6 +192,8 @@ if __name__ == "__main__":
     try:
         model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
         paths = (options.google_profile, options.google_client, options.google_witness_key)
+        if options.long_horizon and (model is not None or any(paths)):
+            raise ValueError("Long-horizon mode cannot use Google or hosted planning")
         google = None
         if any(paths):
             checkout = Path(__file__).resolve().parents[2]
@@ -190,4 +207,4 @@ if __name__ == "__main__":
             google = GoogleProvider(profile, key, client_path)
     except (ValueError, TypeError, OSError) as exc:
         parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
-    serve(options.data, options.port, model=model, google=google)
+    serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon)

@@ -5,6 +5,7 @@
   background: #f6f7f1;
 }
 body { margin: 0; }
+[hidden] { display: none !important; }
 header { display: flex; justify-content: space-between; padding: 1.2rem max(5%, calc((100% - 920px) / 2)); background: #19382c; color: white; gap: 1rem; }
 header span { color: #d0e7d4; }
 main { width: min(90%, 920px); margin: 3rem auto; display: grid; gap: 1.5rem; }
