@@ -18,6 +18,13 @@
       <form id="goal-form">
         <label for="goal">Objective</label>
         <textarea id="goal" required maxlength="500" rows="3">Summarize the quarterly report in a spreadsheet, schedule a Calendar event, and prepare an email draft.</textarea>
+        <label for="workflow-family" id="family-label" hidden>Load an offline workflow example</label>
+        <select id="workflow-family" hidden>
+          <option value="coordination">Project coordination · 20 tasks</option>
+          <option value="inventory">Inventory management · 12 tasks</option>
+          <option value="onboarding">Employee onboarding · 6 tasks</option>
+          <option value="reporting">Business reporting · 3 tasks</option>
+        </select>
         <button type="submit">Preview plan</button>
       </form>
       <p id="notice" role="status"></p>

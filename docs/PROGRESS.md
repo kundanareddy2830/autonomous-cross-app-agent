@@ -199,3 +199,7 @@ The [checkpoint](../FINAL_PROJECT_STATUS.md) identifies the selected runtime, hi
 ### Google product integration
 
 The [Windows product guide](GOOGLE_PRODUCT_RUNBOOK.md) covers the simulator and the dedicated Google profile. The new product path persists exact approval and intent, supports authenticated Sheets read-back across restart, and blocks ambiguous Calendar replay. The implementation was exercised through mocked Google HTTP and the localhost application endpoints. The standalone pilot and pinned research files remain separate.
+
+### Offline long-horizon workflows
+
+The [long-horizon product checkpoint](LONG_HORIZON_PRODUCT.md) adds staged exact approvals, simulated multi-source dependency graphs, field-scoped revalidation and a 20-task localhost demonstration. The accepted live product and independent evaluation packages remain separate.
