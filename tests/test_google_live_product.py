@@ -276,7 +276,7 @@ def test_mock_demo_interruption_through_http_and_process_restart(tmp_path):
                     try:
                         assert call("/api/capabilities")["mock_demo"]
                         break
-                    except URLError:
+                    except (URLError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
                         if process.poll() is not None:
                             raise
                         sleep(0.05)

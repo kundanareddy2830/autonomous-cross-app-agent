@@ -96,7 +96,7 @@ def test_http_application_reopens_same_run_after_process_restart(tmp_path):
                         with urlopen(origin, timeout=1) as response:
                             assert b"Workspace Agent" in response.read()
                         break
-                    except URLError:
+                    except (URLError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
                         if process.poll() is not None:
                             raise
                         sleep(.05)
