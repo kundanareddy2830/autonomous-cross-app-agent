@@ -8,11 +8,13 @@
   <script src="/product.js" defer></script>
 </head>
 <body>
-  <header><strong>Workspace Agent</strong><span>Local simulator</span></header>
+  <header><strong>Workspace Agent</strong><span id="mode">Loading mode</span></header>
   <main>
     <section class="intro">
       <h1>Plan and run a workflow</h1>
       <p id="connections">Checking planning and app connections...</p>
+      <button type="button" id="connect" hidden>Connect Google</button>
+      <button type="button" id="disconnect" hidden>Disconnect Google</button>
       <form id="goal-form">
         <label for="goal">Objective</label>
         <textarea id="goal" required maxlength="500" rows="3">Summarize the quarterly report in a spreadsheet, schedule a Calendar event, and prepare an email draft.</textarea>
@@ -23,6 +25,7 @@
     <section id="run" hidden>
       <div class="section-header"><h2>Workflow</h2><span id="budget"></span></div>
       <p id="summary" role="status"></p>
+      <p id="intervention" role="status" hidden></p>
       <ul id="steps" class="steps"></ul>
       <details open><summary>Exact proposed writes</summary><pre id="writes"></pre></details>
       <div class="actions">

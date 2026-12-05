@@ -1,5 +1,6 @@
 const element = (id) => document.getElementById(id);
 let run;
+let capabilities;
 
 const statuses = {
   pending: "Pending",
@@ -22,6 +23,7 @@ const eventNames = {
   "plan-preview": "Plan created",
   "write-preview": "Exact writes prepared",
   "exact-simulated-write-grant": "Simulated writes approved",
+  "exact-google-write-grant": "Google writes approved",
 };
 
 function line(title, detail, state) {
@@ -37,30 +39,45 @@ function line(title, detail, state) {
 
 function render(record) {
   run = record;
-  localStorage.setItem("workspace-agent-run", record.id);
+  localStorage.setItem("workspace-agent-run-" + record.mode, record.id);
   element("run").hidden = false;
   const calls = record.events.filter((event) => event.event === "charged");
   const writes = calls.filter((event) => event.role === "mutation").length;
   element("budget").textContent =
     `${record.remaining} calls remaining · ${writes} writes attempted · ${calls.length - writes} verification reads`;
   const verified = record.steps.filter((step) => step.status === "verified").length;
-  element("summary").textContent = `${verified} of ${record.steps.length} simulated outputs verified · ${record.planner === "model-catalog" ? "Model-assisted route" : "Offline route"}`;
+  const recovered = record.steps.filter((step) => step.status === "verified" && step.recovered).length;
+  element("summary").textContent = `${verified} of ${record.steps.length} ${record.mode === "google" ? "Google" : "simulated"} outputs verified · ${recovered} recovered · ${record.planner === "model-catalog" ? "LLM-assisted catalog route" : "Deterministic offline route"}`;
+  const intervention = record.steps.some((step) => ["uncertain", "blocked", "approval-stale", "source-unverified"].includes(step.status));
+  element("intervention").hidden = !intervention;
+  element("intervention").textContent = "Review the evidence timeline. Resume checks saved intents without repeating an ambiguous write. Changed approved inputs or occupied resources require review.";
   element("steps").replaceChildren(...record.steps.map((step) => {
     const dependencies = step.needs.length ? ` ï¿½ Depends on ${step.needs.join(", ")}` : "";
     const fields = Object.values(step.sources || {}).flat();
     const requiredFields = fields.length ? ` · Checks ${fields.join(", ")}` : "";
-    return line(step.app, (statuses[step.status] || step.status) + dependencies + requiredFields, step.status);
+    return line(step.app, (step.status === "verified" && step.recovered ? "Recovered by read-back" : statuses[step.status] || step.status) + dependencies + requiredFields, step.status);
   }));
   element("writes").textContent = JSON.stringify(record.proposed, null, 2);
   element("events").replaceChildren(...record.events.map((event) => line(
     eventNames[event.event] || event.event,
-    [event.role, event.target, event.revision !== undefined ? `revision ${event.revision}` : ""]
+    [event.role, event.target, event.reason, event.revision !== undefined ? `revision ${event.revision}` : ""]
       .filter(Boolean).join(" ï¿½ "),
     event.event,
   )));
   element("approve").hidden = Boolean(record.approved);
   element("advance").hidden = !record.approved;
-  element("interrupt").hidden = !record.approved || record.steps.some((step) => step.dispatched);
+  element("approve").textContent = record.mode === "google" ? "Approve exact Google writes" : "Approve simulated writes";
+  element("interrupt").hidden = record.mode === "google" || !record.approved || record.steps.some((step) => step.dispatched);
+}
+
+function showCapabilities(state) {
+  capabilities = state;
+  const google = state.execution === "google";
+  element("mode").textContent = google ? "Google Workspace" : "Local simulator";
+  const planning = state.planning === "configured-model" ? "Hosted LLM-assisted catalog planning" : "Deterministic offline planning";
+  element("connections").textContent = `${planning} · ${google ? state.google_connected ? "Google connected" : "Google disconnected" : "Simulated applications"}`;
+  element("connect").hidden = !google || state.google_connected;
+  element("disconnect").hidden = !google || !state.google_connected;
 }
 
 async function request(path, body) {
@@ -73,7 +90,8 @@ async function request(path, body) {
     } : {});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    render(data);
+    if ("execution" in data) showCapabilities(data);
+    else render(data);
   } catch (error) {
     element("notice").textContent = error.message;
   } finally {
@@ -88,8 +106,8 @@ element("goal-form").addEventListener("submit", (event) => {
 element("approve").addEventListener("click", () => request("/api/approve", {id: run.id, writes: run.proposed}));
 element("advance").addEventListener("click", () => request("/api/advance", {id: run.id}));
 element("interrupt").addEventListener("click", () => request("/api/advance", {id: run.id, interrupt: true}));
-const previous = localStorage.getItem("workspace-agent-run");
-if (previous) request(`/api/run/${encodeURIComponent(previous)}`);
+element("connect").addEventListener("click", () => request("/api/google/connect", {}));
+element("disconnect").addEventListener("click", () => request("/api/google/disconnect", {}));
 
 fetch("/api/capabilities")
   .then((response) => {
@@ -97,7 +115,12 @@ fetch("/api/capabilities")
     return response.json();
   })
   .then((state) => {
-    const planning = state.planning === "configured-model" ? "Configured model planner" : "Offline planner";
-    element("connections").textContent = `${planning} · Google accounts disconnected`;
+    showCapabilities(state);
+    if (capabilities.execution === "google") {
+      element("goal").value = "Summarize the quarterly report in a spreadsheet and schedule a Calendar event.";
+    }
+    const previous = localStorage.getItem("workspace-agent-run-" + state.execution) ||
+      (state.execution === "simulated" && localStorage.getItem("workspace-agent-run"));
+    if (previous) request(`/api/run/${encodeURIComponent(previous)}`);
   })
   .catch(() => { element("connections").textContent = "Connection status unavailable"; });
