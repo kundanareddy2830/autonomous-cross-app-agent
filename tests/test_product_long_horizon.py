@@ -167,6 +167,110 @@ def test_changed_new_payload_requires_reapproval(tmp_path):
         runtime.approve(run["id"], original)
 
 
+def test_dispatched_operation_is_never_reapproved_for_changed_input(tmp_path):
+    world, runtime, run = setup(tmp_path, "reporting")
+    original = run["proposed"]
+    runtime.approve(run["id"], original)
+    first = runtime.advance(run["id"])
+    target = first["steps"][0]["target"]
+    assert status(first)["actuals"] == "verified"
+    edit(world, "drive:report", {"revenue": 43000})
+    reopened = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path))
+    changed = reopened.advance(run["id"])
+    assert status(changed)["actuals"] == "approval-stale"
+    assert status(changed)["variance-review"] == "blocked"
+    assert target not in changed["proposed"]
+    with pytest.raises(ValueError, match="Approval"):
+        reopened.approve(run["id"], {target: dict(original[target], revenue=43000)})
+    assert world.read(target).fields == original[target]
+    with reopened._db() as db:
+        intent, = db.execute("SELECT operation,payload FROM horizon_intents WHERE target=?", (target,)).fetchall()
+    assert intent[0] == run["id"] + "/actuals" and json.loads(intent[1]) == original[target]
+    assert sum(e.get("role") == "mutation" for e in changed["events"]) == 1
+
+
+def test_stale_saved_proposal_after_restart_cannot_dispatch_or_revive_old_approval(tmp_path):
+    world, runtime, run = setup(tmp_path, "reporting")
+    old = run["proposed"]
+    target = run["steps"][0]["target"]
+    edit(world, "drive:report", {"revenue": 42001})
+    reopened = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path))
+    # Approval binds the historical display. Dispatch must still revalidate it.
+    reopened.approve(run["id"], old)
+    stale = reopened.advance(run["id"])
+    assert stale["proposed"][target]["revenue"] == 42001 and world.read(target) is None
+    assert target not in stale["approved"]
+    assert any(event["event"] == "stage-approval-invalidated" and event["writes"] == old for event in stale["events"])
+    edit(world, "drive:report", {"revenue": 42000})
+    reverted = reopened.advance(run["id"])
+    assert reverted["proposed"] == old and world.read(target) is None
+    edit(world, "drive:report", {"revenue": 42001})
+    fresh = reopened.advance(run["id"])
+    reopened.approve(run["id"], fresh["proposed"])
+    result = reopened.advance(run["id"])
+    assert status(result)["actuals"] == "verified"
+    assert world.read(target).fields["revenue"] == 42001
+    assert sum(e.get("role") == "mutation" for e in result["events"]) == 1
+
+
+def test_failed_intent_transaction_rolls_back_snapshot_debit_and_provider_call(tmp_path):
+    world, runtime, run = setup(tmp_path, "reporting")
+    runtime.approve(run["id"], run["proposed"])
+    target = run["steps"][0]["target"]
+    before = runtime.get(run["id"])
+    with runtime._db() as db:
+        db.execute("""CREATE TRIGGER fail_mutation_charge BEFORE INSERT ON events
+                      WHEN json_extract(NEW.detail, '$.role') = 'mutation'
+                      BEGIN SELECT RAISE(ABORT, 'injected write failure'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match="injected write failure"):
+        runtime.advance(run["id"])
+    stalled = runtime.get(run["id"])
+    assert stalled["remaining"] == before["remaining"] - 1  # The source recheck did succeed.
+    assert not stalled["steps"][0].get("dispatched") and world.read(target) is None
+    assert not any(e.get("role") == "mutation" for e in stalled["events"])
+    with runtime._db() as db:
+        assert db.execute("SELECT count(*) FROM horizon_intents").fetchone() == (0,)
+        db.execute("DROP TRIGGER fail_mutation_charge")
+    resumed = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path)).advance(run["id"])
+    assert status(resumed)["actuals"] == "verified"
+    assert sum(e.get("role") == "mutation" for e in resumed["events"]) == 1
+
+
+def test_intent_snapshot_disagreement_fails_closed(tmp_path):
+    world, runtime, run = setup(tmp_path, "reporting")
+    runtime.approve(run["id"], run["proposed"])
+    runtime.advance(run["id"], interrupt=True)
+    target = run["steps"][0]["target"]
+    with runtime._db() as db:
+        db.execute("UPDATE horizon_intents SET payload='{}' WHERE target=?", (target,))
+    reopened = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path))
+    with pytest.raises(PermissionError, match="durable intents disagree"):
+        reopened.advance(run["id"])
+    assert world.read(target).fields == run["proposed"][target]
+    assert sum(e.get("role") == "mutation" for e in reopened.get(run["id"])["events"]) == 1
+
+
+def test_two_interruptions_leave_ambiguous_fan_in_and_verified_independent_effect(tmp_path):
+    world, runtime, run = setup(tmp_path)
+    runtime.approve(run["id"], run["proposed"])
+    runtime.advance(run["id"], interrupt=True)  # Roster committed without an acknowledgment.
+    with closing(sqlite3.connect(world.path)) as db, db:
+        db.execute("DELETE FROM app_witnesses")
+    restarted = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path))
+    restarted.advance(run["id"], interrupt=True)  # Orientation can dispatch independently.
+    again = HorizonRuntime(runtime.path, AtomicLocalWorkspace(world.path))
+    final = again.advance(run["id"])
+    assert status(final)["orientation"] == "verified" and final["steps"][1]["recovered"]
+    assert status(final)["roster"] == "uncertain" and status(final)["manager-brief"] == "blocked"
+    assert world.read(final["steps"][0]["target"]).operation is None
+    assert world.read(final["steps"][1]["target"]).operation == run["id"] + "/orientation"
+    manager = next(s for s in final["steps"] if s["id"] == "manager-brief")
+    assert world.read(manager["target"]) is None and manager["target"] not in final["proposed"]
+    with again._db() as db:
+        assert db.execute("SELECT count(*) FROM horizon_intents").fetchone() == (2,)
+    assert sum(e.get("role") == "mutation" for e in final["events"]) == 2
+
+
 def test_no_mutation_when_budget_cannot_reserve_verification(tmp_path):
     world, runtime, run = setup(tmp_path, "reporting", budget=3)
     runtime.approve(run["id"], run["proposed"])

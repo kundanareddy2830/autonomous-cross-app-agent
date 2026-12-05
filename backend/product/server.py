@@ -25,7 +25,7 @@ TIMELINE = {
     "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
     "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
     "exact-simulated-write-grant", "exact-google-write-grant",
-    "revalidation-started", "scope-revalidated",
+    "revalidation-started", "scope-revalidated", "stage-approval-invalidated",
 }
 INTERVENTION = {
     "Target already has a durable intent", "Reserved target is occupied", "Independent evidence is insufficient",

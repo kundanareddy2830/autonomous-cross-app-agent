@@ -28,6 +28,7 @@ const eventNames = {
   "exact-google-write-grant": "Google writes approved",
   "revalidation-started": "Rechecking workflow evidence",
   "scope-revalidated": "Rechecked fields available to dependent tasks",
+  "stage-approval-invalidated": "Source changed. Previous stage approval no longer applies.",
 };
 
 function line(title, detail, state) {

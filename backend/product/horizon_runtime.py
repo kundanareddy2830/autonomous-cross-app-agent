@@ -35,6 +35,8 @@ class HorizonRuntime(Runtime):
         run = self._load(run_id)
         if not run["proposed"] or encode(writes) != encode(run["proposed"]):
             raise ValueError("Approval must match the full displayed stage")
+        if any(s.get("dispatched") and s["target"] in writes for s in run["steps"]):
+            raise PermissionError("A dispatched target cannot be approved again")
         approved = run["approved"] or {}
         approved.update(writes)
         run.update(approved=approved, proposed={})
@@ -47,25 +49,37 @@ class HorizonRuntime(Runtime):
             raise PermissionError("Approve the first stage before execution")
         return self._pass(run, dispatch=True, interrupt=interrupt)
 
+    def _load(self, run_id):
+        run = super()._load(run_id)
+        approved = run["approved"] or {}
+        attempted = [s for s in run["steps"] if s.get("dispatched")]
+        if any(s["target"] not in approved for s in attempted):
+            raise PermissionError("An attempted task has no original approved payload")
+        expected = {(s["target"], f'{run_id}/{s["id"]}', encode(approved[s["target"]])) for s in attempted}
+        with self._db() as db:
+            recorded = set(db.execute(
+                "SELECT target, operation, payload FROM horizon_intents WHERE run=?", (run_id,)
+            ).fetchall())
+        if recorded != expected:
+            raise PermissionError("Run snapshot and durable intents disagree")
+        return run
+
     def _claim(self, run, step, operation, payload):
         """Commit immutable intent, debit and run state before provider dispatch."""
-        step.update(dispatched=True, status="uncertain")
-        run["remaining"] -= 1
-        try:
-            with self._db() as db:
-                db.execute("INSERT INTO horizon_intents VALUES (?, ?, ?, ?)",
-                           (step["target"], run["id"], operation, encode(payload)))
-                db.execute("UPDATE runs SET snapshot=? WHERE id=?", (encode(run), run["id"]))
-                db.execute("INSERT INTO events(run, detail) VALUES (?, ?)",
-                           (run["id"], encode({"event": "charged", "role": "mutation",
-                                               "target": step["target"], "operation": operation})))
-        except sqlite3.IntegrityError:
-            step["dispatched"] = False
-            step["status"] = "blocked"
-            run["remaining"] += 1
-            self._save(run, "needs-intervention", target=step["target"], reason="Target already has a durable intent")
-            return False
-        return True
+        claimed = dict(step, dispatched=True, status="uncertain")
+        snapshot = dict(run, remaining=run["remaining"] - 1,
+                        steps=[claimed if item is step else item for item in run["steps"]])
+        with self._db() as db:
+            db.execute("INSERT INTO horizon_intents VALUES (?, ?, ?, ?)",
+                       (step["target"], run["id"], operation, encode(payload)))
+            updated = db.execute("UPDATE runs SET snapshot=? WHERE id=?", (encode(snapshot), run["id"]))
+            if updated.rowcount != 1:
+                raise sqlite3.DatabaseError("Missing run during durable claim")
+            db.execute("INSERT INTO events(run, detail) VALUES (?, ?)",
+                       (run["id"], encode({"event": "charged", "role": "mutation",
+                                           "target": step["target"], "operation": operation})))
+        step.update(claimed)
+        run["remaining"] = snapshot["remaining"]
 
     def _observe(self, run, target):
         if run["remaining"] < 1:
@@ -108,6 +122,12 @@ class HorizonRuntime(Runtime):
                     step["status"] = ("budget-blocked" if not run["remaining"] else
                                       "blocked" if step["needs"] else "source-unverified")
                     continue
+                if authorized is not None and fresh != authorized:
+                    # A confirmed mismatch invalidates the unused grant even if
+                    # the source later changes back. Keep its provenance in the journal.
+                    approved.pop(target)
+                    run["approved"] = approved
+                    self._save(run, "stage-approval-invalidated", target=target, writes={target: authorized})
                 if run["remaining"] < 2:
                     step["status"] = "budget-blocked"
                     continue
@@ -117,8 +137,7 @@ class HorizonRuntime(Runtime):
                     continue
                 if not dispatch:
                     continue
-                if not self._claim(run, step, operation, fresh):
-                    continue
+                self._claim(run, step, operation, fresh)
                 try:
                     self.provider.create(target, operation, fresh)
                 except (TimeoutError, ConnectionError):
