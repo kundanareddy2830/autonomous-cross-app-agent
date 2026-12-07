@@ -1,20 +1,24 @@
 """Single-user localhost application. Run with python -m backend.product.server."""
 
 import argparse
+from contextlib import closing, nullcontext
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
+import sqlite3
 from urllib.parse import urlsplit
 
 from backend.llm.planning_model import PlannerModel
 
 from .atomic_local import AtomicLocalWorkspace
+from .dynamic import DynamicRuntime
 from .google_live import GoogleProvider, GoogleTarget
 from .google_runtime import GoogleRuntime
 from .horizon_catalog import seed
 from .horizon_runtime import HorizonRuntime
+from .local_artifacts import LocalArtifacts, checked
 from .plans import catalog_proposer
-from .planner_config import hosted_planner
+from .planner_config import RecordedPlanner, hosted_planner
 from .runtime import Runtime
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -25,19 +29,19 @@ TIMELINE = {
     "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
     "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
     "exact-simulated-write-grant", "exact-google-write-grant",
-    "revalidation-started", "scope-revalidated", "stage-approval-invalidated",
+    "revalidation-started", "scope-revalidated", "stage-approval-invalidated", "model-plan-validated",
 }
 INTERVENTION = {
     "Target already has a durable intent", "Reserved target is occupied", "Independent evidence is insufficient",
 }
 
 
-def public_run(record: dict) -> dict:
+def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
     """Keep exact proposals for consent, and expose only task aliases in the timeline."""
-    horizon = record["planner"] == "horizon-catalog"
+    horizon = record["planner"] in {"horizon-catalog", "dynamic-local"}
     aliases = {step["target"]: step["id"] if horizon else step["app"] for step in record["steps"]}
     allowed_fields = {"period", "revenue", "summary", "start", "end", "source_outputs"}
-    proposed = {key: value for key, value in record.get("proposed", {}).items() if key in aliases}
+    proposed = {} if dynamic else {key: value for key, value in record.get("proposed", {}).items() if key in aliases}
     horizon_fields = {s["target"]: {*s["fields"], "label"} for s in record["steps"]}
     if any(not isinstance(values, dict) or not values.keys() <= (horizon_fields[key] if horizon else allowed_fields)
            or any(type(value) not in (str, int) for value in values.values()) for key, values in proposed.items()):
@@ -60,6 +64,7 @@ def public_run(record: dict) -> dict:
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
         "planner": record["planner"], "approved": record["approved"] is not None,
         "proposed": proposed,
+        **(dynamic.public_details(record) if dynamic else {}),
         **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
         "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"], "status": s["status"],
                    "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered")),
@@ -70,13 +75,22 @@ def public_run(record: dict) -> dict:
 
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
-          google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False) -> None:
+          google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False,
+          local_inputs: tuple[str, ...] = ()) -> None:
     if long_horizon and (google is not None or model is not None or mock_demo):
         raise ValueError("Long-horizon mode uses the deterministic offline provider")
-    directory.mkdir(parents=True, exist_ok=True)
+    if local_inputs and (model is None or google is not None or mock_demo or long_horizon):
+        raise ValueError("Dynamic local mode requires a planning model and a separate workspace")
+    if not local_inputs:
+        directory.mkdir(parents=True, exist_ok=True)
     propose = catalog_proposer(model) if model is not None else None
     ledger = "product-google-mock.sqlite" if mock_demo else "product-google.sqlite"
-    if long_horizon:
+    dynamic = None
+    if local_inputs:
+        assert model is not None
+        dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs), model)
+        runtime = dynamic
+    elif long_horizon:
         world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
         seed(world.path)
         runtime = HorizonRuntime(directory / "horizon.sqlite", world)
@@ -88,10 +102,11 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
         raise ValueError("Mock demo requires an injected provider with no OAuth client")
 
     def capabilities():
-        return {"execution": "horizon" if long_horizon else "google" if google else "simulated",
+        return {"execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
                 "mock_demo": mock_demo,
-                "planning": "configured-model" if model is not None else "offline"}
+                "planning": ("recorded-model" if isinstance(model, RecordedPlanner) else
+                             "configured-model" if model is not None else "offline")}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args) -> None:
@@ -122,7 +137,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.result(capabilities())
             elif path.startswith("/api/run/"):
                 try:
-                    self.result(public_run(runtime.get(path.removeprefix("/api/run/"))))
+                    self.result(public_run(runtime.get(path.removeprefix("/api/run/")), dynamic))
                 except ValueError:
                     self.result({"error": "Unknown run."}, 404)
                 except Exception:
@@ -152,14 +167,16 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                         goal = data.get("goal")
                         if not isinstance(goal, str):
                             raise ValueError("Enter a workflow objective.")
-                        result = public_run(runtime.preview(goal))
+                        result = public_run(runtime.preview(goal), dynamic)
                     case "/api/approve":
-                        result = public_run(runtime.approve(data["id"], data["writes"]))
+                        record = (dynamic.approve_digest(data["id"], data["digest"]) if dynamic
+                                  else runtime.approve(data["id"], data["writes"]))
+                        result = public_run(record, dynamic)
                     case "/api/advance":
                         if data.get("interrupt") is True and google is not None and not mock_demo:
                             self.result({"error": "Interruption controls are available only in offline demonstrations."}, 400)
                             return
-                        result = public_run(runtime.advance(data["id"], interrupt=data.get("interrupt") is True))
+                        result = public_run(runtime.advance(data["id"], interrupt=data.get("interrupt") is True), dynamic)
                     case _:
                         self.result({"error": "Unknown action."}, 404)
                         return
@@ -173,7 +190,13 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             except Exception:
                 self.result({"error": "Execution interrupted. Inspect the saved run before resuming."}, 500)
 
-    with HTTPServer(("127.0.0.1", port), Handler) as server:
+    lock = directory.absolute() / "dynamic-session.sqlite"
+    if dynamic and (lock.exists() or lock.is_symlink()):
+        checked(lock, regular=True)
+    with (closing(sqlite3.connect(lock, timeout=0)) if dynamic else nullcontext()) as session, \
+            HTTPServer(("127.0.0.1", port), Handler) as server:
+        if session is not None:
+            session.execute("BEGIN EXCLUSIVE")
         print(f"Workspace Agent at {origin}", flush=True)
         server.serve_forever()
 
@@ -185,13 +208,23 @@ if __name__ == "__main__":
     parser.add_argument("--allow-hosted-planner", action="store_true")
     parser.add_argument("--hosted-request-limit", type=int)
     parser.add_argument("--long-horizon", action="store_true")
+    parser.add_argument("--local-input", action="append", default=[], metavar="FILENAME",
+                        help="Allow one named file under --data/inputs in dynamic planning mode")
+    parser.add_argument("--recorded-model-plans", type=Path,
+                        help="Replay externally generated plans in the dynamic local workspace")
     parser.add_argument("--google-profile", type=Path)
     parser.add_argument("--google-client", type=Path)
     parser.add_argument("--google-witness-key", type=Path)
     options = parser.parse_args()
     try:
         model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
+        if options.recorded_model_plans:
+            if model is not None or not options.local_input:
+                raise ValueError("Recorded plans require a separate dynamic workspace without hosted planning")
+            model = RecordedPlanner(options.recorded_model_plans)
         paths = (options.google_profile, options.google_client, options.google_witness_key)
+        if options.local_input and (model is None or options.long_horizon or any(paths)):
+            raise ValueError("Use explicit model configuration and a separate dynamic workspace")
         if options.long_horizon and (model is not None or any(paths)):
             raise ValueError("Long-horizon mode cannot use Google or hosted planning")
         google = None
@@ -207,4 +240,5 @@ if __name__ == "__main__":
             google = GoogleProvider(profile, key, client_path)
     except (ValueError, TypeError, OSError) as exc:
         parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
-    serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon)
+    serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon,
+          local_inputs=tuple(options.local_input))

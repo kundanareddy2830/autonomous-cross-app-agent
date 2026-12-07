@@ -1,0 +1,163 @@
+from hashlib import sha256
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from backend.llm.planning_model import MockPlannerModel
+from backend.llm.hosted import HostedPlannerModel
+from backend.product.dynamic import DynamicRuntime, approval_hash
+from backend.product.local_artifacts import LocalArtifacts
+from backend.product.server import public_run
+
+
+def node(identity, tool, *inputs):
+    return {"id": identity, "tool": tool, "title": identity, "inputs": list(inputs)}
+
+
+def setup(tmp_path, nodes, *, unsupported=()):
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    (incoming / "doc.json").write_text('{"fact":"approved","private":"not sent to the model"}')
+    (incoming / "data.csv").write_text("week,count\n1,10\n2,15\n")
+    reply = json.dumps({"tasks": nodes, "unsupported": list(unsupported)})
+    model = MockPlannerModel((reply,))
+    provider = LocalArtifacts(tmp_path, ("doc.json", "data.csv"))
+    return DynamicRuntime(tmp_path, provider, model), model
+
+
+def approve(runtime, record):
+    return runtime.approve_digest(record["id"], approval_hash(record["proposed"]))
+
+
+def status(record):
+    return {step["id"]: step["status"] for step in record["steps"]}
+
+
+def test_actual_artifacts_restart_and_no_duplicate_dispatch(tmp_path):
+    runtime, model = setup(tmp_path, [
+        node("summary", "write-report", "task:extract.result", "task:stats.result"),
+        node("extract", "extract-text", "input:doc.json.fact"),
+        node("stats", "profile-csv", "input:data.csv.text"),
+    ])
+    record = runtime.preview("Make a document and data summary")
+    run = record["id"]
+    with pytest.raises(ValueError, match="no longer matches"):
+        runtime.approve_digest(run, "0" * 64)
+    approve(runtime, record)
+    paused = runtime.advance(run, interrupt=True)
+    assert status(paused)["extract"] == "uncertain"
+    file = tmp_path / "outputs" / run / "extract.md"
+    initial = (file.stat().st_mtime_ns, sha256(file.read_bytes()).hexdigest())
+
+    resumed = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("doc.json", "data.csv")), model)
+    (tmp_path / "inputs" / "doc.json").write_text('{"fact":"approved","private":"different"}')
+    next_stage = resumed.advance(run)
+    assert status(next_stage) == {"extract": "verified", "stats": "verified", "summary": "needs-approval"}
+    assert next_stage["steps"][0]["recovered"]
+    approve(resumed, next_stage)
+    final = resumed.advance(run)
+    assert set(status(final).values()) == {"verified"}
+    assert initial == (file.stat().st_mtime_ns, sha256(file.read_bytes()).hexdigest())
+    assert final["steps"][0]["preserved"]
+    assert "count,2,2,2,10,15,25" in (file.parent / "stats.csv").read_text()
+    assert "count,2,2,2,10,15,25" in (file.parent / "summary.md").read_text()
+    with closing(sqlite3.connect(resumed.path)) as db:
+        assert db.execute("SELECT count(*) FROM horizon_intents").fetchone() == (3,)
+    assert len(public_run(final, resumed)["artifacts"]) == 3
+
+
+def test_stale_grant_and_changed_output_block_dependents_but_not_independent_work(tmp_path):
+    runtime, _ = setup(tmp_path, [
+        node("first", "extract-text", "input:doc.json.fact"),
+        node("other", "export-csv", "input:data.csv.text"),
+        node("next", "write-outline", "task:first.result"),
+    ])
+    original = runtime.preview("Prepare an outline and a separate data table")
+    approve(runtime, original)
+    run = original["id"]
+    (tmp_path / "inputs" / "doc.json").write_text('{"fact":"changed"}')
+    partial = runtime.advance(run)
+    assert status(partial) == {"first": "needs-approval", "other": "verified", "next": "blocked"}
+    assert not (tmp_path / "outputs" / run / "first.md").exists()
+    approve(runtime, partial)
+    stage = runtime.advance(run)
+    assert status(stage)["next"] == "needs-approval"
+    approve(runtime, stage)
+    (tmp_path / "outputs" / run / "first.md").write_text("a different writer's output")
+    final = runtime.advance(run)
+    assert status(final) == {"first": "uncertain", "other": "verified", "next": "blocked"}
+    assert not (tmp_path / "outputs" / run / "next.md").exists()
+
+
+@pytest.mark.parametrize("nodes", [
+    [node("bad", "shell", "input:doc.json.fact")],
+    [node("bad", "extract-text", "input:../doc.json.fact")],
+    [node("bad", "extract-text", "task:bad.result")],
+    [node("con", "extract-text", "input:doc.json.fact")],
+    [node("bad", "profile-csv", "input:doc.json.fact")],
+])
+def test_rejects_untrusted_invalid_plans(tmp_path, nodes):
+    runtime, _ = setup(tmp_path, nodes)
+    with pytest.raises(ValueError):
+        runtime.preview("Attempt invalid plan")
+    assert not list((tmp_path / "outputs").iterdir())
+
+
+def test_unsupported_and_hard_link_input_not_readable(tmp_path, monkeypatch):
+    runtime, _ = setup(tmp_path, [], unsupported=("Sending email is unavailable",))
+    preview = runtime.preview("Send a message")
+    assert public_run(preview, runtime)["unsupported"] == ["Sending email is unavailable"]
+    filename = tmp_path / "inputs" / "doc.json"
+    # The Windows sandbox may disallow creating hard links even on NTFS.
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    stat = Path.lstat
+
+    def linked(path):
+        observed = stat(path)
+        if path == filename:
+            return SimpleNamespace(st_mode=observed.st_mode, st_nlink=2, st_file_attributes=0)
+        return observed
+
+    monkeypatch.setattr(Path, "lstat", linked)
+    assert runtime.artifacts.source(filename.name) is None
+
+
+def test_approval_view_omits_raw_inputs(tmp_path):
+    runtime, _ = setup(tmp_path, [node("report", "write-report", "input:doc.json.text")])
+    record = runtime.preview("Prepare a confidential local report")
+    view = public_run(record, runtime)
+    assert view["proposed"] == {}
+    assert view["writes"][0]["input_sha256"]["input_1"]
+    assert "not sent to the model" not in json.dumps(view)
+
+
+def test_hosted_planner_receives_objective_and_metadata_only(tmp_path):
+    first, _ = setup(tmp_path, [])
+    goals = []
+
+    def transport(request, timeout):
+        messages = json.loads(request.data)["messages"]
+        data = json.loads(messages[1]["content"])
+        assert "not sent to the model" not in messages[1]["content"]
+        assert data["sources"] == {"data.csv": ["text"], "doc.json": ["fact", "private", "text"]}
+        assert timeout == 45
+        goals.append(data["objective"])
+        tasks = ([node("statistics", "profile-csv", "input:data.csv.text")] if len(goals) == 1 else
+                 [node("outline", "write-outline", "input:doc.json.fact")])
+        return json.dumps({"choices": [{"finish_reason": "stop", "message": {
+            "content": json.dumps({"tasks": tasks, "unsupported": []})}}],
+            "usage": {"total_tokens": 20}}).encode()
+
+    hosted = HostedPlannerModel(endpoint="https://planner.example/api", model="test-model",
+                                api_key="fake-key", transport=transport)
+    runtime = DynamicRuntime(tmp_path, first.artifacts, hosted)
+    first_plan = runtime.preview("Count numeric observations")
+    second_plan = runtime.preview("Prepare a slide outline")
+    assert goals == ["Count numeric observations", "Prepare a slide outline"]
+    assert first_plan["steps"][0]["app"] == "profile-csv"
+    assert second_plan["steps"][0]["app"] == "write-outline"
+    assert first_plan["events"][-1]["usage"]["total_tokens"] == 20

@@ -207,3 +207,7 @@ The [long-horizon product checkpoint](LONG_HORIZON_PRODUCT.md) adds staged exact
 ### Horizon-scaling evaluator review candidate
 
 The [evaluator protocol](HORIZON_EVALUATOR_PROTOCOL.md) defines the development-only integrity package, matched arms, observation boundaries, independent scoring and reviewer custody. The public diagnostics contain no independent assignments. No final launcher or permission to execute an independent study is included.
+
+### Dynamic local product
+
+The [dynamic workspace guide](DYNAMIC_LOCAL_PRODUCT.md) documents model-generated DAGs, six deterministic local tools, stage approval and real Markdown and CSV deliverables. The mode inherits the accepted long-horizon runtime. The localhost demonstration used two recorded model replies and verified all nine files. The first run resumed after process interruption without repeating its completed file operation. Hosted planning is configured separately and was tested with an injected transport. It still needs a live connection test with authorized model access.
