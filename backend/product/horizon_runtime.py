@@ -17,10 +17,13 @@ class HorizonRuntime(Runtime):
             db.execute("CREATE TABLE IF NOT EXISTS horizon_intents (target TEXT PRIMARY KEY, run TEXT, operation TEXT, payload TEXT)")
 
     def preview(self, goal, *, budget=400):
+        family = choose(goal)
+        return self._preview_tasks(family, validate(CATALOG[family]), budget)
+
+    def _preview_tasks(self, family, tasks, budget):
+        """Start a trusted, already validated task catalog."""
         if not 1 <= budget <= 400:
             raise ValueError("Expected a bounded tool-call budget")
-        family = choose(goal)
-        tasks = validate(CATALOG[family])
         run_id = uuid4().hex
         pending = [{"id": t.id, "app": t.app, "label": t.label, "bindings": t.bindings,
                     "fields": sorted(t.bindings), "needs": t.needs, "target": f"{t.app}:{run_id}/{t.id}",
@@ -89,6 +92,14 @@ class HorizonRuntime(Runtime):
         except (ConnectionError, TimeoutError, FileNotFoundError):
             return None
 
+    def _attributes(self, observed, operation, step):
+        # Sheets uses the witness, and the other offline adapters expose native operation IDs.
+        return observed is not None and observed.operation == operation
+
+    def _certified_fields(self, observed, fresh, authorized):
+        return {field: observed.fields[field] for field, value in fresh.items()
+                if field != "label" and authorized.get(field) == value}
+
     def _pass(self, run, *, dispatch, interrupt=False):
         # One bounded observation view per pass. A new pass never reuses stale read-back.
         sources, verified_fields = {}, {}
@@ -153,16 +164,13 @@ class HorizonRuntime(Runtime):
                 observed, target=target, operation=operation, expected=authorized,
                 acknowledged=step.get("acknowledged", False), account_id=self.provider.account_id
             ))
-            # Sheets uses the witness, and the other offline adapters expose native operation IDs.
-            if observed is None or observed.operation != operation:
-                verified = False
+            verified = verified and self._attributes(observed, operation, step)
             if not verified:
                 step["status"] = "budget-blocked" if before == 0 else "uncertain"
                 self._save(run, "needs-intervention", target=target, reason="Independent evidence is insufficient")
                 continue
             assert observed is not None and authorized is not None
-            scoped = {field: observed.fields[field] for field, value in fresh.items()
-                      if field != "label" and authorized.get(field) == value}
+            scoped = self._certified_fields(observed, fresh, authorized)
             verified_fields[step["id"]] = scoped
             if complete_inputs and fresh == authorized:
                 step["status"] = "verified"

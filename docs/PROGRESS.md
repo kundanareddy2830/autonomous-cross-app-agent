@@ -203,3 +203,7 @@ The [Windows product guide](GOOGLE_PRODUCT_RUNBOOK.md) covers the simulator and 
 ### Offline long-horizon workflows
 
 The [long-horizon product checkpoint](LONG_HORIZON_PRODUCT.md) adds staged exact approvals, simulated multi-source dependency graphs, field-scoped revalidation and a 20-task localhost demonstration. The accepted live product and independent evaluation packages remain separate.
+
+### Horizon-scaling evaluator review candidate
+
+The [evaluator protocol](HORIZON_EVALUATOR_PROTOCOL.md) defines the development-only integrity package, matched arms, observation boundaries, independent scoring and reviewer custody. The public diagnostics contain no independent assignments. No final launcher or permission to execute an independent study is included.
