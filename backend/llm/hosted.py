@@ -3,8 +3,9 @@
 import json
 import os
 from collections.abc import Callable
+from enum import StrEnum
 from http.client import HTTPException
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -16,10 +17,59 @@ _MAX_RESPONSE_BYTES = 512 * 1024
 Transport = Callable[[Request, float], bytes]
 
 
+class HostedErrorCode(StrEnum):
+    AUTHENTICATION = "provider_authentication"
+    ACCESS_DENIED = "provider_access_denied"
+    MODEL_ACCESS = "provider_model_access"
+    LIMIT = "provider_quota_or_rate_limit"
+    BAD_REQUEST = "provider_invalid_request"
+    CONNECTIVITY = "provider_connectivity"
+
+
+class HostedError(ProviderError):
+    def __init__(self, code: ProviderErrorCode | HostedErrorCode, *, upstream_status: int | None = None):
+        self.code = code
+        self.usage = None
+        self.upstream_status = upstream_status
+        RuntimeError.__init__(self, code.value)
+
+
 class _RejectRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # Never forward authorization or the prompt to a redirected destination.
         return None
+
+
+def _http_failure(error: HTTPError) -> ProviderError:
+    # Only recognize explicit machine codes. Messages and headers can contain
+    # submitted data and must never become part of an application response.
+    status = error.code
+    machine_code = None
+    try:
+        body = json.loads(error.read(8192))
+        machine_code = body.get("error", {}).get("code")
+    except (AttributeError, ValueError, OSError, HTTPException, RecursionError):
+        pass
+    finally:
+        error.close()
+    return _status_failure(status, machine_code)
+
+
+def _status_failure(status: int, machine_code: object) -> ProviderError:
+    if status == 401:
+        category = HostedErrorCode.AUTHENTICATION
+    elif status == 429 or machine_code in ("insufficient_quota", "rate_limit_exceeded"):
+        category = HostedErrorCode.LIMIT
+    elif machine_code in ("model_not_found", "model_decommissioned", "model_permission_blocked",
+                          "model_permission_blocked_org", "model_permission_blocked_project"):
+        category = HostedErrorCode.MODEL_ACCESS
+    elif machine_code == "json_validate_failed":
+        category = ProviderErrorCode.INVALID_RESPONSE
+    else:
+        category = {400: HostedErrorCode.BAD_REQUEST, 403: HostedErrorCode.ACCESS_DENIED,
+                    408: ProviderErrorCode.TIMEOUT, 422: HostedErrorCode.BAD_REQUEST,
+                    504: ProviderErrorCode.TIMEOUT}.get(status, ProviderErrorCode.UNAVAILABLE)
+    return HostedError(category, upstream_status=status)
 
 
 def _send(request: Request, timeout: float) -> bytes:
@@ -43,7 +93,7 @@ class HostedPlannerModel:
     """The application must explicitly choose this adapter and trust its endpoint."""
 
     def __init__(
-        self, *, endpoint: str, model: str, api_key: str, transport: Transport = _send,
+        self, *, endpoint: str, model: str, api_key: str, transport: Transport | None = None,
     ) -> None:
         parsed = urlsplit(endpoint)
         if (
@@ -56,7 +106,13 @@ class HostedPlannerModel:
         self._endpoint = endpoint
         self._model = model
         self._api_key = api_key
-        self._transport = transport
+        if parsed.hostname == "api.groq.com" and transport is None:
+            from .groq_transport import ENDPOINT, send
+            if endpoint != ENDPOINT:
+                raise ValueError("Use the full Groq chat completions endpoint")
+            self._transport = send
+        else:
+            self._transport = transport or _send
 
     @property
     def name(self) -> str:
@@ -84,12 +140,16 @@ class HostedPlannerModel:
         }, method="POST")
         try:
             response = self._transport(request, timeout)
+        except HTTPError as error:
+            raise _http_failure(error) from None
         except TimeoutError:
             raise ProviderError(ProviderErrorCode.TIMEOUT) from None
         except URLError as error:
-            code = ProviderErrorCode.TIMEOUT if isinstance(error.reason, TimeoutError) else ProviderErrorCode.UNAVAILABLE
-            raise ProviderError(code) from None
-        except (HTTPException, OSError):
+            code = ProviderErrorCode.TIMEOUT if isinstance(error.reason, TimeoutError) else HostedErrorCode.CONNECTIVITY
+            raise HostedError(code) from None
+        except OSError:
+            raise HostedError(HostedErrorCode.CONNECTIVITY) from None
+        except HTTPException:
             raise ProviderError(ProviderErrorCode.UNAVAILABLE) from None
         if len(response) > _MAX_RESPONSE_BYTES:
             raise ProviderError(ProviderErrorCode.INVALID_RESPONSE)

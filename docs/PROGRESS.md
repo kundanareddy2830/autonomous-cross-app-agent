@@ -211,3 +211,7 @@ The [evaluator protocol](HORIZON_EVALUATOR_PROTOCOL.md) defines the development-
 ### Dynamic local product
 
 The [dynamic workspace guide](DYNAMIC_LOCAL_PRODUCT.md) documents model-generated DAGs, six deterministic local tools, stage approval and real Markdown and CSV deliverables. The mode inherits the accepted long-horizon runtime. The localhost demonstration used two recorded model replies and verified all nine files. The first run resumed after process interruption without repeating its completed file operation. Hosted planning is configured separately and was tested with an injected transport. It still needs a live connection test with authorized model access.
+
+The owner reported successful standalone JSON generation using Groq SDK 1.7.0. The application now uses that SDK for the canonical Groq endpoint with redirects and automatic retries disabled. Offline HTTP transport tests exercise routing, budget consumption, timeout handling, usage and sanitized failures. Live integrated demonstrations await separate authorization.
+
+The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequent authorized outcomes. The warehouse graph completed three verified local operations. Follow-up work adds checked checklist and CSV content, sanitized proposal diagnostics and composable Google source fields. The mixed runtime uses the existing profile-bound Google reader and local Enhanced PPAE executor. It has been tested against mocked provider responses.

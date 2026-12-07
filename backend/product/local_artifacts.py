@@ -11,7 +11,8 @@ import re
 import sqlite3
 import stat
 
-from .local_tools import FIELDS_LIMIT, TOOLS
+from .local_tools import FIELDS_LIMIT, TOOLS, content_valid
+from .google_live import GoogleProvider
 from .provider import Fields, LOCAL_ACCOUNT, Observation
 
 INPUT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}\.(?:txt|md|csv|json)")
@@ -54,7 +55,7 @@ class LocalArtifacts:
     mode = "simulated"
     account_id = LOCAL_ACCOUNT
 
-    def __init__(self, directory: Path, allowed: tuple[str, ...]) -> None:
+    def __init__(self, directory: Path, allowed: tuple[str, ...], *, google: GoogleProvider | None = None) -> None:
         if not 1 <= len(allowed) <= 12 or len(set(allowed)) != len(allowed):
             raise ValueError("Allowlist between one and twelve distinct input files")
         if any(not INPUT_NAME.fullmatch(name) or name.split(".", 1)[0] in RESERVED for name in allowed):
@@ -67,14 +68,42 @@ class LocalArtifacts:
         self.outputs.mkdir(exist_ok=True)
         checked(self.outputs)
         self.allowed = frozenset(allowed)
+        self.google = google
+        self.connected_schema = {"google-drive": ["period", "revenue"],
+                                 "google-sheet": ["period", "revenue"],
+                                 "google-calendar": ["summary", "start", "end"]} if google else {}
         self.database = self.root / "dynamic-artifacts.sqlite"
         if self.database.exists() or self.database.is_symlink():
             checked(self.database, regular=True)
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS receipts "
                        "(target TEXT PRIMARY KEY, operation TEXT UNIQUE, payload TEXT, digest TEXT)")
+            if google:
+                db.execute("CREATE TABLE IF NOT EXISTS google_binding (id INTEGER PRIMARY KEY, binding TEXT)")
+                db.execute("INSERT OR IGNORE INTO google_binding VALUES (1, ?)", (google.binding,))
+                if db.execute("SELECT binding FROM google_binding WHERE id=1").fetchone() != (google.binding,):
+                    raise PermissionError("Workspace is bound to another Google profile")
 
     def source(self, name: str) -> Observation | None:
+        if self.google and name in self.connected_schema:
+            google = self.google
+            if not google.connected:
+                return None
+            target = {"google-drive": "drive:quarterly", "google-sheet": google.sheet_target,
+                      "google-calendar": google.calendar_target}[name]
+            try:
+                observed = google.read(target)
+            except (OSError, ValueError):
+                return None
+            if (observed is None or observed.account_id != google.account_id or observed.target != target
+                    or not observed.fresh or not set(self.connected_schema[name]) <= observed.fields.keys()):
+                return None
+            if name == "google-sheet" and not (observed.operation and observed.marker_eligible):
+                return None
+            fields = {field: observed.fields[field] for field in self.connected_schema[name]}
+            if any(type(value) not in (str, int) or len(str(value)) > FIELDS_LIMIT for value in fields.values()):
+                return None
+            return Observation("drive:" + name, observed.revision, fields)
         if name not in self.allowed:
             return None
         try:
@@ -115,8 +144,13 @@ class LocalArtifacts:
             raw = read_bytes(path)
             if sha256(raw).hexdigest() != digest:
                 return None
-            return ArtifactObservation(target, 1, json.loads(payload), operation, result=raw.decode("utf-8"))
-        except (OSError, ValueError):
+            fields = json.loads(payload)
+            result = raw.decode("utf-8")
+            if not content_valid(target.partition(":")[0], result,
+                                 [str(fields[key]) for key in sorted(fields) if key != "label"]):
+                return None
+            return ArtifactObservation(target, 1, fields, operation, result=result)
+        except (OSError, ValueError, csv.Error):
             return None
 
     def create(self, target: str, operation: str, fields: Fields) -> None:

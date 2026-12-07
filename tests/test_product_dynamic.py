@@ -35,6 +35,30 @@ def status(record):
     return {step["id"]: step["status"] for step in record["steps"]}
 
 
+def test_actionable_safe_schema_and_graph_errors(tmp_path):
+    from backend.product.dynamic import PlanValidationError
+
+    runtime, _ = setup(tmp_path, [node("review", "extract-text", "input:secret-file.md.text")])
+    with pytest.raises(PlanValidationError, match=r"tasks\.0\.inputs\.0") as error:
+        runtime.preview("Prepare review")
+    assert "secret-file" not in str(error.value)
+    runtime.model = MockPlannerModel(('{"tasks":[],"unsupported":[],"private-detail":42}',))
+    with pytest.raises(PlanValidationError, match="unknown_field") as error:
+        runtime.preview("Prepare review")
+    assert "private-detail" not in str(error.value)
+
+
+def test_content_checks_distinguish_checklist_and_csv_errors():
+    from backend.product.local_tools import TOOLS, content_valid
+
+    source = ["# Notes\n## Tasks\nCheck stock\n### Audit\nVerify lead time"]
+    result = TOOLS["write-checklist"].render("Shift", source)
+    assert result.splitlines()[2:] == ["- [ ] Check stock", "- [ ] Verify lead time"]
+    assert content_valid("write-checklist", result, source)
+    assert not content_valid("write-checklist", result + "- [ ] # Notes\n", source)
+    assert not content_valid("export-csv", "item,count\nlabels,8", ["item,count\nlabels,9"])
+
+
 def test_actual_artifacts_restart_and_no_duplicate_dispatch(tmp_path):
     runtime, model = setup(tmp_path, [
         node("summary", "write-report", "task:extract.result", "task:stats.result"),

@@ -2,13 +2,31 @@
 
 This product mode accepts a natural-language objective and asks a configured model to return a bounded DAG using the local tool registry. The model receives the objective, allowlisted filenames, available field names and tool descriptions. File values stay on the machine. Avoid including confidential details in the objective or filenames when using a hosted endpoint.
 
-The structured plan passes strict validation for tool names, references, input formats, DAG order, cycles and size. The existing Enhanced PPAE HorizonRuntime handles exact stage approvals, dependency readiness, budget charges, durable intents, scoped revalidation and continuation. The older simulator and approved Google modes remain separate. A dynamic local DAG cannot call Google or send messages.
+The structured plan passes strict validation for tool names, references, input formats, DAG order, cycles and size. The existing Enhanced PPAE HorizonRuntime handles exact stage approvals, dependency readiness, budget charges, durable intents, scoped revalidation and continuation.
+
+### Connected Google sources
+
+Use a fresh workspace and add the existing `--google-profile`, `--google-client` and `--google-witness-key` options to the dynamic launch command only when the corresponding connection is authorized. Use **Connect Google** to connect the configured account. The dynamic planner sees source aliases and field names. The provider fetches their values during execution and revalidation. A node can bind any combination of these fields, allowlisted local fields and verified predecessor results within its tool's input limit.
+
+| Source alias | Available fields | Resource contract |
+|---|---|---|
+| `google-drive` | period, revenue | Configured Drive JSON report |
+| `google-sheet` | period, revenue | Configured Sheet row with verified operation witness |
+| `google-calendar` | summary, start, end | Configured confirmed event with matching identity and window |
+
+For example, a report can combine `input:google-drive.revenue` with `task:local-analysis.result` and feed a slide outline. The private workspace binds to the existing Google profile and signing key across restarts. Disconnection or insufficient source evidence blocks dependent work. The combined mode produces local files. Google writes continue to use the separately approved Google runtime and its exact resource previews.
+
+The registered operations `read-google-drive`, `read-google-sheet` and `read-google-calendar` each materialize their resource as a local two-row CSV. Their ordered inputs follow the fields in the table. A downstream task can use `task:<read-task-id>.result`. Each read uses the existing connected Google provider. The current account connection uses its existing OAuth scope set, which includes write-capable scopes. The combined graph exposes resource reads and local file writes only.
+
+Checklist read-back checks source item coverage and excludes Markdown ATX headings. CSV export read-back checks cell equivalence after spreadsheet escaping. A matching file hash establishes byte integrity. The other transformations have no independent assessment of factual or editorial quality.
 
 ## Start on Windows
 
 Use the repository's Python 3.13 virtual environment and pinned dependencies. Choose a private workspace folder such as `results/my-local-run`. Create `inputs` inside it and copy in the specific files to allow. Filenames must use lowercase ASCII and a supported extension. Each input is limited to 16,000 characters. The supported types are UTF-8 TXT, Markdown, CSV and JSON. JSON objects expose top-level string and integer fields separately. Other documents and the entire JSON representation can be used as text.
 
 Configure `PPAE_LLM_ENDPOINT`, `PPAE_LLM_MODEL` and `PPAE_LLM_API_KEY` privately in the launching shell, using an authorized HTTPS JSON-mode Chat Completions endpoint. Do not store the key in the workspace or paste it into chat. The explicit request limit controls the maximum number of hosted planning calls per server process.
+
+For Groq, install the product dependencies with `.venv/Scripts/python -m pip install -r requirements-groq.lock`. Set the endpoint to `https://api.groq.com/openai/v1/chat/completions` and the model to `openai/gpt-oss-20b`. The product selects Groq SDK 1.7.0, passes the origin as the SDK base URL and verifies the final request destination. Keep `GROQ_LOG` and `GROQ_CUSTOM_HEADERS` unset. Each preview consumes one request from the process limit, including a failed attempt. Approving and advancing an existing plan uses local tools. Other configured providers use the original HTTPS adapter.
 
 ```powershell
 .venv/Scripts/python -m backend.product.server `

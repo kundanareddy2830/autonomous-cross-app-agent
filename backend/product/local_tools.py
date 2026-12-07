@@ -63,12 +63,32 @@ def report(values: list[str]) -> str:
 
 
 def checklist(values: list[str]) -> str:
-    return "\n".join(f"- [ ] {line}" for line in extract(["\n".join(values)]).splitlines())
+    lines = [line.strip() for value in values for line in value.splitlines() if line.strip()]
+    items = [line for line in lines if not re.match(r"^#{1,6}(?:\s|$)", line)]
+    if not items:
+        raise ValueError("Checklist requires at least one non-heading line")
+    return "\n".join(f"- [ ] {line}" for line in items[:24])
 
 
 def outline(values: list[str]) -> str:
     return "\n\n".join(f"## Slide {i}\n\n- {line}"
                        for i, line in enumerate(extract(["\n".join(values)]).splitlines()[:12], 1))
+
+
+def content_valid(tool: str, result: str, values: list[str]) -> bool:
+    """Check specific output properties after independent filesystem read-back."""
+    if tool in CONNECTED_READS:
+        _, fields = CONNECTED_READS[tool]
+        return csv_rows(result) == [list(fields), [spreadsheet_cell(value) for value in values]]
+    if tool == "export-csv":
+        expected = [[spreadsheet_cell(value) for value in row] for row in csv_rows(values[0])]
+        return csv_rows(result) == expected
+    if tool == "write-checklist":
+        lines = [line.strip() for source in values for line in source.splitlines() if line.strip()]
+        expected = [line for line in lines if not re.match(r"^#{1,6}(?:\s|$)", line)][:24]
+        items = result.splitlines()[2:]
+        return bool(expected) and items == ["- [ ] " + item for item in expected]
+    return True
 
 
 @dataclass(frozen=True)
@@ -97,3 +117,28 @@ TOOLS = {
     "write-checklist": LocalTool("Convert up to four texts into reviewable Markdown checklist items.", ".md", 4, checklist),
     "write-outline": LocalTool("Convert up to four texts into a Markdown slide outline.", ".md", 4, outline),
 }
+
+# Each read node exports the reviewed resource's ordered fields as one CSV row
+# that the same graph can profile, normalize, or include in a document.
+CONNECTED_READS = {
+    "read-google-drive": ("google-drive", ("period", "revenue")),
+    "read-google-sheet": ("google-sheet", ("period", "revenue")),
+    "read-google-calendar": ("google-calendar", ("summary", "start", "end")),
+}
+
+
+def snapshot_tool(source: str, fields: tuple[str, ...]) -> LocalTool:
+    references = ", ".join(f"input:{source}.{field}" for field in fields)
+
+    def snapshot(values: list[str]) -> str:
+        output = StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(fields)
+        writer.writerow(map(spreadsheet_cell, values))
+        return output.getvalue()
+
+    return LocalTool(f"Read the configured resource into a local CSV. Required inputs in order: {references}",
+                     ".csv", len(fields), snapshot)
+
+
+TOOLS.update({tool: snapshot_tool(source, fields) for tool, (source, fields) in CONNECTED_READS.items()})

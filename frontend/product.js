@@ -90,12 +90,12 @@ function render(record) {
 
 function showCapabilities(state) {
   capabilities = state;
-  const google = state.execution === "google" && !state.mock_demo;
+  const google = (state.execution === "google" || state.connected_sources) && !state.mock_demo;
   const horizon = state.execution === "horizon";
   const dynamic = state.execution === "dynamic-local";
   element("mode").textContent = dynamic ? "Dynamic local workspace" : horizon ? "Offline long-horizon workflows" : google ? "Google Workspace" : state.mock_demo ? "Mock Google demonstration" : "Local simulator";
   const planning = dynamic ? (state.planning === "recorded-model" ? "Recorded model replies · allowlisted files only" : "Configured model · allowlisted files only") : state.planning === "configured-model" ? "Hosted LLM-assisted catalog planning" : "Deterministic offline planning";
-  element("connections").textContent = dynamic ? planning : `${planning} · ${google ? state.google_connected ? "Google connected" : "Google disconnected" : state.mock_demo ? "Offline synthetic provider" : "Simulated applications"}`;
+  element("connections").textContent = dynamic ? planning + (state.connected_sources ? (state.google_connected ? " · Google source reads connected" : " · Google source reads disconnected") : "") : `${planning} · ${google ? state.google_connected ? "Google connected" : "Google disconnected" : state.mock_demo ? "Offline synthetic provider" : "Simulated applications"}`;
   element("connect").hidden = !google || state.google_connected;
   element("disconnect").hidden = !google || !state.google_connected;
   element("workflow-family").hidden = !horizon;

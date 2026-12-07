@@ -8,10 +8,10 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
 
-from backend.llm.planning_model import PlannerModel
+from backend.llm.planning_model import PlannerModel, ProviderError
 
 from .atomic_local import AtomicLocalWorkspace
-from .dynamic import DynamicRuntime
+from .dynamic import DynamicRuntime, PlanValidationError
 from .google_live import GoogleProvider, GoogleTarget
 from .google_runtime import GoogleRuntime
 from .horizon_catalog import seed
@@ -79,7 +79,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
           local_inputs: tuple[str, ...] = ()) -> None:
     if long_horizon and (google is not None or model is not None or mock_demo):
         raise ValueError("Long-horizon mode uses the deterministic offline provider")
-    if local_inputs and (model is None or google is not None or mock_demo or long_horizon):
+    if local_inputs and (model is None or mock_demo or long_horizon):
         raise ValueError("Dynamic local mode requires a planning model and a separate workspace")
     if not local_inputs:
         directory.mkdir(parents=True, exist_ok=True)
@@ -88,7 +88,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     dynamic = None
     if local_inputs:
         assert model is not None
-        dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs), model)
+        dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs, google=google), model)
         runtime = dynamic
     elif long_horizon:
         world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
@@ -102,7 +102,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
         raise ValueError("Mock demo requires an injected provider with no OAuth client")
 
     def capabilities():
-        return {"execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
+        return {"connected_sources": bool(dynamic and google), "execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
                 "mock_demo": mock_demo,
                 "planning": ("recorded-model" if isinstance(model, RecordedPlanner) else
@@ -181,6 +181,13 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                         self.result({"error": "Unknown action."}, 404)
                         return
                 self.result(result)
+            except PlanValidationError as error:
+                self.result({"error": str(error), "category": "invalid_plan"}, 400)
+            except ProviderError as error:
+                status = getattr(error, "upstream_status", None)
+                detail = f" (upstream HTTP {status})" if status is not None else ""
+                self.result({"error": f"Planning failed: {error.code.value}{detail}",
+                             "category": error.code.value, "upstream_status": status}, 502)
             except PermissionError:
                 self.result({"error": "Action blocked. Check the connection, approved targets and original recovery profile."}, 403)
             except (KeyError, ValueError, TypeError):
@@ -196,7 +203,12 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     with (closing(sqlite3.connect(lock, timeout=0)) if dynamic else nullcontext()) as session, \
             HTTPServer(("127.0.0.1", port), Handler) as server:
         if session is not None:
-            session.execute("BEGIN EXCLUSIVE")
+            try:
+                session.execute("BEGIN EXCLUSIVE")
+            except sqlite3.OperationalError as exc:
+                if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                    raise
+                raise SystemExit("Workspace already in use. Stop its running server before restarting.") from None
         print(f"Workspace Agent at {origin}", flush=True)
         server.serve_forever()
 
@@ -223,7 +235,7 @@ if __name__ == "__main__":
                 raise ValueError("Recorded plans require a separate dynamic workspace without hosted planning")
             model = RecordedPlanner(options.recorded_model_plans)
         paths = (options.google_profile, options.google_client, options.google_witness_key)
-        if options.local_input and (model is None or options.long_horizon or any(paths)):
+        if options.local_input and (model is None or options.long_horizon):
             raise ValueError("Use explicit model configuration and a separate dynamic workspace")
         if options.long_horizon and (model is not None or any(paths)):
             raise ValueError("Long-horizon mode cannot use Google or hosted planning")

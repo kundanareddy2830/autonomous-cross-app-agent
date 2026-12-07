@@ -86,6 +86,64 @@ def states(run):
     return [step["status"] for step in run["steps"]]
 
 
+def test_dynamic_mixed_graph_revalidates_bound_google_fields(tmp_path):
+    from backend.llm.planning_model import MockPlannerModel
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    (incoming / "note.md").write_text("Check invoices")
+    proposal = {"tasks": [
+        {"id": "data", "tool": "read-google-drive", "title": "Figures",
+         "inputs": ["input:google-drive.period", "input:google-drive.revenue"]},
+        {"id": "brief", "tool": "write-report", "title": "Review",
+         "inputs": ["task:data.result", "input:note.md.text"]},
+        {"id": "slides", "tool": "write-outline", "title": "Outline", "inputs": ["task:brief.result"]},
+        {"id": "check", "tool": "write-checklist", "title": "Check", "inputs": ["input:note.md.text"]},
+    ], "unsupported": []}
+    model = MockPlannerModel((json.dumps(proposal),))
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("note.md",), google=world.provider()), model)
+    plan = runtime.preview("Use connected revenue and local notes for my review")
+    run = plan["id"]
+    runtime.approve(run, plan["proposed"])
+    stage = runtime.advance(run)
+    runtime.approve(run, stage["proposed"])
+    world.source["note"] = "unrelated correction"
+    stage = runtime.advance(run)
+    runtime.approve(run, stage["proposed"])
+    assert states(runtime.advance(run)) == ["verified"] * 4
+    assert "42" in (tmp_path / "outputs" / run / "brief.md").read_text()
+    world.source["revenue"] = 45
+    resumed = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("note.md",), google=world.provider()), model)
+    assert states(resumed.advance(run)) == ["approval-stale", "blocked", "blocked", "verified"]
+    assert not world.posts
+    with pytest.raises(PermissionError, match="profile"):
+        LocalArtifacts(tmp_path, ("note.md",), google=world.provider(key=b"z"*32))
+
+
+def test_connected_sheet_and_calendar_evidence_and_disconnect(tmp_path):
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    provider = world.provider()
+    (tmp_path / "inputs").mkdir()
+    sources = LocalArtifacts(tmp_path, ("note.md",), google=provider)
+    assert sources.source("google-sheet") is None
+    provider.create(provider.sheet_target, "fixture-operation", {"period": "Q1", "revenue": 18})
+    assert sources.source("google-sheet").fields == {"period": "Q1", "revenue": 18}
+    world.cells[1] = 19
+    assert sources.source("google-sheet") is None
+    provider.create(provider.calendar_target, "fixture-event", {"summary": "Review",
+                    "start": CONFIG.start, "end": CONFIG.end})
+    assert sources.source("google-calendar").fields["summary"] == "Review"
+    world.event["id"] = "other-resource"
+    assert sources.source("google-calendar") is None
+    provider.disconnect()
+    assert sources.source("google-drive") is None
+
+
 @pytest.mark.parametrize("lost", ["sheet", "restart"])
 def test_witness_recovers_after_lost_ack_or_restart(tmp_path, lost):
     world = Workspace()
