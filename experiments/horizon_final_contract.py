@@ -50,6 +50,7 @@ class Authorization(Contract):
     output_path: str
     freeze_reference: str = Field(min_length=5, max_length=500)
     owner_reference: str = Field(min_length=5, max_length=500)
+    custody_reference: str = Field(min_length=5, max_length=500)
     frozen_at: str
     sealed_at: str
     authorized_at: str
@@ -127,8 +128,9 @@ def authorize(root, path, expected_hash, *, now, audit=False):
     frozen, sealed, authorized, expires = map(utc, (grant.frozen_at, grant.sealed_at, grant.authorized_at, grant.expires_at))
     if not frozen < sealed < authorized <= now or not authorized < expires or (not audit and now >= expires):
         raise ValueError("Freeze, seal, and authorization chronology or expiry differs")
-    if not grant.freeze_reference.strip() or not grant.owner_reference.strip() or grant.freeze_reference == grant.owner_reference:
-        raise ValueError("Distinct freeze and owner approval references are required")
+    references = {ref.strip() for ref in (grant.freeze_reference, grant.owner_reference, grant.custody_reference)}
+    if len(references) != 3 or "" in references:
+        raise ValueError("Distinct freeze, authenticated owner approval and reviewer custody references are required")
     if grant.revision != clean_revision(root) or grant.package_sha256 != verify_package(root)["sha256"]:
         raise ValueError("Exact Git revision or package binding differs")
     roster, output = (external(Path(name), root) for name in (grant.roster_path, grant.output_path))

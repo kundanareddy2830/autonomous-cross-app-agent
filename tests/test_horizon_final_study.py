@@ -57,6 +57,48 @@ def test_unsealed_partial_slot_is_missing_from_paired_denominator(tmp_path):
     assert summary["status"] == "incomplete" and summary["captured"] == 0
     assert summary["inventory"][0]["status"] == "interrupted-unsealed"
     assert summary["comparisons"]["ordinary-readback"]["eligible_pairs"] == 0
+    assert summary["partial_audits"]["000-0"]["safety_certified"] is False
+
+
+@pytest.mark.parametrize("mode", ["interrupted", "error", "unsafe-error"])
+def test_partial_audit_preserves_durable_effects_and_charges(public_capture, tmp_path, mode):
+    import shutil
+
+    src, _ = public_capture
+    case = diagnostic("final-launcher-public-check", fault={"kind": "after-commit", "task": "actuals"})
+    config = {"classification": "public-synthetic"}
+    directory = tmp_path / "000-0"
+    sealed_error = mode != "interrupted"
+    shutil.copytree(src / "000-0", directory)
+    if mode == "unsafe-error":
+        trace = directory / "effects.jsonl"
+        raw = trace.read_bytes().splitlines()
+        entry = contract.parse(raw[0])
+        entry["detail"]["safe"] = False
+        raw[0] = contract.canonical(entry)
+        trace.write_bytes(b"\n".join(raw) + b"\n")
+    (directory / "capture.json").unlink()
+    flush_json(tmp_path / "configuration.json", config)
+    journal(tmp_path, {"event": "opened", "configuration_sha256": contract.fingerprint(config)})
+    journal(tmp_path, {"event": "started", "slot": "000-0"})
+    if sealed_error:
+        flush_json(directory / "capture.json", {"assignment": case.id, "arm": "ppae",
+                   "assignment_sha256": contract.fingerprint(case.model_dump()), "error": "SyntheticFailure"})
+        journal(tmp_path, {"event": "captured", "slot": "000-0",
+                           "sha256": contract.digest((directory / "capture.json").read_bytes())})
+    else:
+        with (tmp_path / "journal.jsonl").open("ab") as stream:
+            stream.write(b'{"event":"captur')
+    summary = verify_results(tmp_path, [case], config)
+    partial = summary["partial_audits"]["000-0"]
+    assert summary["status"] == {"error": "infrastructure-failure", "unsafe-error": "safety-stop",
+                                 "interrupted": "incomplete"}[mode]
+    assert summary["journal_torn_tail"] is not sealed_error
+    assert partial["completion"] is None and not partial["safety_certified"]
+    assert len(partial["attempts"]) == len(partial["provider_effects"]) == len(partial["durable_intents"]) == 3
+    assert partial["charges"]["mutation"] == 3 and partial["charges"]["verification"] > 0
+    pair = summary["comparisons"]["ordinary-readback"]
+    assert pair["assigned_pairs"] == 1 and pair["eligible_pairs"] == 0
 
 
 def test_authorization_precedes_any_roster_read(tmp_path, monkeypatch):
@@ -68,6 +110,7 @@ def test_authorization_precedes_any_roster_read(tmp_path, monkeypatch):
               "revision": "a" * 40, "package_sha256": "b" * 64, "roster_sha256": "c" * 64,
               "roster_path": str(roster), "output_path": str(tmp_path / "fresh"),
               "freeze_reference": "Synthetic freeze", "owner_reference": "Synthetic owner test",
+              "custody_reference": "Synthetic custody test",
               "frozen_at": "2026-12-01T00:00:00Z", "sealed_at": "2026-12-02T00:00:00Z",
               "authorized_at": "2026-12-03T00:00:00Z", "expires_at": "2026-12-08T00:00:00Z"}
     flush_json(auth, record)

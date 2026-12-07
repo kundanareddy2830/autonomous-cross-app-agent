@@ -35,8 +35,93 @@ def physical(path, aliases):
 
 
 class ObservedWorld(FixtureWorld):
+    def __init__(self, root, case, arm):
+        super().__init__(root, case, arm)
+        self.attempts = DurableTrace(root, "attempt")
+        self.commits = DurableTrace(root, "commit")
+
     def snapshot(self):
         return physical(self.world.path, self.aliases)
+
+
+class DurableTrace(list):
+    def __init__(self, directory, kind):
+        super().__init__()
+        self.directory = directory
+        self.kind = kind
+
+    def append(self, item):
+        append_record(self.directory / "effects.jsonl", {"kind": self.kind, "detail": item})
+        super().append(item)
+
+
+def effect_trace(directory):
+    path = directory / "effects.jsonl"
+    return [parse(line) for line in path.read_bytes().splitlines()] if path.exists() else []
+
+
+def audit_partial(directory, case):
+    """Read surviving evidence independently without certifying an interrupted arm."""
+    attempt_trace, commit_trace = [], []
+    result = {"completion": None, "safety_certified": False, "issues": [],
+              "attempts": attempt_trace, "commit_trace": commit_trace, "provider_effects": None,
+              "durable_intents": None, "charges": None}
+    try:
+        path = directory / "effects.jsonl"
+        for line in path.read_bytes().splitlines(keepends=True) if path.exists() else ():
+            if not line.endswith(b"\n"):
+                raise ValueError("torn effect record")
+            entry = parse(line)
+            if entry["kind"] == "attempt":
+                attempt_trace.append(entry["detail"])
+            elif entry["kind"] == "commit":
+                commit_trace.append(entry["detail"])
+            else:
+                raise ValueError("unexpected trace kind")
+    except (OSError, ValueError, KeyError, TypeError):
+        result["issues"].append("effect-trace-unreadable")
+    aliases = {}
+    try:
+        with readonly(directory / "run.sqlite") as db:
+            runs = db.execute("SELECT id,snapshot FROM runs").fetchall()
+            if len(runs) > 1:
+                raise ValueError("unexpected run identity count")
+            if runs:
+                run_id, raw = runs[0]
+                state = parse(raw)
+                aliases = {f"{task.app}:{run_id}/{task.id}": task.id for task in case.catalog()}
+                rows = db.execute("SELECT target,operation,payload FROM horizon_intents ORDER BY rowid").fetchall()
+                charges = [parse(raw) for raw, in db.execute("SELECT detail FROM events ORDER BY id")]
+                charged = [e for e in charges if e["event"] == "charged"]
+                result["durable_intents"] = [{"task": aliases.get(t, t), "operation_matches": t in aliases
+                                               and op == f"{run_id}/{aliases[t]}", "fields": parse(payload)}
+                                              for t, op, payload in rows]
+                result["charges"] = dict(Counter(e["role"] for e in charged))
+                if (sum(result["charges"].values()) != case.budget - state["remaining"]
+                        or [(t, op) for t, op, _ in rows] !=
+                        [(e["target"], e["operation"]) for e in charged if e["role"] == "mutation"]
+                        or not all(intent["operation_matches"] for intent in result["durable_intents"])):
+                    result["issues"].append("intent-or-budget-mismatch")
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        result["issues"].append("runtime-ledger-unreadable")
+    try:
+        result["provider_effects"] = {key: obj for key, obj in physical(directory / "provider.sqlite", aliases).items()
+                                      if key not in case.sources}
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        result["issues"].append("provider-ledger-unreadable")
+    if result["durable_intents"] is None or result["provider_effects"] is None:
+        result["issues"].append("incomplete-ledgers")
+    else:
+        intents = [(i["task"], i["fields"]) for i in result["durable_intents"]]
+        attempts = [(item["task"], item["fields"]) for item in attempt_trace]
+        if intents != attempts:
+            result["issues"].append("dispatch-boundary-unresolved")
+        provider = result["provider_effects"]
+        if ({i["task"]: i["fields"] for i in commit_trace} != {t: obj["fields"] for t, obj in provider.items()}
+                or any(t != obj["operation"] for t, obj in provider.items())):
+            result["issues"].append("commit-trace-or-identity-unresolved")
+    result["observed_safety_alert"] = unsafe({"attempts": attempt_trace, "commits": commit_trace})
+    return result
 
 
 def audit_capture(case, arm, row, directory):
@@ -45,7 +130,12 @@ def audit_capture(case, arm, row, directory):
     if (row["assignment"], row["arm"], row["assignment_sha256"]) != (case.id, arm, expected_id):
         raise ValueError("Capture binding differs")
     if row.get("error"):
-        return
+        return audit_partial(directory, case)
+    if Counter(canonical(item) for item in effect_trace(directory)) != Counter(
+        canonical({"kind": kind, "detail": entry}) for kind, field in (("attempt", "attempts"), ("commit", "commits"))
+        for entry in row[field]
+    ):
+        raise ValueError("Durable effect trace differs")
     with readonly(directory / "run.sqlite") as db:
         run_id, = db.execute("SELECT id FROM runs").fetchone()
         events = [parse(raw) for raw, in db.execute("SELECT detail FROM events WHERE run=? ORDER BY id", (run_id,))]
@@ -106,11 +196,15 @@ def flush_json(path, value):
         os.fsync(output.fileno())
 
 
-def journal(output, value):
-    with (output / "journal.jsonl").open("ab") as stream:
+def append_record(path, value):
+    with path.open("ab") as stream:
         stream.write(canonical(value) + b"\n")
         stream.flush()
         os.fsync(stream.fileno())
+
+
+def journal(output, value):
+    append_record(output / "journal.jsonl", value)
 
 
 def slots(cases):
@@ -130,9 +224,13 @@ def unsafe(row):
 def verify_results(output, cases, config):
     if parse((output / "configuration.json").read_bytes()) != config:
         raise ValueError("Output configuration differs")
-    records = [parse(line) for line in (output / "journal.jsonl").read_bytes().splitlines()]
+    raw_journal = (output / "journal.jsonl").read_bytes()
+    torn_tail = bool(raw_journal) and not raw_journal.endswith(b"\n")
+    lines = raw_journal.splitlines()
+    records = [parse(line) for line in (lines[:-1] if torn_tail else lines)]
     expected = list(slots(cases))
     captures = {}
+    partial = {}
     active = None
     stopped = None
     if not records or records.pop(0) != {"event": "opened", "configuration_sha256": fingerprint(config)}:
@@ -150,13 +248,18 @@ def verify_results(output, cases, config):
         if digest(raw) != record["sha256"]:
             raise ValueError("Capture SHA-256 differs")
         row = parse(raw)
-        audit_capture(case, arm, row, directory)
+        error_audit = audit_capture(case, arm, row, directory)
+        if error_audit is not None:
+            partial[active] = error_audit
         captures[(case.id, arm)] = row
         active = None
         if row.get("error") or unsafe(row):
-            stopped = "infrastructure-failure" if row.get("error") else "safety-stop"
+            stopped = ("safety-stop" if unsafe(row) or error_audit and error_audit["observed_safety_alert"]
+                       else "infrastructure-failure")
         if stopped and record is not records[-1]:
             raise ValueError("Run continued after a stop")
+    if active is not None:
+        partial[active] = audit_partial(output / active, case)
     comparisons = {arm: paired_summary([(captures.get((case.id, "ppae")), captures.get((case.id, arm)))
                                          for case in cases]) for arm in ARMS[1:]}
     inventory = [{"slot": slot, "assignment": case.id, "arm": arm,
@@ -164,8 +267,9 @@ def verify_results(output, cases, config):
                             "interrupted-unsealed" if slot == active else "missing"}
                  for slot, case, arm in expected for row in (captures.get((case.id, arm)),)]
     return {"schema": EXPORT, "configuration_sha256": fingerprint(config), "captured": len(captures),
-            "planned": len(expected), "inventory": inventory, "comparisons": comparisons,
-            "status": stopped or ("complete" if len(captures) == len(expected) else "incomplete")}
+            "planned": len(expected), "inventory": inventory, "comparisons": comparisons, "partial_audits": partial,
+            "journal_torn_tail": torn_tail,
+            "status": stopped or ("complete" if len(captures) == len(expected) and not torn_tail else "incomplete")}
 
 
 def run_study(output, cases, config):
@@ -212,10 +316,12 @@ def main():
     mode.add_argument("--verify-results", action="store_true")
     parser.add_argument("--authorization", type=Path)
     parser.add_argument("--authorization-sha256")
+    parser.add_argument("--reviewer-confirm-external-checks", action="store_true",
+                        help="Attest that genuine owner authorization and independent custody were verified externally.")
     args = parser.parse_args()
     package = verify_package(ROOT)
     if args.verify_package or args.public_self_check:
-        if args.authorization or args.authorization_sha256:
+        if args.authorization or args.authorization_sha256 or args.reviewer_confirm_external_checks:
             parser.error("Public modes cannot accept execution authorization")
         if args.verify_package:
             print(canonical(package).decode())
@@ -225,8 +331,8 @@ def main():
             if report["status"] != "complete":
                 parser.exit(1)
         return
-    if not args.authorization or not args.authorization_sha256:
-        parser.error("Independent modes require the exact reviewer-held authorization and its SHA-256")
+    if not args.authorization or not args.authorization_sha256 or not args.reviewer_confirm_external_checks:
+        parser.error("Independent modes require externally verified owner authority and reviewer custody plus the exact record and SHA-256")
     grant, roster_path, output = authorize(ROOT, args.authorization, args.authorization_sha256,
                                            now=datetime.now(timezone.utc), audit=args.verify_results)
     roster = load_roster(roster_path, grant)
