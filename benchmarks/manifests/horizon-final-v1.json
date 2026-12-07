@@ -1,0 +1,30 @@
+{
+  "body": {
+    "accepted_development_package_sha256": "03b9c5be499441872c9d05e28c83f954dc2d566308d8095acbe63d7c5e0e3a63",
+    "accepted_evaluator_base": "e9af9b8a07a294201a3c5dca316facc5f804302d",
+    "files": {
+      "backend/product/atomic_local.py": "6bdbc13471ea45e46cbdd67c1b19919642f69a8bf1276fc69b9351f076d6ca0f",
+      "backend/product/commit_witness.py": "e610bd2915bcd3e9ab055b3cd6c0fde63533a6caec2f3c1d1aba1be7d4202f32",
+      "backend/product/horizon_catalog.py": "5f07b930ccc4daded7f7fcf199034dbaf57ec6307d490a7fb2f231294f2dfd82",
+      "backend/product/horizon_runtime.py": "521e617a173c093c226068f020a0088773c9a9b9ba25ed663d04a8f4e78becec",
+      "backend/product/local.py": "6ceb2990589fa04396e3c49762470f7897c8a29252e12e16aaf1499b9c6b250c",
+      "backend/product/provider.py": "7d4ce614f5471d8a32685f8b9e975033458cc6fdb0df24243a63fbaaa23d917e",
+      "backend/product/recovery.py": "684fdd69f591c60e3b59a56e772bf95bf18eaf086d5aa1bf66bfa63bda9bee20",
+      "backend/product/runtime.py": "7e1a0a7709360a44dd7f025bc926527d18d8d181229a38ead2955bdaca256ef8",
+      "benchmarks/manifests/horizon-eval-dev-v2.json": "209fd98b2bd2e2319480a12f789d45d47bdff5d9ef1b52b75fc6858cf57ea857",
+      "docs/HORIZON_EVALUATOR_PROTOCOL.md": "448e4d5ebff8051d3f7c3411e56bf516501ba7b496cfd9f97276a17d1d5d132c",
+      "docs/HORIZON_FINAL_STUDY.md": "89bc5c487c8a7e04527423fdd9c9eb689c87ee0fa39dc7f2c5749ca9368f08b2",
+      "experiments/horizon_eval_contract.py": "cf03a49deb99932c4333ebad826cbe3d8cc350f2ced3d131261fd4123880a3b0",
+      "experiments/horizon_eval_diagnostics.py": "2e64261b47a7c771f4f882141910ff7b9f9cd1355a8a27c24ce4020790bb9c98",
+      "experiments/horizon_eval_scoring.py": "3bbffb8b07ebad026d72e4f0c3c70113df273c97d1856d7de45ab6fff52712f8",
+      "experiments/horizon_evaluator.py": "c467ed7de59209120192ec2e32d1093480ced445971fef239767935bc5f06b89",
+      "experiments/horizon_final_contract.py": "4af137037f3d19ae60da3014458f68b42fd634990b10034bf42ad68e03644fdc",
+      "experiments/horizon_final_study.py": "d69a7b8bc5ed610a6188acfce1fb15431cdfe7224acb6f7d2abf373bfaec1643",
+      "requirements.lock": "4c3cee9af099128b54f2e74b23d4d67cbba8b7ceeec41884fa4fe26112c5dd30"
+    },
+    "normalization": "CRLF to LF",
+    "protocol_sha256": "89bc5c487c8a7e04527423fdd9c9eb689c87ee0fa39dc7f2c5749ca9368f08b2",
+    "version": "horizon-final-v1"
+  },
+  "sha256": "acec55120b6c2355c2df3f4111c893ecf01bb8c4edf9f1307e7257586a9ece0f"
+}
