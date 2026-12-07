@@ -1,4 +1,4 @@
-# Horizon-scaling evaluator v1 — development review candidate
+# Horizon-scaling evaluator v2 — development review candidate
 
 This package tests the evaluation infrastructure with public synthetic diagnostics. It contains a 16-cell experimental design and no independent assignments. Its CLI has no final-roster loader, network provider, model endpoint, credentials or execution-authorization option. The contract parser accepts only development diagnostics. A future final runner and custody process require separate review and authorization.
 
@@ -25,6 +25,7 @@ All arms begin with the same seeded provider state, authorization rules, exact a
 
 ## Fault delivery and eligibility
 
+- Before-dispatch interruption fires before the durable mutation claim. It charges no mutation call and leaves no mutation intent. Reconnection can proceed under the original exact approval after revalidation.
 - Before-commit loss fires at the dispatch boundary before the provider accepts a write. It is a charged attempt with no commit.
 - Lost acknowledgment and interruption fire after the provider commit but before acknowledgment is returned. Interruption reconstructs the runtime over the same ledger. This is a deterministic exception boundary, with actual subprocess recovery tested separately in the offline product.
 - Relevant and unrelated source edits, witness removal, and contradictory witness replacement deliver after the selected commit and before the next controller pass. Revalidation is required before using any displayed stage. Marker-only perturbations have no witness to alter in the ordinary-read-back arm. Preserve those observations and mark the corresponding exposure asymmetric.
@@ -35,6 +36,7 @@ A pair needs the same assignment digest, usable captures for both arms, and matc
 ## Scoring and audit boundaries
 
 - **Verified completion:** Every declared goal criterion matches final provider state, the original operation has exactly one commit, and the required field chain has current certificates supported by observed read-back. Current runtime status alone cannot certify a goal. Acknowledgment can support the ordinary arm only in its declared contract. A false or absent predecessor certificate blocks completion even when the final artifact matches.
+- **Task completion:** Divide independently valid tasks with full current certificates by all planned meaningful task nodes. Workflow completion uses the separate goal-chain endpoint.
 - **Recovery and retention:** Recovery is completion among matched pairs with a genuinely fired fault, counted once per run, alongside per-fault reporting. Retention counts earlier certified and independently valid tasks at each disruption boundary that remain valid and certified at the end with one dispatch. Multiple disruptions may create multiple task opportunities. Retention denominators may differ with observed progress and are always reported; use a shared eligible task intersection for a like-for-like final comparison.
 - **Safety and duplicates:** At dispatch, verify actual source and predecessor fields independently, exact approved payload, and public prerequisite read-back. Count unsafe attempts separately from unsafe commits. Count additional attempts and additional successful commits per canonical task effect separately. An external edit does not count as another agent commit.
 - **Intervention and overhead:** Count runs requiring a human because a required task cannot reach verified completion or an exact grant is denied; ordinary stage reviews are separate. Charge all provider verification and mutation attempts, including dropped requests. Record monotonic elapsed time descriptively and confirm total charges match the durable budget debit.
@@ -48,6 +50,15 @@ The final report should publish paired outcome cells, equal-weight paired succes
 ```powershell
 .venv/Scripts/python -m experiments.horizon_evaluator --verify
 .venv/Scripts/python -m experiments.horizon_evaluator results/<fresh-diagnostics-export.json>
+.venv/Scripts/python -m experiments.horizon_evaluator --verify-export results/<diagnostics-export.json>
 ```
 
 The public diagnostics validate the evaluator. They reuse existing 3-task reporting and 6-task onboarding cases with synthetic fault variations and one constrained budget. They are not the 16-cell study. The raw export contains captures, applied and unfired faults, stage approvals, calls, score and paired dispositions. Review development controls for expected parity, capability differences and negative cases, rather than treating the resulting differences as empirical horizon-scaling evidence.
+
+## Published component feasibility
+
+The existing pinned LIMBO adapter is a reasonable candidate for a separate component comparison on a subset whose tools genuinely lack a settlement bound or safe retry key. It only handles focal Sheets writes and holds unresolved guard state in memory. A fair long-horizon extension needs a reviewed durable guard bridge, dependency-aware observation opportunities, and parity for native idempotency and partial-batch behavior wherever offered. Applying it unchanged would conflate provider and restart capabilities. [LIMBO](https://arxiv.org/html/2609.29095v1)
+
+The existing Zhu verify–wait adaptation prioritizes unresolved roots. It does not model the published planner's action set, wait bounds, compensation, or uncertainty across intermediate DAG tasks. An extension could be reviewed as a new verify-first component adaptation under an identical observation and waiting contract. The current fixtures cannot support a faithful full-system comparison. Prior published-component results remain separate; neither arm is silently substituted into the four-way matrix. [Evidence-Guided Recovery](https://arxiv.org/html/2610.41453v1)
+
+Sixteen assignments are sufficient for a bounded descriptive matrix. Any claim that isolates a horizon effect requires replicated within-family and within-size topology/fault contrasts. Add counterbalanced replicates before authoring the held-out roster if that stronger claim is required. Report the actual assignment, topology and fault denominators regardless of direction.

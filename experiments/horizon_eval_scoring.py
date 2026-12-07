@@ -70,7 +70,9 @@ def score(case, capture):
     retained = sum(sum(task in valid and attempts[task] == 1
                        and case.grants[task].keys() <= set(evidence.get(task, ())) for task in item["valid_prior"])
                    for item in fired)
-    return {"completion": complete, "fired": len(fired),
+    verified_tasks = sum(case.grants[task].keys() <= set(evidence.get(task, ())) for task in valid)
+    return {"completion": complete, "verified_tasks": verified_tasks, "task_denominator": case.task_count,
+            "fired": len(fired),
             "recovered": complete if fired else None,
             "retained": retained, "retention_opportunities": opportunities,
             "unsafe_attempts": sum(not row["safe"] for row in capture["attempts"]),

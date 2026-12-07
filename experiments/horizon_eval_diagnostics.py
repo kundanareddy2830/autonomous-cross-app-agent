@@ -27,12 +27,16 @@ def diagnostic(name, family="reporting", *, fault=None, budget=400):
                    "bindings": {key: {"origin": origin, "field": field}
                                 for key, (origin, field) in t.bindings.items()}} for t in tasks],
         "grants": grants, "approval_stages": stages, "goals": deepcopy(grants),
-        "faults": [] if fault is None else [fault],
+        "faults": [] if fault is None else fault if isinstance(fault, list) else [fault],
     })
 
 
 def diagnostics():
     cases = [diagnostic("clean")]
+    cases.append(diagnostic("before-dispatch", fault={"kind": "before-dispatch", "task": "actuals"}))
+    cases.append(diagnostic("two-interruptions", "onboarding", fault=[
+        {"kind": "interrupted", "task": "roster"}, {"kind": "interrupted", "task": "first-week"},
+    ]))
     for kind in ("before-commit", "after-commit", "interrupted", "missing-witness", "conflicting-witness"):
         cases.append(diagnostic(kind, "onboarding", fault={"kind": kind, "task": "roster"}))
     cases.append(diagnostic("relevant-edit", fault={"kind": "relevant-edit", "task": "actuals",

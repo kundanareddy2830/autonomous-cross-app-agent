@@ -8,7 +8,7 @@ import pytest
 from experiments.horizon_eval_contract import Assignment, MATRIX, canonical, fingerprint, manifest, verified_manifest
 from experiments.horizon_eval_diagnostics import diagnostic, diagnostics
 from experiments.horizon_eval_scoring import compare, paired_summary, score
-from experiments.horizon_evaluator import ARMS, evaluate
+from experiments.horizon_evaluator import ARMS, evaluate, verify_export
 
 
 @pytest.fixture(scope="module")
@@ -94,6 +94,27 @@ def test_fault_boundaries_fanin_and_control_contrasts(captures):
     assert by_id(report, "unrelated-edit", "ppae")["score"]["completion"]
     assert not by_id(report, "unrelated-edit", "whole-artifact")["score"]["completion"]
     assert not by_id(report, "relevant-edit", "ppae")["score"]["completion"]
+
+
+def test_predispatch_and_multiple_interruptions(captures):
+    _, report = captures
+    first = by_id(report, "before-dispatch", "ppae")
+    assert first["exposure"][0]["effect"] == "not-dispatched"
+    assert first["score"]["completion"] and len(first["dispatch_intents"]) == 3
+    multi = by_id(report, "two-interruptions", "ppae")
+    assert [event["task"] for event in multi["exposure"]] == ["roster", "first-week"]
+    assert multi["score"]["verified_tasks"] == multi["score"]["task_denominator"] == 6
+    assert multi["score"]["duplicate_dispatches"] == 0
+    assert compare(multi, by_id(report, "two-interruptions", "ordinary-readback"))["reason"] == "asymmetric-exposure"
+
+
+def test_offline_export_rejects_rehashed_false_score(captures):
+    cases, report = captures
+    body = {"manifest": manifest(cases), "package_sha256": "test-package", **deepcopy(report)}
+    assert verify_export(dict(body, export_sha256=fingerprint(body)), "test-package") == len(cases) * len(ARMS)
+    body["captures"][0]["score"]["verified_tasks"] += 1
+    with pytest.raises(ValueError, match="scoring"):
+        verify_export(dict(body, export_sha256=fingerprint(body)), "test-package")
 
 
 def test_independent_goal_checks_predecessors_actual_state_and_duplicate_counts(captures):

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_v
 
 from backend.product.horizon_catalog import Task, graph_metrics, validate
 
-VERSION = "horizon-eval-v1"
+VERSION = "horizon-eval-v2"
 FAMILIES = ("reporting", "onboarding", "inventory", "coordination")
 SIZES = (3, 6, 12, 20)
 MATRIX = tuple({"family": family, "tasks": count} for family in FAMILIES for count in SIZES)
@@ -31,7 +31,7 @@ PACKAGE_FILES = (
     "experiments/horizon_eval_diagnostics.py", "experiments/horizon_eval_scoring.py",
     "experiments/horizon_evaluator.py", "requirements.lock", "docs/HORIZON_EVALUATOR_PROTOCOL.md",
 )
-PACKAGE_PATH = "benchmarks/manifests/horizon-eval-dev-v1.json"
+PACKAGE_PATH = "benchmarks/manifests/horizon-eval-dev-v2.json"
 Fields = dict[str, StrictStr | StrictInt]
 
 
@@ -52,7 +52,7 @@ class Node(Contract):
 
 
 class Fault(Contract):
-    kind: Literal["before-commit", "after-commit", "interrupted", "relevant-edit",
+    kind: Literal["before-dispatch", "before-commit", "after-commit", "interrupted", "relevant-edit",
                   "unrelated-edit", "missing-witness", "conflicting-witness"]
     task: str
     source: str | None = None
@@ -60,7 +60,7 @@ class Fault(Contract):
 
 
 class Assignment(Contract):
-    version: Literal["horizon-eval-v1"]
+    version: Literal["horizon-eval-v2"]
     classification: Literal["development-synthetic"]
     id: str = Field(pattern=r"^dev-[a-z0-9-]{1,50}$")
     family: Literal["reporting", "onboarding", "inventory", "coordination"]

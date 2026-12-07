@@ -26,7 +26,13 @@ class Paused(BaseException):
     """Synthetic process exit after durable intent and committed effect."""
 
 
-class Whole(HorizonRuntime):
+class FixtureRuntime(HorizonRuntime):
+    def _claim(self, run, step, operation, payload):
+        self.before_claim(step["id"])
+        super()._claim(run, step, operation, payload)
+
+
+class Whole(FixtureRuntime):
     def __init__(self, path, provider, first_revisions):
         super().__init__(path, provider)
         self.first_revisions = first_revisions
@@ -42,14 +48,14 @@ class Whole(HorizonRuntime):
         return super()._certified_fields(observed, fresh, authorized) if fresh == authorized else {}
 
 
-class Ordinary(HorizonRuntime):
+class Ordinary(FixtureRuntime):
     def _attributes(self, observed, operation, step):
         if step["app"] == "sheets":
             return observed is not None and bool(step.get("acknowledged"))
         return super()._attributes(observed, operation, step)
 
 
-class FieldReference(HorizonRuntime):
+class FieldReference(FixtureRuntime):
     """Equivalent observable contract, expressed as an unchanged field mask."""
 
     def _certified_fields(self, observed, fresh, authorized):
@@ -105,6 +111,14 @@ class FixtureWorld:
         self.exposure.append({"task": fault.task, "kind": fault.kind, "boundary": boundary,
                               "effect": effect, "edit": edit,
                               "valid_prior": sorted(prior & current & self.past_certified)})
+
+    def before_claim(self, task):
+        fault = self.faults.get(task)
+        if fault is not None and fault.kind == "before-dispatch":
+            del self.faults[task]
+            self.note_fault(fault, "before-durable-intent", "not-dispatched",
+                            valid_tasks(self.case, self.snapshot(), self.commits))
+            raise Paused
 
     def create(self, target, operation, fields):
         task = self.aliases[target]
@@ -195,9 +209,12 @@ def execute_case(case, arm, root, start, truth):
     def runtime():
         path = root / "run.sqlite"
         if arm == "whole-artifact":
-            return Whole(path, truth.port, first_revisions)
-        kind = {"ordinary-readback": Ordinary, "field-aware-reference": FieldReference}.get(arm, HorizonRuntime)
-        return kind(path, truth.port)
+            engine = Whole(path, truth.port, first_revisions)
+        else:
+            kind = {"ordinary-readback": Ordinary, "field-aware-reference": FieldReference}.get(arm, FixtureRuntime)
+            engine = kind(path, truth.port)
+        engine.before_claim = truth.before_claim
+        return engine
 
     engine = runtime()
     state = engine._preview_tasks(case.family, case.catalog(), case.budget)
@@ -307,23 +324,51 @@ def evaluate(cases: list[Assignment], scratch: Path) -> dict:
                                                  for case in verified]) for arm in ARMS[1:]}}
 
 
+def verify_export(export, package_hash):
+    body = {k: v for k, v in export.items() if k != "export_sha256"}
+    if fingerprint(body) != export.get("export_sha256") or body["package_sha256"] != package_hash:
+        raise ValueError("Export hash or package identity differs")
+    cases = {case.id: case for case in verified_manifest(canonical(body["manifest"]))}
+    rows = {(row["assignment"], row["arm"]): row for row in body["captures"]}
+    if (len(rows) != len(body["captures"]) or set(rows) != {(case, arm) for case in cases for arm in ARMS}
+            or body["classification"] != "development-synthetic"):
+        raise ValueError("Capture coverage differs")
+    for (case_id, arm), row in rows.items():
+        case = cases[case_id]
+        if row["assignment_sha256"] != fingerprint(case.model_dump()):
+            raise ValueError("Capture assignment differs")
+        if not row.get("error") and (row["policy"] != POLICIES[arm] or row["score"] != score(case, row)
+                or row["dispatch_intents"] != [entry["task"] for entry in row["attempts"]]
+                or row["score"]["total_calls"] > case.budget):
+            raise ValueError("Capture scoring, budget or intent accounting differs")
+    expected = {arm: paired_summary([(rows[case, "ppae"], rows[case, arm]) for case in cases]) for arm in ARMS[1:]}
+    if expected != body["comparisons"]:
+        raise ValueError("Paired denominators differ")
+    return len(rows)
+
+
 def main():
     from experiments.horizon_eval_diagnostics import diagnostics
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="Check the development package without running workflows.")
+    parser.add_argument("--verify-export", type=Path, help="Reconcile an existing development export without running.")
     parser.add_argument("output", type=Path, nargs="?", help="Fresh local export for bundled public diagnostics only.")
     args = parser.parse_args()
     cases = diagnostics()
+    if args.verify_export and not args.verify and args.output is None:
+        package_hash = verify_package(Path(__file__).resolve().parents[1], cases)
+        print(f"Verified {verify_export(json.loads(args.verify_export.read_bytes()), package_hash)} captures")
+        return
     if args.verify and args.output is None:
         print(verify_package(Path(__file__).resolve().parents[1], cases))
         return
-    if args.verify or args.output is None:
+    if args.verify or args.verify_export or args.output is None:
         parser.error("Use --verify alone or specify a fresh diagnostic export path")
     package_hash = verify_package(Path(__file__).resolve().parents[1], cases)
     with args.output.open("x", encoding="utf-8") as out, TemporaryDirectory(prefix="horizon-diagnostics-") as tmp:
-        json.dump({"manifest": manifest(cases), "package_sha256": package_hash, **evaluate(cases, Path(tmp))},
-                  out, indent=2, sort_keys=True)
+        body = {"manifest": manifest(cases), "package_sha256": package_hash, **evaluate(cases, Path(tmp))}
+        json.dump(dict(body, export_sha256=fingerprint(body)), out, indent=2, sort_keys=True)
 
 
 if __name__ == "__main__":
