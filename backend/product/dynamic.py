@@ -11,8 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderError, ProviderErrorCode
 
 from .horizon_catalog import Task
+from .connected_effects import REMOTE
 from .horizon_runtime import HorizonRuntime
 from .local_artifacts import ArtifactObservation, LocalArtifacts, RESERVED, checked
+from .office import FORMATS
 from .local_tools import CONNECTED_READS, TOOLS
 from .provider import Fields
 from .runtime import encode
@@ -39,7 +41,7 @@ class PlanValidationError(ValueError):
     """Only fixed diagnostic text and schema-owned path elements may be exposed."""
 
 
-def validate_graph(proposal: Proposal, sources: dict[str, list[str]]) -> tuple[Task, ...]:
+def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_writes: bool = False) -> tuple[Task, ...]:
     nodes = {node.id: node for node in proposal.tasks}
     if len(nodes) != len(proposal.tasks):
         raise PlanValidationError("Duplicate task identifiers")
@@ -49,6 +51,9 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]]) -> tuple[T
         location = f"tasks.{index_in_plan}"
         if tool is None:
             raise PlanValidationError(f"{location}.tool must name a registered tool")
+        if node.tool in REMOTE and (not google_writes or len(node.inputs) != REMOTE[node.tool]
+                                    or any(t.app == node.tool for t in tasks.values())):
+            raise PlanValidationError(f"{location} requires an enabled, unique Google destination and exact argument count")
         if node.tool in CONNECTED_READS:
             source, fields = CONNECTED_READS[node.tool]
             if source not in sources or node.inputs != [f"input:{source}.{field}" for field in fields]:
@@ -65,16 +70,18 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]]) -> tuple[T
                 raise PlanValidationError(f"{location}.inputs.{index-1} requires input:name.field or task:id.result")
             if namespace == "input" and field in sources.get(owner, ()):
                 origin = f"drive:{owner}"  # Existing executor's source namespace.
-                csv_input = field == "text" and owner.endswith(".csv")
+                csv_input = field == "text" and owner.endswith((".csv", ".xlsx"))
             elif namespace == "task" and owner in nodes and field == "result":
                 origin = owner
                 producer = TOOLS.get(nodes[owner].tool)
-                csv_input = producer is not None and producer.suffix == ".csv"
+                csv_input = producer is not None and producer.suffix in {".csv", ".xlsx"}
             else:
                 raise PlanValidationError(f"{location}.inputs.{index-1} must reference an available source field or task result")
-            if node.tool in {"profile-csv", "export-csv"} and not csv_input:
+            if node.tool in {"profile-csv", "export-csv", "write-xlsx"} and not csv_input:
                 raise PlanValidationError("CSV tools require an appropriate source or producer")
             bindings[f"input_{index}"] = (origin, field)
+            if namespace == "input" and Path(owner).suffix in FORMATS and field == "text":
+                bindings[f"provenance_{index}"] = (origin, "sha256")
         tasks[node.id] = Task(node.id, node.tool, node.title, bindings)
     ordered = []
     while tasks:
@@ -108,7 +115,8 @@ class DynamicRuntime(HorizonRuntime):
                 sources[name] = sorted(source.fields)
         catalog = {name: {"description": tool.description, "maximum_inputs": tool.input_limit,
                           "format": tool.suffix} for name, tool in TOOLS.items()
-                   if name not in CONNECTED_READS or self.artifacts.connected_schema}
+                   if (name not in CONNECTED_READS or self.artifacts.connected_schema)
+                   and (name not in REMOTE or self.artifacts.effects)}
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
             '"title":"short title","inputs":["input:filename.field","task:task-id.result"]}],"unsupported":[]}. '
@@ -133,7 +141,7 @@ class DynamicRuntime(HorizonRuntime):
             path = ".".join(str(part) if type(part) is int or part in known else "unknown_field"
                             for part in issue["loc"]) or "plan"
             raise PlanValidationError(f"Invalid proposal at {path} ({issue['type']}).") from None
-        tasks = validate_graph(proposal, sources)
+        tasks = validate_graph(proposal, sources, google_writes=self.artifacts.effects is not None)
         if not tasks and not proposal.unsupported:
             raise PlanValidationError("Specify supported tasks or list an unsupported objective.")
         if tasks:
@@ -150,32 +158,99 @@ class DynamicRuntime(HorizonRuntime):
                    model=self.model.name, usage=reply.usage.model_dump() if reply.usage else None)
         return self.get(run["id"])
 
-    def approve_digest(self, run_id: str, digest: str) -> dict:
+    def remote_preview(self, run):
+        actions = {}
+        for target, recipe in run["proposed"].items():
+            tool = target.partition(":")[0]
+            if tool in REMOTE:
+                if not self.artifacts.effects:
+                    raise PermissionError("Reopen with the bound write profile")
+                actions[target] = self.artifacts.effects.describe(tool, recipe)
+        return actions
+
+    def approve(self, run_id: str, writes: dict) -> dict:
+        if any(target.partition(":")[0] in REMOTE for target in writes):
+            raise PermissionError("Explicit Google approval required")
+        return super().approve(run_id, writes)
+
+    def approve_digest(self, run_id: str, digest: str, *, authorize_google: bool = False) -> dict:
         run = self._load(run_id)
-        if approval_hash(run["proposed"]) != digest:
+        actions = self.remote_preview(run)
+        material = run["proposed"]
+        if actions:
+            if authorize_google is not True or not self.artifacts.google.connected:
+                raise PermissionError("Review and explicitly approve the connected actions")
+            material = [run_id, self.artifacts.google.binding, actions, material]
+        if approval_hash(material) != digest:
             raise ValueError("Approval no longer matches the displayed stage")
-        return self.approve(run_id, run["proposed"])
+        return super().approve(run_id, run["proposed"])
+
+    def _claim(self, run, step, operation, payload):
+        if step["app"] in REMOTE:
+            if not self.artifacts.effects or not self.artifacts.google.connected:
+                raise PermissionError("Reconnect the approved profile")
+            # A mutation must see the same direct and transitive inputs the
+            # user approved, even if another tool ran earlier in this pass.
+            steps = {item["id"]: item for item in run["steps"]}
+            seen = set()
+
+            def recheck(item, recipe):
+                for field, (origin, source_field) in item["bindings"].items():
+                    if origin.startswith("drive:"):
+                        obs = self._observe(run, origin)
+                        if obs is None or obs.fields.get(source_field) != recipe[field]:
+                            raise PermissionError("Source changed before external dispatch")
+                    else:
+                        parent = steps[origin]
+                        approved = run["approved"][parent["target"]]
+                        if origin not in seen:
+                            recheck(parent, approved)
+                            seen.add(origin)
+                        obs = self._observe(run, parent["target"])
+                        if (obs is None or obs.operation != f'{run["id"]}/{origin}'
+                                or obs.fields != approved or obs.result != recipe[field]):
+                            raise PermissionError("Dependency changed before external dispatch")
+            recheck(step, payload)
+            if run["remaining"] < 5:
+                raise ValueError("Insufficient budget for Google preflight, dispatch and verification")
+            for role in ("sheet-tab-check", "calendar-owner-check", "target-empty-check"):
+                self._charge(run, "verification", role)
+        super()._claim(run, step, operation, payload)
 
     def _certified_fields(self, observed: ArtifactObservation, fresh: Fields, authorized: Fields) -> Fields:
         # A derived file result depends on every input to its transform. The
         # inherited executor still revalidates each selected source field.
         return {"result": observed.result} if fresh == authorized else {}
 
+    def download(self, run_id: str, task: str) -> tuple[str, bytes]:
+        run = self._load(run_id)
+        step = next((item for item in run["steps"] if item["id"] == task), None)
+        if not step or step["status"] != "verified" or step["app"] in REMOTE:
+            raise ValueError("Unknown verified artifact")
+        return self.artifacts.download(step["target"], f"{run_id}/{task}")
+
     def public_details(self, record: dict) -> dict:
+        actions = self.remote_preview(record)
         return {
             "unsupported": record["unsupported"],
-            "approval_digest": approval_hash(record["proposed"]),
+            "external_actions": actions,
+            "approval_digest": approval_hash([record["id"], self.artifacts.google.binding, actions, record["proposed"]]
+                                             if actions else record["proposed"]),
             "artifacts": [
-                {"task": step["id"], "path": self.artifacts.artifact_path(step["target"]).relative_to(
+                {"task": step["id"], "download": f'/api/artifact/{record["id"]}/{step["id"]}',
+                 "path": self.artifacts.artifact_path(step["target"]).relative_to(
                     self.artifacts.root).as_posix()}
-                for step in record["steps"] if step["status"] == "verified"
+                for step in record["steps"] if step["status"] == "verified" and step["app"] not in REMOTE
             ],
             "writes": [
                 {"task": step["id"], "title": payload["label"], "tool": step["app"],
-                 "path": self.artifacts.artifact_path(step["target"]).relative_to(self.artifacts.root).as_posix(),
+                 **({"google_action": actions[step["target"]]} if step["app"] in REMOTE else
+                    {"path": self.artifacts.artifact_path(step["target"]).relative_to(self.artifacts.root).as_posix()}),
                  "input_references": step["bindings"],
+                 "source_file_sha256": {field: value for field, value in payload.items()
+                                        if field.startswith("provenance_")},
                  "input_sha256": {field: sha256(encode(value).encode()).hexdigest()
-                                  for field, value in payload.items() if field != "label"}}
+                                  for field, value in payload.items() if field.startswith("input_")}}
                 for step in record["steps"] if (payload := record["proposed"].get(step["target"])) is not None
             ],
         }

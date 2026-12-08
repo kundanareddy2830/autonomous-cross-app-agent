@@ -45,6 +45,10 @@ function line(title, detail, state) {
 
 function render(record) {
   run = record;
+  element("resume-id").value = record.id;
+  const hasExternal = Object.keys(record.external_actions || {}).length > 0;
+  element("google-approval").hidden = !hasExternal;
+  element("authorize-google").checked = false;
   const dynamic = record.planner === "dynamic-local";
   const horizon = dynamic || record.planner === "horizon-catalog";
   localStorage.setItem("workspace-agent-run-" + (dynamic ? "dynamic-local" : horizon ? "horizon" : capabilities?.mock_demo ? "google-mock" : record.mode), record.id);
@@ -72,7 +76,16 @@ function render(record) {
   }));
   element("unsupported").hidden = !record.unsupported?.length;
   element("unsupported").textContent = record.unsupported?.length ? "Unsupported · " + record.unsupported.join(" · ") : "";
-  element("artifacts").replaceChildren(...(record.artifacts || []).map((item) => line(item.task, item.path)));
+  element("artifacts").replaceChildren(...(record.artifacts || []).map((item) => {
+    const row = line(item.task, item.path);
+    if (item.download) {
+      const link = document.createElement("a");
+      link.href = item.download;
+      link.textContent = "Download verified file";
+      row.append(link);
+    }
+    return row;
+  }));
   const preview = dynamic ? record.writes : record.proposed;
   const hasDraft = Object.keys(preview).length > 0;
   element("writes").textContent = horizon && !hasDraft ? "No new writes are awaiting approval." : JSON.stringify(preview, null, 2);
@@ -83,7 +96,7 @@ function render(record) {
   )));
   element("approve").hidden = horizon ? !hasDraft : Boolean(record.approved);
   element("advance").hidden = !record.approved;
-  element("approve").textContent = dynamic ? "Approve exact local file actions" : provider === "Google" ? "Approve exact Google writes" : "Approve simulated writes";
+  element("approve").textContent = dynamic ? (hasExternal ? "Approve displayed local and Google actions" : "Approve exact local file actions") : provider === "Google" ? "Approve exact Google writes" : "Approve simulated writes";
   element("interrupt").hidden = provider === "Google" || !record.approved ||
     (horizon ? hasDraft || !record.steps.some((step) => !step.dispatched) : record.steps.some((step) => step.dispatched));
 }
@@ -128,7 +141,11 @@ element("goal-form").addEventListener("submit", (event) => {
   request("/api/preview", {goal: element("goal").value});
 });
 element("approve").addEventListener("click", () => request("/api/approve", run.planner === "dynamic-local"
-  ? {id: run.id, digest: run.approval_digest} : {id: run.id, writes: run.proposed}));
+  ? {id: run.id, digest: run.approval_digest, authorize_google: element("authorize-google").checked} : {id: run.id, writes: run.proposed}));
+element("resume-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  request("/api/run/" + encodeURIComponent(element("resume-id").value));
+});
 element("advance").addEventListener("click", () => request("/api/advance", {id: run.id}));
 element("interrupt").addEventListener("click", () => request("/api/advance", {id: run.id, interrupt: true}));
 element("connect").addEventListener("click", () => request("/api/google/connect", {}));

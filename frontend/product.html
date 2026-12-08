@@ -28,6 +28,11 @@
         <button type="submit">Preview plan</button>
       </form>
       <p id="notice" role="status"></p>
+      <form id="resume-form">
+        <label for="resume-id">Saved run ID</label>
+        <input id="resume-id" name="resume-id" pattern="[a-f0-9]{32}" required>
+        <button>Open saved run</button>
+      </form>
     </section>
     <section id="run" hidden>
       <div class="section-header"><h2>Workflow</h2><span id="budget"></span></div>
@@ -38,6 +43,7 @@
       <ul id="artifacts" class="steps"></ul>
       <details open><summary>Exact proposed writes</summary><pre id="writes"></pre></details>
       <div class="actions">
+        <label id="google-approval" hidden><input id="authorize-google" type="checkbox"> I approve the exact Google destinations and payloads shown above</label>
         <button id="approve">Approve simulated writes</button>
         <button id="advance" hidden>Run or resume</button>
         <button id="interrupt" class="secondary" hidden>Pause after first write</button>

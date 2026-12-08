@@ -86,6 +86,67 @@ def states(run):
     return [step["status"] for step in run["steps"]]
 
 
+@pytest.mark.parametrize("lost", ["sheet", "calendar"])
+def test_office_and_connected_mutations_in_one_dynamic_graph(tmp_path, lost):
+    from backend.llm.planning_model import MockPlannerModel
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+    from backend.product.office import write_document
+
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    (incoming / "brief.docx").write_bytes(write_document(".docx", "Brief", "Check invoices and reconcile totals."))
+    (incoming / "sales.xlsx").write_bytes(write_document(".xlsx", "", "region,revenue\nNorth,21\nSouth,21\n"))
+    tasks = [
+        ("data", "profile-csv", ["input:sales.xlsx.text"]),
+        ("report", "write-pdf", ["input:brief.docx.text", "task:data.result"]),
+        ("table", "write-xlsx", ["task:data.result"]),
+        ("sheet", "write-google-sheet", ["input:google-drive.period", "input:google-drive.revenue"]),
+        ("followup", "write-pptx", ["task:report.result", "task:sheet.result"]),
+        ("event", "insert-google-event", ["input:google-drive.period"]),
+        ("decision", "write-docx", ["task:event.result"]),
+    ]
+    model = MockPlannerModel((json.dumps({"unsupported": [], "tasks": [
+        {"id": task, "tool": tool, "title": task.title(), "inputs": inputs}
+        for task, tool, inputs in tasks]}),))
+    world = Workspace()
+    world.lost = lost
+
+    def reopen():
+        return DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("brief.docx", "sales.xlsx"),
+                              google=world.provider(), google_writes=True), model)
+
+    runtime = reopen()
+    record = runtime.preview("Profile sales and report findings, record the figures and schedule the review")
+    run_id = record["id"]
+    with pytest.raises(PermissionError):
+        runtime.approve_digest(run_id, runtime.public_details(record)["approval_digest"])
+    with pytest.raises(ValueError):
+        runtime.approve_digest(run_id, "0" * 64, authorize_google=True)
+    assert world.posts == []
+    for _ in range(8):
+        if record["proposed"]:
+            details = runtime.public_details(record)
+            runtime.approve_digest(run_id, details["approval_digest"], authorize_google=True)
+        runtime = reopen()
+        record = runtime.advance(run_id)
+        if not record["proposed"] and all(s["status"] in ("verified", "uncertain", "blocked") for s in record["steps"]):
+            # A second pass reconciles an acknowledgment lost during this pass.
+            record = runtime.advance(run_id)
+            if not record["proposed"]:
+                break
+    assert len(world.posts) == 2
+    statuses = {step["id"]: step["status"] for step in record["steps"]}
+    assert all(statuses[name] == "verified" for name in ("data", "report", "table", "sheet", "followup"))
+    assert statuses["event"] == ("uncertain" if lost == "calendar" else "verified")
+    assert statuses["decision"] == ("blocked" if lost == "calendar" else "verified")
+    assert runtime.download(run_id, "report")[1].startswith(b"%PDF")
+    assert runtime.download(run_id, "table")[0].endswith(".xlsx")
+    assert runtime.download(run_id, "followup")[0].endswith(".pptx")
+    if lost == "sheet":
+        assert runtime.download(run_id, "decision")[0].endswith(".docx")
+
+
 def test_dynamic_mixed_graph_revalidates_bound_google_fields(tmp_path):
     from backend.llm.planning_model import MockPlannerModel
     from backend.product.dynamic import DynamicRuntime

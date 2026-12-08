@@ -96,11 +96,13 @@ class LocalTool:
     description: str
     suffix: str
     input_limit: int
-    transform: Callable[[list[str]], str]
+    transform: Callable[[list[str]], str] | None
 
     def render(self, title: str, values: list[str]) -> str:
         if not 1 <= len(values) <= self.input_limit or sum(map(len, values)) > FIELDS_LIMIT * 2:
             raise ValueError("Tool inputs exceed the operation limit")
+        if self.transform is None:
+            raise ValueError("External operation requires the connected adapter")
         result = self.transform(values)
         if self.suffix == ".md":
             result = f"# {title}\n\n{result}\n"
@@ -110,6 +112,12 @@ class LocalTool:
 
 
 TOOLS = {
+    "write-docx": LocalTool("Write a Word document from verified text.", ".docx", 4, "\n\n".join),
+    "write-pdf": LocalTool("Write an ASCII text PDF.", ".pdf", 4, "\n\n".join),
+    "write-xlsx": LocalTool("Write a literal-cell workbook from one CSV.", ".xlsx", 1, table),
+    "write-pptx": LocalTool("Write briefing slides from verified text.", ".pptx", 4, "\n\n".join),
+    "write-google-sheet": LocalTool("Write reserved row: period string and integer revenue, in order.", ".remote", 2, None),
+    "insert-google-event": LocalTool("Insert one event in the reserved window with one short summary input.", ".remote", 1, None),
     "extract-text": LocalTool("Extract the first 24 nonempty lines of a text input.", ".md", 1, extract),
     "profile-csv": LocalTool("Profile numeric values and missing data by CSV column.", ".csv", 1, profile),
     "export-csv": LocalTool("Normalize CSV as a spreadsheet-compatible deliverable.", ".csv", 1, table),

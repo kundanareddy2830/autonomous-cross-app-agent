@@ -35,6 +35,20 @@ def status(record):
     return {step["id"]: step["status"] for step in record["steps"]}
 
 
+@pytest.mark.parametrize("suffix", [".docx", ".pdf", ".xlsx", ".pptx"])
+def test_office_input_projection(tmp_path, suffix):
+    from backend.product.office import write_document
+
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    name = "notes" + suffix
+    raw = write_document(suffix, "Review", "topic,count\nStock,42" if suffix == ".xlsx" else "Review stock 42.")
+    (incoming / name).write_bytes(raw)
+    source = LocalArtifacts(tmp_path, (name,)).source(name)
+    assert source.fields["sha256"] == sha256(raw).hexdigest()
+    assert "42" in source.fields["text"]
+
+
 def test_actionable_safe_schema_and_graph_errors(tmp_path):
     from backend.product.dynamic import PlanValidationError
 

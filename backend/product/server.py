@@ -76,7 +76,9 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
           google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False,
-          local_inputs: tuple[str, ...] = ()) -> None:
+          local_inputs: tuple[str, ...] = (), google_writes: bool = False) -> None:
+    if google_writes and (not local_inputs or google is None):
+        raise ValueError("Connected writes require a dynamic workspace and Google profile")
     if long_horizon and (google is not None or model is not None or mock_demo):
         raise ValueError("Long-horizon mode uses the deterministic offline provider")
     if local_inputs and (model is None or mock_demo or long_horizon):
@@ -88,7 +90,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     dynamic = None
     if local_inputs:
         assert model is not None
-        dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs, google=google), model)
+        dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs, google=google,
+                                                          google_writes=google_writes), model)
         runtime = dynamic
     elif long_horizon:
         world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
@@ -135,6 +138,20 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.reply(200, mime, (FRONTEND / name).read_bytes())
             elif path == "/api/capabilities":
                 self.result(capabilities())
+            elif path.startswith("/api/artifact/") and dynamic:
+                try:
+                    _, _, _, run_id, task = path.split("/")
+                    download, content = dynamic.download(run_id, task)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Disposition", f'attachment; filename="{download}"')
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(content)
+                except (KeyError, ValueError, OSError):
+                    self.result({"error": "Verified deliverable unavailable."}, 404)
             elif path.startswith("/api/run/"):
                 try:
                     self.result(public_run(runtime.get(path.removeprefix("/api/run/")), dynamic))
@@ -169,7 +186,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                             raise ValueError("Enter a workflow objective.")
                         result = public_run(runtime.preview(goal), dynamic)
                     case "/api/approve":
-                        record = (dynamic.approve_digest(data["id"], data["digest"]) if dynamic
+                        record = (dynamic.approve_digest(data["id"], data["digest"],
+                                                         authorize_google=data.get("authorize_google") is True) if dynamic
                                   else runtime.approve(data["id"], data["writes"]))
                         result = public_run(record, dynamic)
                     case "/api/advance":
@@ -225,6 +243,7 @@ if __name__ == "__main__":
     parser.add_argument("--recorded-model-plans", type=Path,
                         help="Replay externally generated plans in the dynamic local workspace")
     parser.add_argument("--google-profile", type=Path)
+    parser.add_argument("--enable-dynamic-google-writes", action="store_true")
     parser.add_argument("--google-client", type=Path)
     parser.add_argument("--google-witness-key", type=Path)
     options = parser.parse_args()
@@ -253,4 +272,4 @@ if __name__ == "__main__":
     except (ValueError, TypeError, OSError) as exc:
         parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
     serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon,
-          local_inputs=tuple(options.local_input))
+          local_inputs=tuple(options.local_input), google_writes=options.enable_dynamic_google_writes)

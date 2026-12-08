@@ -14,9 +14,23 @@ Use a fresh workspace and add the existing `--google-profile`, `--google-client`
 | `google-sheet` | period, revenue | Configured Sheet row with verified operation witness |
 | `google-calendar` | summary, start, end | Configured confirmed event with matching identity and window |
 
-For example, a report can combine `input:google-drive.revenue` with `task:local-analysis.result` and feed a slide outline. The private workspace binds to the existing Google profile and signing key across restarts. Disconnection or insufficient source evidence blocks dependent work. The combined mode produces local files. Google writes continue to use the separately approved Google runtime and its exact resource previews.
+For example, a report can combine `input:google-drive.revenue` with `task:local-analysis.result` and feed a slide outline. The private workspace binds to the existing Google profile and signing key across restarts. Disconnection or insufficient source evidence blocks dependent work.
 
-The registered operations `read-google-drive`, `read-google-sheet` and `read-google-calendar` each materialize their resource as a local two-row CSV. Their ordered inputs follow the fields in the table. A downstream task can use `task:<read-task-id>.result`. Each read uses the existing connected Google provider. The current account connection uses its existing OAuth scope set, which includes write-capable scopes. The combined graph exposes resource reads and local file writes only.
+The registered operations `read-google-drive`, `read-google-sheet` and `read-google-calendar` each materialize their resource as a local two-row CSV. Their ordered inputs follow the fields in the table. A downstream task can use `task:<read-task-id>.result`. Each read uses the existing connected Google provider. The current account connection uses its existing OAuth scope set, which includes write-capable scopes.
+
+### Approved writes in a mixed graph
+
+Add `--enable-dynamic-google-writes` to enable writes for a qualified exclusive-writer profile. Use the same workspace and profile on restart. The profile reserves one empty Sheets row and one unused Calendar event ID and time window. `write-google-sheet` takes a period and exact integer revenue. `insert-google-event` takes a short verified summary. The plan cannot pick new remote destinations. Inspect the exact staged Google payload and destination, tick the separate Google approval box, and advance. The application rechecks the approved dependency chain and destination before dispatch. Keep one writer for the reserved resources, including across workspaces.
+
+The Sheets batch commits data and its operation witness together. The Calendar insert uses independent event read-back and a recorded acknowledgment. If the acknowledgment is lost, the action remains uncertain and blocks its dependents. Both tools record durable intents and hold their reservation after an unresolved write.
+
+### DOCX, PDF, XLSX and PPTX
+
+Install the pinned product dependencies with `.venv/Scripts/python -m pip install -r requirements-product.lock`. Allowlist the source files on launch with `--local-input filename`. Office and PDF inputs are limited to 2 MB. DOCX extracts paragraphs and tables. PDF extracts selectable text from up to 40 pages. PPTX extracts text frames from up to 60 slides. XLSX reads a single values-only sheet into CSV. OCR, formula evaluation, and layout reconstruction are outside these tools' scope.
+
+The graph can create Word documents, ASCII text PDFs, literal-cell workbooks, and briefing slides. The application records the original file hash for each directly bound Office or PDF input. Output verification reopens the generated format and checks its stored receipt. Verify factual interpretation and presentation quality before distribution. The workflow view offers a download for each currently verified local deliverable and can reopen a run by its saved ID.
+
+The offline mixed-workflow demonstration is covered by `test_office_and_connected_mutations_in_one_dynamic_graph` in `tests/test_google_live_product.py`. It profiles a workbook, combines its output with a Word brief into a PDF, exports a results workbook, and creates a deck that depends on verified Sheets read-back. The same graph inserts a mock Calendar event and can produce a Word decision record from verified event evidence. The test checks both Sheets and Calendar acknowledgment loss across runtime reopen.
 
 Checklist read-back checks source item coverage and excludes Markdown ATX headings. CSV export read-back checks cell equivalence after spreadsheet escaping. A matching file hash establishes byte integrity. The other transformations have no independent assessment of factual or editorial quality.
 

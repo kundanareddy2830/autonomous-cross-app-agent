@@ -13,9 +13,11 @@ import stat
 
 from .local_tools import FIELDS_LIMIT, TOOLS, content_valid
 from .google_live import GoogleProvider
+from .connected_effects import ConnectedEffects, REMOTE
+from .office import FILE_LIMIT, FORMATS, extract_document, write_document
 from .provider import Fields, LOCAL_ACCOUNT, Observation
 
-INPUT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}\.(?:txt|md|csv|json)")
+INPUT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}\.(?:txt|md|csv|json|docx|pdf|xlsx|pptx)")
 FIELD_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")
 TARGET = re.compile(r"([a-z-]+):([a-f0-9]{32})/([a-z][a-z0-9-]{0,31})")
 MAX_BYTES = FIELDS_LIMIT * 4
@@ -38,8 +40,9 @@ def checked(path: Path, *, regular: bool = False) -> None:
 def read_bytes(path: Path) -> bytes:
     checked(path, regular=True)
     with path.open("rb") as stream:
-        data = stream.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
+        limit = FILE_LIMIT if path.suffix in FORMATS else MAX_BYTES
+        data = stream.read(limit + 1)
+    if len(data) > limit:
         raise ValueError("Workspace file is too large")
     return data
 
@@ -50,12 +53,13 @@ class ArtifactObservation(Observation):
 
 
 class LocalArtifacts:
-    # Horizon's safety gate accepts the local execution profile only. This provider
-    # creates real local files and has no network or Google capability.
+    # Horizon uses local logical targets. ConnectedEffects separately binds each
+    # enabled Google write to a reviewed physical destination and durable intent.
     mode = "simulated"
     account_id = LOCAL_ACCOUNT
 
-    def __init__(self, directory: Path, allowed: tuple[str, ...], *, google: GoogleProvider | None = None) -> None:
+    def __init__(self, directory: Path, allowed: tuple[str, ...], *, google: GoogleProvider | None = None,
+                 google_writes: bool = False) -> None:
         if not 1 <= len(allowed) <= 12 or len(set(allowed)) != len(allowed):
             raise ValueError("Allowlist between one and twelve distinct input files")
         if any(not INPUT_NAME.fullmatch(name) or name.split(".", 1)[0] in RESERVED for name in allowed):
@@ -84,6 +88,15 @@ class LocalArtifacts:
                 if db.execute("SELECT binding FROM google_binding WHERE id=1").fetchone() != (google.binding,):
                     raise PermissionError("Workspace is bound to another Google profile")
 
+        self.effects = None
+        if google_writes:
+            if google is None or not google.config.exclusive_writer:
+                raise PermissionError("Google actions require a qualified profile")
+            ledger = self.root / "product-google.sqlite"
+            if ledger.exists() or ledger.is_symlink():
+                checked(ledger, regular=True)
+            self.effects = ConnectedEffects(ledger, google)
+
     def source(self, name: str) -> Observation | None:
         if self.google and name in self.connected_schema:
             google = self.google
@@ -108,10 +121,19 @@ class LocalArtifacts:
             return None
         try:
             raw = read_bytes(self.inputs / name)
-            content = raw.decode("utf-8-sig")
+            suffix = Path(name).suffix
+            if suffix in FORMATS:
+                try:
+                    content = extract_document(raw, suffix)
+                except Exception:
+                    return None
+            else:
+                content = raw.decode("utf-8-sig")
             if len(content) > FIELDS_LIMIT:
                 return None
             fields: Fields = {"text": content}
+            if suffix in FORMATS:
+                fields["sha256"] = sha256(raw).hexdigest()
             if name.endswith(".json"):
                 document = json.loads(content)
                 if isinstance(document, dict):
@@ -131,9 +153,28 @@ class LocalArtifacts:
             raise ValueError("Reserved artifact name")
         return self.outputs / run / (task + TOOLS[tool].suffix)
 
+    def download(self, target: str, operation: str) -> tuple[str, bytes]:
+        path = self.artifact_path(target)
+        raw = read_bytes(path)
+        with closing(sqlite3.connect(self.database)) as db:
+            receipt = db.execute("SELECT digest FROM receipts WHERE target=? AND operation=?",
+                                 (target, operation)).fetchone()
+        if receipt != (sha256(raw).hexdigest(),):
+            raise ValueError("File no longer matches its verified receipt")
+        return path.name, raw
+
     def read(self, target: str) -> Observation | None:
         if target.startswith("drive:"):
             return self.source(target.removeprefix("drive:"))
+        if target.partition(":")[0] in REMOTE:
+            try:
+                evidence = self.effects.read(target) if self.effects else None
+            except (OSError, ValueError, sqlite3.Error):
+                return None
+            if evidence:
+                fields, operation, result = evidence
+                return ArtifactObservation(target, 1, fields, operation, result=result)
+            return None
         path = self.artifact_path(target)
         with closing(sqlite3.connect(self.database)) as db:
             receipt = db.execute("SELECT operation, payload, digest FROM receipts WHERE target=?", (target,)).fetchone()
@@ -145,20 +186,39 @@ class LocalArtifacts:
             if sha256(raw).hexdigest() != digest:
                 return None
             fields = json.loads(payload)
-            result = raw.decode("utf-8")
+            if path.suffix in FORMATS:
+                try:
+                    result = extract_document(raw, path.suffix)
+                except Exception:
+                    return None
+            else:
+                result = raw.decode("utf-8")
             if not content_valid(target.partition(":")[0], result,
-                                 [str(fields[key]) for key in sorted(fields) if key != "label"]):
+                                 [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]):
                 return None
             return ArtifactObservation(target, 1, fields, operation, result=result)
         except (OSError, ValueError, csv.Error):
             return None
 
     def create(self, target: str, operation: str, fields: Fields) -> None:
+        if target.partition(":")[0] in REMOTE:
+            try:
+                if self.effects is None:
+                    raise PermissionError("Remote writes disabled")
+                self.effects.create(target, operation, fields)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                raise ConnectionError("Remote operation requires read-back") from exc
+            return
         path = self.artifact_path(target)
         tool = TOOLS[target.split(":", 1)[0]]
         try:
-            values = [str(fields[key]) for key in sorted(fields) if key != "label"]
-            result = tool.render(str(fields["label"]), values).encode("utf-8")
+            values = [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]
+            rendered = tool.render(str(fields["label"]), values)
+            if path.suffix in FORMATS:
+                result = write_document(path.suffix, str(fields["label"]), rendered)
+                extract_document(result, path.suffix)
+            else:
+                result = rendered.encode("utf-8")
             checked(self.outputs)
             path.parent.mkdir(exist_ok=True)
             checked(path.parent)
