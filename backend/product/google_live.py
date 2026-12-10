@@ -20,6 +20,26 @@ GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
 GMAIL_DRAFT = "https://www.googleapis.com/auth/gmail.compose"
 
 
+class GoogleAccessDenied(PermissionError):
+    """Recognized denial categories only. Provider text and details stay private."""
+
+    def __init__(self, error: HTTPError):
+        super().__init__("Google denied access to the configured resource")
+        self.status = error.code
+        known = {"SERVICE_DISABLED", "accessNotConfigured", "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+                 "insufficientPermissions", "forbidden", "domainPolicy", "PERMISSION_DENIED"}
+        try:
+            failure = json.loads(error.read(16_384)).get("error", {})
+            reasons = [failure.get("status")]
+            for key in ("errors", "details"):
+                reasons.extend(item.get("reason") for item in failure.get(key, []) if isinstance(item, dict))
+            self.reasons = sorted({reason for reason in reasons if isinstance(reason, str) and reason in known})
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+            self.reasons = []
+        finally:
+            error.close()
+
+
 @dataclass(frozen=True)
 class GoogleTarget:
     subject: str
@@ -84,6 +104,9 @@ class GoogleProvider:
             scopes = (*SCOPES, GMAIL_READ, GMAIL_DRAFT) if self.enable_gmail else SCOPES
             token = consent(client, self.config.email, scopes)
             self.accept_token(token)
+        except GoogleAccessDenied:
+            self.disconnect()
+            raise
         except (OSError, KeyError, ValueError):
             self.disconnect()
             raise ValueError("Google connection failed. Check consent, account and existing Picker grants.") from None
@@ -127,7 +150,7 @@ class GoogleProvider:
                 self.disconnect()
                 raise PermissionError("Google authorization expired. Reconnect before resuming.") from None
             if exc.code == 403:
-                raise PermissionError("Google denied access to the configured resource") from None
+                raise GoogleAccessDenied(exc) from None
             if exc.code == 404:
                 raise FileNotFoundError("Configured Google object was not found") from None
             raise ConnectionError("Google request outcome could not be established") from None

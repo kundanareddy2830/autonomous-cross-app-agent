@@ -86,6 +86,20 @@ def states(run):
     return [step["status"] for step in run["steps"]]
 
 
+def test_google_denial_keeps_only_allowlisted_categories():
+    from io import BytesIO
+    from backend.product.google_live import GoogleAccessDenied
+
+    response = {"error": {"status": "PERMISSION_DENIED", "message": "private-account",
+                          "details": [{"reason": "SERVICE_DISABLED", "metadata": {"consumer": "private-project"}},
+                                      {"reason": "private-provider-string"}]}}
+    error = HTTPError("https://gmail.googleapis.com/gmail/v1/users/me/profile", 403, "Denied", {},
+                      BytesIO(json.dumps(response).encode()))
+    denied = GoogleAccessDenied(error)
+    assert denied.status == 403 and denied.reasons == ["PERMISSION_DENIED", "SERVICE_DISABLED"]
+    assert "private" not in str(denied)
+
+
 def test_selected_sheet_recovers_lost_ack_without_replay(tmp_path):
     from backend.llm.planning_model import MockPlannerModel
     from backend.product.dynamic import DynamicRuntime

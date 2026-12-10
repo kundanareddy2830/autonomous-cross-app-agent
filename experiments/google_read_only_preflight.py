@@ -95,7 +95,15 @@ def consent(client, email, scopes, picked=()):
                 "login_hint": email, "access_type": "online", "prompt": "consent"}
         if picked:
             args.update(trigger_onepick="true", allow_multiple="true", file_ids=",".join(picked))
-        print("Opening two-file Picker." if picked else "Opening identity and read-only Calendar consent.", flush=True)
+        if picked:
+            banner = "Opening two-file Picker."
+        elif scopes and all(scope.startswith("https://www.googleapis.com/auth/gmail.") for scope in scopes):
+            banner = "Opening Gmail consent for the requested Gmail scopes."
+        elif CALENDAR in scopes:
+            banner = "Opening identity and read-only Calendar consent."
+        else:
+            banner = "Opening Google consent for the requested scopes."
+        print(banner, flush=True)
         require(webbrowser.open(AUTH + "?" + urlencode(args)), "System browser did not open")
         deadline = monotonic() + 300
         server.timeout = 1

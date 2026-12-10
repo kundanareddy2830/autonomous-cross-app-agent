@@ -13,7 +13,7 @@ from backend.llm.planning_model import PlannerModel, ProviderError
 
 from .atomic_local import AtomicLocalWorkspace
 from .dynamic import DynamicRuntime, PlanValidationError
-from .google_live import GoogleProvider, GoogleTarget
+from .google_live import GoogleAccessDenied, GoogleProvider, GoogleTarget
 from .google_runtime import GoogleRuntime
 from .horizon_catalog import seed
 from .horizon_runtime import HorizonRuntime
@@ -244,6 +244,9 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 detail = f" (upstream HTTP {status})" if status is not None else ""
                 self.result({"error": f"Planning failed: {error.code.value}{detail}",
                              "category": error.code.value, "upstream_status": status}, 502)
+            except GoogleAccessDenied as error:
+                self.result({"error": str(error), "category": "google_access_denied",
+                             "upstream_status": error.status, "reasons": error.reasons}, 403)
             except PermissionError:
                 self.result({"error": "Action blocked. Check the connection, approved targets and original recovery profile."}, 403)
             except (KeyError, ValueError, TypeError):
