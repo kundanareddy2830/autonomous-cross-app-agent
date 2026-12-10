@@ -35,6 +35,49 @@ def status(record):
     return {step["id"]: step["status"] for step in record["steps"]}
 
 
+@pytest.mark.parametrize("read,write,references,write_inputs", [
+    ("read-google-sheet", "write-google-sheet", ["input:google-sheet.period", "input:google-sheet.revenue"],
+     ["input:google-drive.period", "input:google-drive.revenue"]),
+    ("read-google-calendar", "insert-google-event",
+     ["input:google-calendar.summary", "input:google-calendar.start", "input:google-calendar.end"],
+     ["input:google-drive.period"]),
+])
+def test_same_resource_reads_rebind_to_verified_write(read, write, references, write_inputs):
+    from backend.product.dynamic import PlanValidationError, Proposal, repair_connected_dependencies, validate_graph
+
+    sources = {"google-drive": ["period", "revenue"], "google-sheet": ["period", "revenue"],
+               "google-calendar": ["summary", "start", "end"]}
+    tasks = [node("snapshot", read, *references), node("deck", "write-pptx", "task:snapshot.result"),
+             node("writer", write, *write_inputs)]
+    original = Proposal.model_validate({"tasks": tasks, "unsupported": []})
+    repaired, changes = repair_connected_dependencies(original)
+    assert original.tasks[1].inputs == ["task:snapshot.result"]
+    ordered = validate_graph(repaired, sources, google_writes=True)
+    assert [(task.id, task.needs) for task in ordered] == [("writer", []), ("deck", ["writer"])]
+    assert changes[0]["removed_read"] == "snapshot"
+    tasks[1]["tool"] = "write-xlsx"
+    with pytest.raises(PlanValidationError):
+        repair_connected_dependencies(Proposal.model_validate({"tasks": tasks, "unsupported": []}))
+
+
+def test_connected_catalog_examples_match_strict_graph_contract():
+    from backend.product.dynamic import PlanValidationError, Proposal, planner_catalog, validate_graph
+
+    sources = {"google-drive": ["period", "revenue"], "google-sheet": ["period", "revenue"],
+               "google-calendar": ["summary", "start", "end"]}
+    catalog = planner_catalog(sources, google_writes=True)
+    assert catalog["read-google-drive"]["exact_inputs_in_order"] == [
+        "input:google-drive.period", "input:google-drive.revenue"]
+    examples = [contract["example"] for contract in catalog.values() if "example" in contract]
+    proposal = Proposal.model_validate({"tasks": examples, "unsupported": []})
+    assert len(validate_graph(proposal, sources, google_writes=True)) == 5
+    next(example for example in examples if example["tool"] == "read-google-drive")["inputs"].reverse()
+    rejected = Proposal.model_validate({"tasks": examples, "unsupported": []})
+    with pytest.raises(PlanValidationError, match="connected read contract"):
+        validate_graph(rejected, sources, google_writes=True)
+    assert "read-google-drive" not in planner_catalog({}, google_writes=False)
+
+
 @pytest.mark.parametrize("suffix", [".docx", ".pdf", ".xlsx", ".pptx"])
 def test_office_input_projection(tmp_path, suffix):
     from backend.product.office import write_document

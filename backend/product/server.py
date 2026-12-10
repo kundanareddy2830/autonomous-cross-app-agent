@@ -29,6 +29,7 @@ TIMELINE = {
     "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
     "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
     "exact-simulated-write-grant", "exact-google-write-grant",
+    "connected-dependency-repaired",
     "revalidation-started", "scope-revalidated", "stage-approval-invalidated", "model-plan-validated",
 }
 INTERVENTION = {

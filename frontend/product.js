@@ -30,6 +30,7 @@ const eventNames = {
   "revalidation-started": "Rechecking workflow evidence",
   "scope-revalidated": "Rechecked fields available to dependent tasks",
   "stage-approval-invalidated": "Source changed. Previous stage approval no longer applies.",
+  "connected-dependency-repaired": "Dependent tasks now use the verified Google write result",
 };
 
 function line(title, detail, state) {
@@ -63,8 +64,8 @@ function render(record) {
   const preserved = record.steps.filter((step) => step.preserved).length;
   const graph = horizon ? ` · ${preserved} preserved this pass · Depth ${record.graph.depth} · ${record.graph.fan_out_nodes} branching, ${record.graph.fan_in_nodes} fan-in` : "";
   const route = dynamic ? "Validated model-generated DAG" : record.planner === "model-catalog" ? "LLM-assisted catalog route" : "Deterministic offline route";
-  element("summary").textContent = `${verified} of ${record.steps.length} ${provider} outputs verified · ${recovered} recovered · ${route}${graph}`;
-  const intervention = record.steps.some((step) => ["uncertain", "blocked", "approval-stale", "source-unverified"].includes(step.status));
+  element("summary").textContent = `${verified} of ${record.steps.length} tasks verified · ${recovered} recovered · ${route}${graph}`;
+  const intervention = record.steps.some((step) => ["uncertain", "approval-stale", "source-unverified", "budget-blocked"].includes(step.status));
   element("intervention").hidden = !intervention;
   element("intervention").textContent = "Review the evidence timeline. Resume checks saved intents without repeating an ambiguous write. Changed approved inputs or occupied resources require review.";
   element("steps").replaceChildren(...record.steps.map((step) => {
@@ -88,16 +89,20 @@ function render(record) {
   }));
   const preview = dynamic ? record.writes : record.proposed;
   const hasDraft = Object.keys(preview).length > 0;
-  element("writes").textContent = horizon && !hasDraft ? "No new writes are awaiting approval." : JSON.stringify(preview, null, 2);
+  element("action-list").replaceChildren(...(dynamic ? preview.map((action) => {
+    const google = action.google_action;
+    return line(action.title, google ? (google.range || google.target) : action.path);
+  }) : []));
+  element("writes").textContent = !hasDraft ? "No actions are awaiting approval." : JSON.stringify(preview, null, 2);
   element("events").replaceChildren(...record.events.map((event) => line(
     eventNames[event.event] || event.event,
     [event.role, event.task, event.reason].filter(Boolean).join(" · "),
     event.event,
   )));
   element("approve").hidden = horizon ? !hasDraft : Boolean(record.approved);
-  element("advance").hidden = !record.approved;
+  element("advance").hidden = !record.approved || (record.steps.length > 0 && verified === record.steps.length);
   element("approve").textContent = dynamic ? (hasExternal ? "Approve displayed local and Google actions" : "Approve exact local file actions") : provider === "Google" ? "Approve exact Google writes" : "Approve simulated writes";
-  element("interrupt").hidden = provider === "Google" || !record.approved ||
+  element("interrupt").hidden = provider === "Google" || capabilities?.connected_sources || !record.approved ||
     (horizon ? hasDraft || !record.steps.some((step) => !step.dispatched) : record.steps.some((step) => step.dispatched));
 }
 
@@ -118,13 +123,15 @@ function showCapabilities(state) {
 async function request(path, body) {
   const buttons = [...document.querySelectorAll("button")];
   buttons.forEach((button) => { button.disabled = true; });
-  element("notice").textContent = "";
+  element("notice").textContent = path === "/api/preview" ? "Preparing workflow…" :
+    path === "/api/advance" ? "Running and verifying actions…" : "Working…";
   try {
     const response = await fetch(path, body ? {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
     } : {});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
+    element("notice").textContent = "";
     if ("execution" in data) showCapabilities(data);
     else render(data);
   } catch (error) {

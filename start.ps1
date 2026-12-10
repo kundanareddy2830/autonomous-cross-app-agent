@@ -1,0 +1,68 @@
+[CmdletBinding()]
+param(
+    [switch]$Install,
+    [int]$Port = 8765,
+    [string]$Workspace,
+    [string[]]$InputFile,
+    [ValidateRange(1, 10)][int]$PlanLimit = 1,
+    [string]$GoogleDirectory,
+    [switch]$EnableGoogleWrites
+)
+
+$ErrorActionPreference = 'Stop'
+$python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
+Push-Location $PSScriptRoot
+try {
+    if ($Install) {
+        if (!(Test-Path -LiteralPath $python)) {
+            py -3.13 -m venv .venv
+            if ($LASTEXITCODE) { throw 'Creating the Python 3.13 environment failed.' }
+        }
+        & $python -m pip install -r requirements-product.lock
+        if ($LASTEXITCODE) { throw 'Installing the pinned product dependencies failed.' }
+    }
+    if (!(Test-Path -LiteralPath $python)) { throw 'Run .\start.ps1 -Install first.' }
+    $serverArgs = @('-m', 'backend.product.server', '--port', $Port)
+    if (!$InputFile) {
+        if ($GoogleDirectory -or $EnableGoogleWrites) { throw 'Connected mode requires an allowlisted input file.' }
+        if (!$Workspace) { $Workspace = 'results/workspace-agent-offline' }
+        $serverArgs += @('--long-horizon')
+    } else {
+        if (!$Workspace) { throw 'Set -Workspace to a folder containing your inputs subfolder.' }
+        foreach ($name in $InputFile) { $serverArgs += @('--local-input', $name) }
+        $serverArgs += @('--allow-hosted-planner', '--hosted-request-limit', $PlanLimit)
+        if ($GoogleDirectory) {
+            $directory = (Resolve-Path -LiteralPath $GoogleDirectory).Path
+            $serverArgs += @('--google-profile', (Join-Path $directory 'profile.json'),
+                             '--google-client', (Join-Path $directory 'client.json'),
+                             '--google-witness-key', (Join-Path $directory 'witness.key'))
+        }
+        if ($EnableGoogleWrites) {
+            if (!$GoogleDirectory) { throw 'Google writes require a qualified private profile.' }
+            $serverArgs += '--enable-dynamic-google-writes'
+        }
+    }
+    $serverArgs += @('--data', $Workspace)
+    if ($InputFile) {
+        $oldKey = $env:PPAE_LLM_API_KEY
+        $oldEndpoint = $env:PPAE_LLM_ENDPOINT
+        $oldModel = $env:PPAE_LLM_MODEL
+        $secret = Read-Host 'Groq API key' -AsSecureString
+        try {
+            $env:PPAE_LLM_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+            $env:PPAE_LLM_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
+            $env:PPAE_LLM_MODEL = 'openai/gpt-oss-20b'
+            & $python @serverArgs
+        } finally {
+            $env:PPAE_LLM_API_KEY = $oldKey
+            $env:PPAE_LLM_ENDPOINT = $oldEndpoint
+            $env:PPAE_LLM_MODEL = $oldModel
+            $secret.Dispose()
+        }
+    } else {
+        & $python @serverArgs
+    }
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+} finally {
+    Pop-Location
+}

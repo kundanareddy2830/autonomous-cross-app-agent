@@ -15,8 +15,9 @@
       <p id="connections">Checking planning and app connections...</p>
       <button type="button" id="connect" hidden>Connect Google</button>
       <button type="button" id="disconnect" hidden>Disconnect Google</button>
-      <form id="goal-form">
+      <form id="goal-form" aria-describedby="goal-help">
         <label for="goal">Objective</label>
+        <p id="goal-help">Describe what you want to accomplish, then review the proposed actions.</p>
         <textarea id="goal" required maxlength="500" rows="3">Summarize the quarterly report in a spreadsheet, schedule a Calendar event, and prepare an email draft.</textarea>
         <label for="workflow-family" id="family-label" hidden>Load an offline workflow example</label>
         <select id="workflow-family" hidden>
@@ -41,7 +42,7 @@
       <ul id="steps" class="steps"></ul>
       <p id="unsupported" hidden></p>
       <ul id="artifacts" class="steps"></ul>
-      <details open><summary>Exact proposed writes</summary><pre id="writes"></pre></details>
+      <details open><summary>Actions awaiting approval</summary><ul id="action-list" class="steps"></ul><pre id="writes"></pre></details>
       <div class="actions">
         <label id="google-approval" hidden><input id="authorize-google" type="checkbox"> I approve the exact Google destinations and payloads shown above</label>
         <button id="approve">Approve simulated writes</button>
