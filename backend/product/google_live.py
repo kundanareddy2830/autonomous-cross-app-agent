@@ -16,6 +16,8 @@ from .google_transport import _send, google_url
 from .provider import Observation
 
 SCOPES = ("openid", EMAIL, DRIVE, "https://www.googleapis.com/auth/calendar.events.owned")
+GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL_DRAFT = "https://www.googleapis.com/auth/gmail.compose"
 
 
 @dataclass(frozen=True)
@@ -53,11 +55,13 @@ class GoogleTarget:
 class GoogleProvider:
     mode = "google"
 
-    def __init__(self, config: GoogleTarget, key: bytes, client_path: Path | None = None, *, sender=_send):
+    def __init__(self, config: GoogleTarget, key: bytes, client_path: Path | None = None, *, sender=_send,
+                 enable_gmail: bool = False):
         if len(key) < 32:
             raise ValueError("Provide a persistent private witness key of at least 32 bytes")
         self.config, self.account_id, self.client_path = config, config.subject, client_path
         self._key, self._sender, self._token = key, sender, None
+        self.enable_gmail = enable_gmail
         self.binding = sha256(json.dumps(asdict(config), sort_keys=True).encode() + sha256(key).digest()).hexdigest()
         self.sheet_target = f"sheets:{config.spreadsheet_id}:{config.sheet_id}:{config.row}"
         self.calendar_target = f"calendar:{config.calendar_id}:{config.event_id}"
@@ -77,7 +81,8 @@ class GoogleProvider:
             client = json.loads(self.client_path.read_bytes())["installed"]
             if client["project_id"] != self.config.project_id:
                 raise ValueError("OAuth project mismatch")
-            token = consent(client, self.config.email, SCOPES)
+            scopes = (*SCOPES, GMAIL_READ, GMAIL_DRAFT) if self.enable_gmail else SCOPES
+            token = consent(client, self.config.email, scopes)
             self.accept_token(token)
         except (OSError, KeyError, ValueError):
             self.disconnect()
@@ -104,12 +109,16 @@ class GoogleProvider:
             self.disconnect()
             raise
 
-    def _request(self, path, body=None):
+    def _request(self, path, body=None, *, content_type="application/json", raw_response=False):
         if not self.connected:
             raise PermissionError("Connect the approved Google account first")
+        if path.startswith("/gmail/") and not self.enable_gmail:
+            raise PermissionError("Gmail consent is unavailable")
+        if path.startswith("/gmail/") and body is not None and path != "/gmail/v1/users/me/drafts":
+            raise PermissionError("Only Gmail draft creation is supported")
         request = Request(google_url(path), method="POST" if body is not None else "GET",
-                          data=json.dumps(body).encode() if body is not None else None,
-                          headers={"Authorization": "Bearer " + self._token, "Content-Type": "application/json",
+                          data=body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None,
+                          headers={"Authorization": "Bearer " + self._token, "Content-Type": content_type,
                                    "Cache-Control": "no-cache"})
         try:
             raw = self._sender(request, 10)
@@ -127,6 +136,8 @@ class GoogleProvider:
         try:
             if len(raw) > 131072:
                 raise ValueError
+            if raw_response:
+                return raw
             value = json.loads(raw)
             if not isinstance(value, dict):
                 raise ValueError

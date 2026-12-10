@@ -4,9 +4,12 @@ param(
     [int]$Port = 8765,
     [string]$Workspace,
     [string[]]$InputFile,
+    [switch]$Dynamic,
     [ValidateRange(1, 10)][int]$PlanLimit = 1,
+    [ValidateRange(0, 10)][int]$SynthesisLimit = 0,
     [string]$GoogleDirectory,
-    [switch]$EnableGoogleWrites
+    [switch]$EnableGoogleWrites,
+    [switch]$EnableGmail
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,14 +26,17 @@ try {
     }
     if (!(Test-Path -LiteralPath $python)) { throw 'Run .\start.ps1 -Install first.' }
     $serverArgs = @('-m', 'backend.product.server', '--port', $Port)
-    if (!$InputFile) {
-        if ($GoogleDirectory -or $EnableGoogleWrites) { throw 'Connected mode requires an allowlisted input file.' }
+    $useHosted = $Dynamic -or $InputFile
+    if (!$useHosted) {
+        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $SynthesisLimit) { throw 'These options require -Dynamic.' }
         if (!$Workspace) { $Workspace = 'results/workspace-agent-offline' }
         $serverArgs += @('--long-horizon')
     } else {
-        if (!$Workspace) { throw 'Set -Workspace to a folder containing your inputs subfolder.' }
+        if (!$Workspace) { $Workspace = 'results/workspace-agent-dynamic' }
+        if ($Dynamic) { $serverArgs += '--dynamic' }
         foreach ($name in $InputFile) { $serverArgs += @('--local-input', $name) }
         $serverArgs += @('--allow-hosted-planner', '--hosted-request-limit', $PlanLimit)
+        if ($SynthesisLimit) { $serverArgs += @('--synthesis-limit', $SynthesisLimit) }
         if ($GoogleDirectory) {
             $directory = (Resolve-Path -LiteralPath $GoogleDirectory).Path
             $serverArgs += @('--google-profile', (Join-Path $directory 'profile.json'),
@@ -41,9 +47,13 @@ try {
             if (!$GoogleDirectory) { throw 'Google writes require a qualified private profile.' }
             $serverArgs += '--enable-dynamic-google-writes'
         }
+        if ($EnableGmail) {
+            if (!$GoogleDirectory) { throw 'Gmail requires a private profile and separate consent.' }
+            $serverArgs += '--enable-gmail'
+        }
     }
     $serverArgs += @('--data', $Workspace)
-    if ($InputFile) {
+    if ($useHosted) {
         $oldKey = $env:PPAE_LLM_API_KEY
         $oldEndpoint = $env:PPAE_LLM_ENDPOINT
         $oldModel = $env:PPAE_LLM_MODEL

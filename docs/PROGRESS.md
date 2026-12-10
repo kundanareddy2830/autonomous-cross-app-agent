@@ -215,3 +215,6 @@ The [dynamic workspace guide](DYNAMIC_LOCAL_PRODUCT.md) documents model-generate
 The owner reported successful standalone JSON generation using Groq SDK 1.7.0. The application now uses that SDK for the canonical Groq endpoint with redirects and automatic retries disabled. Offline HTTP transport tests exercise routing, budget consumption, timeout handling, usage and sanitized failures. Live integrated demonstrations await separate authorization.
 
 The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequent authorized outcomes. The warehouse graph completed three verified local operations. Follow-up work adds checked checklist and CSV content, sanitized proposal diagnostics and composable Google source fields. The mixed runtime uses the existing profile-bound Google reader and local Enhanced PPAE executor. It has been tested against mocked provider responses.
+# Backend product expansion
+
+The dynamic workspace now exposes file upload and selection, saved runs, staged hosted synthesis consent, and operator-selected Google sources. The existing PPAE runtime executes local artifacts and approved create-only Google effects. See [the backend API contract](BACKEND_API.md) for startup, scope and the live acceptance gate.

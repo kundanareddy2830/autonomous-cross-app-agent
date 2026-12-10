@@ -1,6 +1,7 @@
 """Bounded projections of user-allowlisted documents and native file writers."""
 
 import csv
+import re
 from io import BytesIO, StringIO
 from textwrap import wrap
 from zipfile import ZipFile
@@ -75,18 +76,33 @@ def write_document(suffix: str, title: str, text: str) -> bytes:
         doc = Document()
         doc.add_heading(title, 0)
         for line in lines:
-            doc.add_paragraph(line)
+            if (heading := re.match(r"^(#{1,6})\s+(.+)", line)):
+                doc.add_heading(heading[2], min(len(heading[1]), 4))
+            else:
+                doc.add_paragraph(line.removeprefix("- "), style="List Bullet" if line.startswith("- ") else None)
         doc.save(output)
     elif suffix == ".xlsx":
         from openpyxl import Workbook
+        from openpyxl.styles import Font
+        from openpyxl.utils import get_column_letter
         book = Workbook()
         sheet = book.active
         sheet.title = "Results"
-        for row in csv_rows(text):
-            sheet.append(row)
-            # Preserve identifiers and leading zeros. Every cell is literal.
-            for cell in sheet[sheet.max_row]:
-                cell.data_type = "s"
+        rows = csv_rows(text)
+        measure_columns = {"rows", "present", "numeric", "minimum", "maximum", "sum", "count", "revenue"}
+        for number, row in enumerate(rows, 1):
+            for column, value in enumerate(row, 1):
+                typed = value
+                if (number > 1 and rows[0][column - 1].casefold() in measure_columns
+                        and re.fullmatch(r"-?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,3})?", value)):
+                    typed = float(value) if "." in value else int(value)
+                cell = sheet.cell(number, column, typed)
+                if isinstance(typed, str):
+                    cell.data_type = "s"
+                if number == 1:
+                    cell.font = Font(bold=True)
+        for index, width in enumerate(map(lambda col: max(map(len, col)), zip(*rows)), 1):
+            sheet.column_dimensions[get_column_letter(index)].width = min(36, max(12, width + 2))
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = sheet.dimensions
         book.save(output)
@@ -99,18 +115,27 @@ def write_document(suffix: str, title: str, text: str) -> bytes:
             raise ValueError("This PDF writer supports ASCII text")
         flow = [Paragraph(escape(title), styles["Title"])]
         for line in lines:
-            flow.extend([Paragraph(escape(line), styles["BodyText"]), Spacer(1, 5)])
+            heading = re.match(r"^#{1,6}\s+(.+)", line)
+            flow.extend([Paragraph(escape(heading[1] if heading else line),
+                                  styles["Heading2"] if heading else styles["BodyText"]), Spacer(1, 5)])
         SimpleDocTemplate(output).build(flow)
     elif suffix == ".pptx":
         from pptx import Presentation
         deck = Presentation()
-        bullets = [part for line in lines for part in wrap(line, 70)]
-        for i in range(0, len(bullets), 5):
-            slide = deck.slides.add_slide(deck.slide_layouts[1])
-            slide.shapes.title.text = title
-            body = slide.placeholders[1].text_frame
-            for j, item in enumerate(bullets[i:i+5]):
-                (body.add_paragraph() if j else body.paragraphs[0]).text = item
+        sections = [(title, [])]
+        for line in lines:
+            heading = re.match(r"^#{1,6}\s+(.+)", line)
+            if heading:
+                sections.append((heading[1], []))
+            else:
+                sections[-1][1].extend(wrap(line.removeprefix("- "), 70))
+        for heading, bullets in sections:
+            for i in range(0, len(bullets), 5):
+                slide = deck.slides.add_slide(deck.slide_layouts[1])
+                slide.shapes.title.text = heading[:100]
+                body = slide.placeholders[1].text_frame
+                for j, item in enumerate(bullets[i:i+5]):
+                    (body.add_paragraph() if j else body.paragraphs[0]).text = item
         deck.save(output)
     else:
         raise ValueError("Unknown document format")

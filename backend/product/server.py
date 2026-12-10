@@ -1,6 +1,7 @@
 """Single-user localhost application. Run with python -m backend.product.server."""
 
 import argparse
+import base64
 from contextlib import closing, nullcontext
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -20,6 +21,7 @@ from .local_artifacts import LocalArtifacts, checked
 from .plans import catalog_proposer
 from .planner_config import RecordedPlanner, hosted_planner
 from .runtime import Runtime
+from .workspace_reads import discover, search_mail
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "text/javascript"),
@@ -30,6 +32,7 @@ TIMELINE = {
     "paused-after-dispatch", "provider-outcome-unknown", "advance-finished", "plan-preview", "write-preview",
     "exact-simulated-write-grant", "exact-google-write-grant",
     "connected-dependency-repaired",
+    "hosted-content-consent", "workflow-paused", "workflow-resumed",
     "revalidation-started", "scope-revalidated", "stage-approval-invalidated", "model-plan-validated",
 }
 INTERVENTION = {
@@ -64,6 +67,7 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
     return {
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
         "planner": record["planner"], "approved": record["approved"] is not None,
+        "paused": bool(record.get("paused")),
         "proposed": proposed,
         **(dynamic.public_details(record) if dynamic else {}),
         **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
@@ -77,22 +81,28 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
 
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
           google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False,
-          local_inputs: tuple[str, ...] = (), google_writes: bool = False) -> None:
-    if google_writes and (not local_inputs or google is None):
+          local_inputs: tuple[str, ...] = (), google_writes: bool = False,
+          dynamic_workspace: bool = False, synthesis: PlannerModel | None = None) -> None:
+    dynamic_workspace = dynamic_workspace or bool(local_inputs)
+    if google_writes and (not dynamic_workspace or google is None):
         raise ValueError("Connected writes require a dynamic workspace and Google profile")
     if long_horizon and (google is not None or model is not None or mock_demo):
         raise ValueError("Long-horizon mode uses the deterministic offline provider")
-    if local_inputs and (model is None or mock_demo or long_horizon):
+    if dynamic_workspace and (model is None or mock_demo or long_horizon):
         raise ValueError("Dynamic local mode requires a planning model and a separate workspace")
-    if not local_inputs:
+    if not dynamic_workspace:
         directory.mkdir(parents=True, exist_ok=True)
     propose = catalog_proposer(model) if model is not None else None
     ledger = "product-google-mock.sqlite" if mock_demo else "product-google.sqlite"
     dynamic = None
-    if local_inputs:
+    if dynamic_workspace:
         assert model is not None
+        if not local_inputs:
+            directory.mkdir(parents=True, exist_ok=True)
+            checked(directory.absolute())
+            (directory / "inputs").mkdir(exist_ok=True)
         dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs, google=google,
-                                                          google_writes=google_writes), model)
+                                                          google_writes=google_writes, synthesis=synthesis), model)
         runtime = dynamic
     elif long_horizon:
         world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
@@ -108,6 +118,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     def capabilities():
         return {"connected_sources": bool(dynamic and google), "execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
+                "hosted_synthesis": bool(dynamic and synthesis),
                 "mock_demo": mock_demo,
                 "planning": ("recorded-model" if isinstance(model, RecordedPlanner) else
                              "configured-model" if model is not None else "offline")}
@@ -139,6 +150,13 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.reply(200, mime, (FRONTEND / name).read_bytes())
             elif path == "/api/capabilities":
                 self.result(capabilities())
+            elif path == "/api/files" and dynamic:
+                self.result({"files": [{"name": name} for name in sorted(dynamic.artifacts.allowed)]})
+            elif path == "/api/runs" and dynamic:
+                self.result({"runs": dynamic.history()})
+            elif path == "/api/google/sources" and dynamic:
+                self.result({"sources": [{"alias": alias, "kind": recipe["kind"]}
+                                         for alias, recipe in dynamic.artifacts.connected_selections.items()]})
             elif path.startswith("/api/artifact/") and dynamic:
                 try:
                     _, _, _, run_id, task = path.split("/")
@@ -169,7 +187,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 return
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 16384 or self.headers.get_content_type() != "application/json":
+                limit = 2_700_000 if dynamic and self.path == "/api/files" else 16_384
+                if not 0 < size <= limit or self.headers.get_content_type() != "application/json":
                     raise ValueError("Expected a bounded JSON request.")
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
@@ -181,14 +200,30 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                     case "/api/google/disconnect" if google is not None and not mock_demo:
                         google.disconnect()
                         result = capabilities()
+                    case "/api/files" if dynamic:
+                        if not isinstance(data.get("name"), str) or not isinstance(data.get("content_base64"), str):
+                            raise ValueError("Expected a file name and base64 data")
+                        result = dynamic.artifacts.upload(data["name"], base64.b64decode(data["content_base64"], validate=True))
+                    case "/api/google/search" if dynamic and google:
+                        if not google.connected:
+                            raise PermissionError("Connect Google first")
+                        result = discover(google, data["query"])
+                    case "/api/gmail/search" if dynamic and google:
+                        if not google.connected:
+                            raise PermissionError("Connect Google first")
+                        result = search_mail(google, data["query"])
+                    case "/api/google/sources" if dynamic and google:
+                        result = dynamic.artifacts.attach(data["alias"], data["selection"])
                     case "/api/preview":
                         goal = data.get("goal")
                         if not isinstance(goal, str):
                             raise ValueError("Enter a workflow objective.")
-                        result = public_run(runtime.preview(goal), dynamic)
+                        record = dynamic.preview(goal, selected=data.get("files")) if dynamic else runtime.preview(goal)
+                        result = public_run(record, dynamic)
                     case "/api/approve":
                         record = (dynamic.approve_digest(data["id"], data["digest"],
-                                                         authorize_google=data.get("authorize_google") is True) if dynamic
+                                                         authorize_google=data.get("authorize_google") is True,
+                                                         authorize_content=data.get("authorize_content") is True) if dynamic
                                   else runtime.approve(data["id"], data["writes"]))
                         result = public_run(record, dynamic)
                     case "/api/advance":
@@ -196,6 +231,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                             self.result({"error": "Interruption controls are available only in offline demonstrations."}, 400)
                             return
                         result = public_run(runtime.advance(data["id"], interrupt=data.get("interrupt") is True), dynamic)
+                    case "/api/pause" | "/api/resume" if dynamic:
+                        result = public_run(dynamic.set_paused(data["id"], self.path == "/api/pause"), dynamic)
                     case _:
                         self.result({"error": "Unknown action."}, 404)
                         return
@@ -244,12 +281,16 @@ if __name__ == "__main__":
     parser.add_argument("--recorded-model-plans", type=Path,
                         help="Replay externally generated plans in the dynamic local workspace")
     parser.add_argument("--google-profile", type=Path)
+    parser.add_argument("--enable-gmail", action="store_true")
+    parser.add_argument("--dynamic", action="store_true", help="Enable uploads in an initially empty hosted workspace")
+    parser.add_argument("--synthesis-limit", type=int, help="Enable separately approved document synthesis calls")
     parser.add_argument("--enable-dynamic-google-writes", action="store_true")
     parser.add_argument("--google-client", type=Path)
     parser.add_argument("--google-witness-key", type=Path)
     options = parser.parse_args()
     try:
         model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
+        synthesis = hosted_planner(True, options.synthesis_limit) if options.synthesis_limit is not None else None
         if options.recorded_model_plans:
             if model is not None or not options.local_input:
                 raise ValueError("Recorded plans require a separate dynamic workspace without hosted planning")
@@ -269,8 +310,9 @@ if __name__ == "__main__":
             if key_path.stat().st_size > 256:
                 raise ValueError("Invalid witness key file")
             key = bytes.fromhex(key_path.read_text(encoding="utf-8-sig").strip())
-            google = GoogleProvider(profile, key, client_path)
+            google = GoogleProvider(profile, key, client_path, enable_gmail=options.enable_gmail)
     except (ValueError, TypeError, OSError) as exc:
         parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
     serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon,
-          local_inputs=tuple(options.local_input), google_writes=options.enable_dynamic_google_writes)
+          local_inputs=tuple(options.local_input), google_writes=options.enable_dynamic_google_writes,
+          dynamic_workspace=options.dynamic, synthesis=synthesis)

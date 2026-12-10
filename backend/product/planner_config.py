@@ -40,6 +40,10 @@ class LimitedPlanner:
     def name(self) -> str:
         return self._delegate.name
 
+    @property
+    def disclosure_destination(self) -> str:
+        return self._delegate.disclosure_destination
+
     def generate(self, prompt: PlannerPrompt, *, timeout: float) -> ModelReply:
         if not self._remaining:
             raise ProviderError(ProviderErrorCode.UNAVAILABLE)

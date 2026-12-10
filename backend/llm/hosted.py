@@ -118,6 +118,10 @@ class HostedPlannerModel:
     def name(self) -> str:
         return f"hosted:{self._model}"
 
+    @property
+    def disclosure_destination(self) -> str:
+        return self._endpoint
+
     @classmethod
     def from_environment(cls) -> "HostedPlannerModel":
         endpoint, model, key = (

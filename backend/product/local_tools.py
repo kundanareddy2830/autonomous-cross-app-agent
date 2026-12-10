@@ -112,12 +112,18 @@ class LocalTool:
 
 
 TOOLS = {
+    "ai-synthesize": LocalTool("Draft a grounded analysis from approved source text using the hosted model.", ".md", 4, None),
+    "write-txt": LocalTool("Write verified text to a plain text file.", ".txt", 4, "\n\n".join),
     "write-docx": LocalTool("Write a Word document from verified text.", ".docx", 4, "\n\n".join),
     "write-pdf": LocalTool("Write an ASCII text PDF.", ".pdf", 4, "\n\n".join),
     "write-xlsx": LocalTool("Write a literal-cell workbook from one CSV.", ".xlsx", 1, table),
     "write-pptx": LocalTool("Write briefing slides from verified text.", ".pptx", 4, "\n\n".join),
     "write-google-sheet": LocalTool("Write reserved row: period string and integer revenue, in order.", ".remote", 2, None),
+    "write-selected-sheet": LocalTool("Write an attached Sheet reservation using ordered inputs: destination field, text label, integer value.", ".remote", 3, None),
     "insert-google-event": LocalTool("Insert one event in the reserved window with one short summary input.", ".remote", 1, None),
+    "create-calendar-event": LocalTool("Create an event with three ordered text inputs: title, ISO start and ISO end with offsets.", ".remote", 3, None),
+    "upload-drive-text": LocalTool("Create a Drive text file with two ordered inputs: .txt filename and file contents.", ".remote", 2, None),
+    "create-gmail-draft": LocalTool("Create an unsent email draft using three ordered inputs: recipient, subject and body.", ".remote", 3, None),
     "extract-text": LocalTool("Extract the first 24 nonempty lines of a text input.", ".md", 1, extract),
     "profile-csv": LocalTool("Profile numeric values and missing data by CSV column.", ".csv", 1, profile),
     "export-csv": LocalTool("Normalize CSV as a spreadsheet-compatible deliverable.", ".csv", 1, table),
