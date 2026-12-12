@@ -3,6 +3,7 @@ from email.message import EmailMessage
 from hashlib import sha256
 import json
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,7 +12,7 @@ from backend.product.dynamic import DynamicRuntime
 from backend.product.local_artifacts import LocalArtifacts
 from backend.product.operator_tools import BrowserTool, NotepadTool, matches_submission
 from backend.product.research_web import WebResearch, fetch
-from backend.product import workspace_creates, workspace_reads
+from backend.product import research_web, workspace_creates, workspace_reads
 
 
 def test_web_result_enters_durable_graph_only_after_explicit_approval(tmp_path):
@@ -51,6 +52,41 @@ def test_web_private_dns_is_rejected_before_connection(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("127.0.0.1", 443))])
     with pytest.raises(PermissionError):
         fetch("https://example.com/", {})
+
+
+def test_public_https_supplements_certificate_trust_and_keeps_hostname_check(monkeypatch):
+    import ssl
+
+    checks = []
+    trust = ssl.create_default_context()
+
+    class Connection:
+        def __init__(self, host, *, timeout, context):
+            assert host == "example.com" and timeout == 10
+            assert context is trust and context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+
+        def request(self, method, path, *, body, headers):
+            assert (method, path, body) == ("GET", "/", None)
+
+        def getresponse(self):
+            return SimpleNamespace(status=200, headers={"Content-Type": "text/plain"}, read=lambda limit: b"Example")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(research_web.ssl, "create_default_context", lambda: trust)
+    monkeypatch.setattr(trust, "load_verify_locations", lambda *, cafile: checks.append(cafile))
+    monkeypatch.setattr(research_web, "public_address", lambda host: "8.8.8.8")
+    monkeypatch.setattr(research_web.http.client, "HTTPSConnection", Connection)
+    assert fetch("https://example.com/", {}) == ("text/plain", b"Example")
+    assert checks == [research_web.certifi.where()]
+
+
+def test_notepad_rejects_restored_multi_document_window():
+    window = SimpleNamespace(descendants=lambda *, control_type: [object(), object()] if control_type == "TabItem" else [])
+    with pytest.raises(PermissionError, match="multiple documents"):
+        NotepadTool._editor(window)
+    assert NotepadTool().validate('{"action":"close-empty"}') == {"action": "close-empty"}
 
 
 def test_brave_search_returns_links_without_leaking_key():

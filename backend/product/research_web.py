@@ -5,7 +5,10 @@ from html.parser import HTMLParser
 import ipaddress
 import json
 import socket
+import ssl
 from urllib.parse import urlencode, urlsplit
+
+import certifi
 
 
 def public_url(value: str) -> tuple[str, str]:
@@ -27,7 +30,9 @@ def exchange(value, headers, *, method="GET", data=None, limit=262_144):
     host, path = public_url(value)
     address = public_address(host)
     # Keep TLS validation and SNI on the hostname while pinning the checked address.
-    connection = http.client.HTTPSConnection(host, timeout=10)
+    trust = ssl.create_default_context()
+    trust.load_verify_locations(cafile=certifi.where())
+    connection = http.client.HTTPSConnection(host, timeout=10, context=trust)
     connection._create_connection = lambda endpoint, timeout, source_address: socket.create_connection(
         (address, endpoint[1]), timeout, source_address)
     try:

@@ -1,5 +1,11 @@
 # Progress
 
+## December 12, 2026 — Live Windows operator smoke
+
+Verified real Edge navigation and page inspection plus Notepad launch, synthetic text entry, independent UI Automation read-back, clear and close without saving. All six operator actions were verified through Enhanced PPAE following staged approval. The smoke fixed Windows TLS trust by adding the pinned CA bundle while retaining certificate and hostname verification. It also fixed Store Notepad process handoff, validated the isolated blank window and checked the native window handle after close. Existing tabs were excluded from editing. Local traces are retained under `results/operator-smoke-edge-136e43efb5` and `results/operator-smoke-notepad-480037acac`. See [frontend handoff](TOOL_EXPANSION.md#one-graph-and-api).
+
+Focused regression result for `tests/test_product_tool_expansion.py` and `tests/test_product_dynamic.py` was 29 passed. No hosted planner, Google mutation, dependency installation or research run was needed.
+
 ## December 12, 2026 — Product tool expansion
 
 Extended the dynamic product on PR #28 after the accepted `4181fee` checkpoint. Added binary Drive uploads, native Docs import/export and Gmail attachment import plus exact draft send approval. Added optional Brave search, public HTTPS text extraction, an origin-restricted Playwright recipe adapter and process-scoped Notepad access. Operator actions appear in the staged approval and use the existing durable intent and result receipts. The full local suite returned 485 passed and one skipped before the final browser duplicate-claim test was added. The frozen experimental packages passed read-only digest verification. No new live actions or research trials were performed. See [Tool expansion](TOOL_EXPANSION.md) for configuration, offline coverage and limits. Host-level Playwright and Notepad conformance remains pending the optional dependency installation.

@@ -159,8 +159,12 @@ class BrowserTool:
                 if approved_post:
                     submitted = True
                 headers["accept-encoding"] = "identity"
-                status, response, body = (self._transport or exchange)(
-                    request.url, headers, method=request.method, data=data, limit=2_000_000)
+                try:
+                    status, response, body = (self._transport or exchange)(
+                        request.url, headers, method=request.method, data=data, limit=2_000_000)
+                except (OSError, ValueError):
+                    route.abort()
+                    return
                 if approved_post:
                     accepted = 200 <= status < 300
                 if 300 <= status < 400 or response.get("content-encoding", "identity") != "identity":
@@ -231,7 +235,7 @@ class BrowserTool:
                 body = page.locator("body").inner_text()
                 if expected and expected not in body:
                     raise ConnectionError("Expected page evidence unavailable")
-                return json.dumps({"url": page.url, "observations": snapshots, "final_text": body[:4000]},
+                return json.dumps({"url": page.url, "title": page.title(), "observations": snapshots, "final_text": body[:4000]},
                                   ensure_ascii=False)[:15500]
             finally:
                 context.close()
@@ -240,13 +244,14 @@ class BrowserTool:
 
 class NotepadTool:
     def __init__(self):
-        self.handle = None
+        self.window_id = None
+        self.text = ""
 
     def validate(self, value):
         spec = recipe(value, ("action",), ("text",))
         action = spec["action"]
         if action not in {"launch", "inspect", "set-text", "append-text", "focus", "click-editor",
-                          "clear-editor", "screenshot"}:
+                          "clear-editor", "close-empty", "screenshot"}:
             raise ValueError("Unsupported Notepad action")
         if action in {"set-text", "append-text"}:
             if not isinstance(spec.get("text"), str) or len(spec["text"]) > 4000:
@@ -255,58 +260,126 @@ class NotepadTool:
             raise ValueError("Unexpected text argument")
         return spec
 
-    def run(self, tool, value, workspace_file):
-        from io import BytesIO
+    @staticmethod
+    def _trusted(window):
+        import os
+        from pywinauto.application import process_module
+
+        image = Path(process_module(window.element_info.process_id))
+        classic = Path(os.environ["SystemRoot"]) / "System32" / "notepad.exe"
+        packages = Path(os.environ["ProgramFiles"]) / "WindowsApps"
+        return image == classic or (image.name.lower() == "notepad.exe" and image.parent.name == "Notepad"
+            and image.parent.parent.parent == packages
+            and re.fullmatch(r"Microsoft\.WindowsNotepad_[\d.]+_(x64|x86|arm64)__8wekyb3d8bbwe", image.parent.parent.name)
+            is not None)
+
+    @staticmethod
+    def _editor(window):
+        if len(window.descendants(control_type="TabItem")) > 1:
+            raise PermissionError("Notepad window contains multiple documents")
+        edits = window.descendants(control_type="Edit") or window.descendants(control_type="Document")
+        editors = [edit for edit in edits if edit.is_visible() and edit.is_enabled()]
+        if len(editors) != 1:
+            raise ConnectionError("Expected one accessible editor")
+        return editors[0]
+
+    def _launch(self, desktop):
         import os
         import subprocess
-        from pywinauto import Application
+        from pywinauto.timings import wait_until_passes
+
+        windows = desktop.windows(class_name="Notepad")
+        if self.window_id and any((w.handle, w.element_info.process_id) == self.window_id for w in windows):
+            raise ValueError("The workspace already has an active Notepad")
+
+        def new_window(exclude):
+            matches = [w for w in desktop.windows(class_name="Notepad") if w.handle not in exclude and self._trusted(w)]
+            if len(matches) != 1:
+                raise ConnectionError("Expected one new Notepad window")
+            return matches[0]
+
+        if not windows:
+            subprocess.Popen([str(Path(os.environ["SystemRoot"]) / "System32" / "notepad.exe")])
+            window = wait_until_passes(5, 0.2, new_window, (ConnectionError,), set())
+            try:
+                if self._editor(window).iface_value.CurrentValue == "":
+                    return window
+            except (ConnectionError, PermissionError):
+                pass
+            windows = [window]
+
+        # Restored tabs stay in their original window. Bind only a new blank window.
+        anchor = next((w for w in windows if self._trusted(w)), None)
+        if anchor is None:
+            raise PermissionError("No trusted Notepad window could open a new document")
+        items = [item for item in anchor.descendants(control_type="MenuItem")
+                 if item.element_info.automation_id == "File"]
+        if len(items) != 1:
+            raise ConnectionError("Notepad File menu is unavailable")
+        items[0].invoke()
+        menus = desktop.windows(process=anchor.element_info.process_id)
+        items = [item for menu in menus for item in menu.descendants(control_type="MenuItem")
+                 if item.window_text() == "New window"]
+        if len(items) != 1:
+            raise ConnectionError("Notepad New window command is unavailable")
+        prior = {w.handle for w in desktop.windows(class_name="Notepad")}
+        items[0].invoke()
+        return wait_until_passes(5, 0.2, new_window, (ConnectionError,), prior)
+
+    def run(self, tool, value, workspace_file):
+        from io import BytesIO
+        from pywinauto import Application, Desktop
 
         spec = self.validate(value)
         action = spec["action"]
         if (tool == "windows-screenshot") != (action == "screenshot"):
             raise ValueError("Use the screenshot tool for screenshot requests")
         if action == "launch":
-            if self.handle and self.handle.poll() is None:
-                raise ValueError("The workspace already has an active Notepad")
-            self.handle = subprocess.Popen([str(Path(os.environ["SystemRoot"]) / "System32" / "notepad.exe")])
-        if not self.handle or self.handle.poll() is not None:
+            window = self._launch(Desktop(backend="uia"))
+            if self._editor(window).iface_value.CurrentValue != "":
+                raise PermissionError("New Notepad document is not empty")
+            self.window_id = (window.handle, window.element_info.process_id)
+            self.text = ""
+        if not self.window_id:
             raise ConnectionError("The workspace Notepad is unavailable")
-        app = Application(backend="uia").connect(process=self.handle.pid, timeout=5)
-        window = app.top_window()
-        if window.element_info.process_id != self.handle.pid:
+        handle, pid = self.window_id
+        target = Application(backend="uia").connect(handle=handle, timeout=5).window(handle=handle)
+        window = target.wrapper_object()
+        if window.element_info.process_id != pid or not self._trusted(window):
             raise PermissionError("Unexpected application window")
+        edit = self._editor(window)
+        editor = edit.iface_value
+        text = editor.CurrentValue
+        if text != self.text:
+            raise PermissionError("Notepad text changed outside the workspace action")
+        if action == "close-empty":
+            from pywinauto.timings import wait_until
+            from win32gui import IsWindow
+
+            if text:
+                raise PermissionError("Clear the test text before closing Notepad")
+            window.close()
+            wait_until(5, 0.2, lambda: not IsWindow(handle))
+            self.window_id = None
+            return json.dumps({"closed": True, "saved": False})
         if action == "focus":
             window.set_focus()
         if action == "screenshot":
             stream = BytesIO()
             window.capture_as_image().save(stream, format="PNG")
             return stream.getvalue()
-        edits = (window.descendants(control_type="Edit") or window.descendants(control_type="Document"))
-        editors = [editor for editor in edits if editor.is_visible() and editor.is_enabled()]
-        text = None
-        if len(editors) == 1:
-            edit = editors[0]
-            if action == "click-editor":
-                window.set_focus()
-                edit.click_input()
-                if not edit.has_keyboard_focus():
-                    raise ConnectionError("Editor focus could not be verified")
-            if action == "clear-editor":
-                edit.set_focus()
-                if not edit.has_keyboard_focus():
-                    raise ConnectionError("Editor focus could not be verified")
-                edit.type_keys("^a{BACKSPACE}", set_foreground=False)
-                if edit.get_value():
-                    raise ConnectionError("Cleared text could not be verified")
-            text = edit.get_value()
-            if action in {"set-text", "append-text"}:
-                expected = (text if action == "append-text" else "") + spec["text"]
-                edit.set_edit_text(expected)
-                text = edit.get_value()
-                if text != expected:
-                    raise ConnectionError("Accessibility read-back differs")
-        elif action in {"set-text", "append-text", "click-editor", "clear-editor"}:
-            raise ConnectionError("Expected one accessible editor")
+        if action == "click-editor":
+            window.set_focus()
+            edit.click_input()
+            if not edit.has_keyboard_focus():
+                raise ConnectionError("Editor focus could not be verified")
+        if action in {"set-text", "append-text", "clear-editor"}:
+            expected = (text if action == "append-text" else "") + spec.get("text", "")
+            editor.SetValue(expected)
+            text = editor.CurrentValue
+            if text != expected:
+                raise ConnectionError("Accessibility read-back differs")
+            self.text = text
         controls = [{"name": item.window_text()[:100], "role": item.element_info.control_type}
                     for item in window.children()[:30]]
         return json.dumps({"window": window.window_text(), "text": (text or "")[:8000], "controls": controls})
