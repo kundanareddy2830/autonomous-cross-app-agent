@@ -112,6 +112,12 @@ class LocalTool:
 
 
 TOOLS = {
+    "search-web": LocalTool("Search the public web with one approved query. Result includes source URLs.", ".txt", 1, None),
+    "extract-website": LocalTool("Extract public text from one approved HTTPS URL.", ".txt", 1, None),
+    "browser-workflow": LocalTool("Run a reviewed browser JSON recipe in an isolated context and record observations.", ".txt", 1, None),
+    "browser-download": LocalTool("Run a reviewed browser JSON recipe ending in one bounded download.", ".bin", 1, None),
+    "windows-notepad": LocalTool("Perform one scoped Notepad action from a reviewed JSON recipe.", ".txt", 1, None),
+    "windows-screenshot": LocalTool("Capture only the workspace Notepad window from a reviewed recipe.", ".png", 1, None),
     "ai-synthesize": LocalTool("Draft a grounded analysis from approved source text using the hosted model.", ".md", 4, None),
     "write-txt": LocalTool("Write verified text to a plain text file.", ".txt", 4, "\n\n".join),
     "write-docx": LocalTool("Write a Word document from verified text.", ".docx", 4, "\n\n".join),
@@ -123,7 +129,9 @@ TOOLS = {
     "insert-google-event": LocalTool("Insert one event in the reserved window with one short summary input.", ".remote", 1, None),
     "create-calendar-event": LocalTool("Create an event with three ordered text inputs: title, ISO start and ISO end with offsets.", ".remote", 3, None),
     "upload-drive-text": LocalTool("Create a Drive text file with two ordered inputs: .txt filename and file contents.", ".remote", 2, None),
+    "upload-drive-binary": LocalTool("Upload an approved local PDF, DOCX, XLSX or PPTX using its binary field.", ".remote", 1, None),
     "create-gmail-draft": LocalTool("Create an unsent email draft using three ordered inputs: recipient, subject and body.", ".remote", 3, None),
+    "send-gmail-draft": LocalTool("Send an existing draft after explicit review of four ordered inputs: draft identity, recipient, subject and body.", ".remote", 4, None),
     "extract-text": LocalTool("Extract the first 24 nonempty lines of a text input.", ".md", 1, extract),
     "profile-csv": LocalTool("Profile numeric values and missing data by CSV column.", ".csv", 1, profile),
     "export-csv": LocalTool("Normalize CSV as a spreadsheet-compatible deliverable.", ".csv", 1, table),

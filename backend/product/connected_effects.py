@@ -14,9 +14,10 @@ REMOTE = {"write-google-sheet": 2, "insert-google-event": 1, workspace_creates.S
 
 
 class ConnectedEffects:
-    def __init__(self, ledger: Path, google: GoogleProvider):
+    def __init__(self, ledger: Path, google: GoogleProvider, *, binary_loader=None):
         self.google = google
         self.ledger = ledger
+        self.binary_loader = binary_loader
         with closing(sqlite3.connect(ledger)) as db, db:
             # Share physical-target exclusion with the original Google runtime.
             db.execute("CREATE TABLE IF NOT EXISTS google_intents "
@@ -60,7 +61,8 @@ class ConnectedEffects:
         if tool == workspace_creates.SELECTED_SHEET:
             workspace_creates.sheet_request(self.google, action, operation, dispatch=True)
         elif tool in workspace_creates.CREATE:
-            identity = workspace_creates.create(self.google, tool, action["payload"], operation)
+            identity = workspace_creates.create(self.google, tool, action["payload"], operation,
+                                                binary_loader=self.binary_loader)
         else:
             self.google.create(action["target"], operation, action["payload"])
         with closing(sqlite3.connect(self.ledger)) as db, db:

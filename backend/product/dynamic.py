@@ -16,6 +16,8 @@ from .connected_effects import REMOTE
 from .horizon_runtime import HorizonRuntime
 from .local_artifacts import ArtifactObservation, LocalArtifacts, RESERVED, checked
 from .office import FORMATS
+from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS
+from .research_web import public_url
 from .local_tools import CONNECTED_READS, TOOLS
 from .provider import Fields
 from .runtime import encode
@@ -48,13 +50,26 @@ def connected_references(tool: str) -> list[str]:
 
 
 def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synthesis: bool = False,
-                    gmail: bool = False) -> dict:
+                    gmail: bool = False, gmail_send: bool = False, operator_tools: frozenset[str] = frozenset()) -> dict:
     catalog = {}
     for name, tool in TOOLS.items():
+        if name in OPERATOR_TOOLS and name not in operator_tools:
+            continue
         if (name == "ai-synthesize" and not synthesis) or (name == "create-gmail-draft" and not gmail):
+            continue
+        if name == "send-gmail-draft" and not gmail_send:
             continue
         contract = {"description": tool.description, "minimum_inputs": 1,
                     "maximum_inputs": tool.input_limit, "format": tool.suffix}
+        if name in OPERATOR_TOOLS:
+            contract["ordered_input_types"] = [{
+                "search-web": "short plain-text search query",
+                "extract-website": "one public HTTPS URL",
+                "browser-workflow": "approved JSON recipe with steps starting with navigate",
+                "browser-download": "approved JSON recipe with steps starting with navigate and ending with download",
+                "windows-notepad": "approved JSON recipe with action and optional text",
+                "windows-screenshot": 'approved JSON recipe {"action":"screenshot"}',
+            }[name]]
         if name in CONNECTED_READS:
             source, _ = CONNECTED_READS[name]
             if source not in sources:
@@ -75,13 +90,19 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                 contract.update(ordered_input_types=["summary string"],
                                 example={"id": "schedule-review", "tool": name, "title": "Schedule review",
                                          "inputs": ["input:google-drive.period"]})
+            elif name == "upload-drive-binary":
+                contract["ordered_input_types"] = ["selected PDF, DOCX, XLSX, or PPTX input's binary field"]
+            elif name == "send-gmail-draft":
+                contract["ordered_input_types"] = ["selected draft ID or verified draft creation result", "exact recipient",
+                                                   "exact subject", "exact plain-text body"]
         catalog[name] = contract
     return catalog
 
 
 def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_writes: bool = False,
                    synthesis: bool = False, csv_sources: frozenset[str] = frozenset(),
-                   gmail: bool = False) -> tuple[Task, ...]:
+                   gmail: bool = False, gmail_send: bool = False,
+                   operator_tools: frozenset[str] = frozenset()) -> tuple[Task, ...]:
     nodes = {node.id: node for node in proposal.tasks}
     if len(nodes) != len(proposal.tasks):
         raise PlanValidationError("Duplicate task identifiers")
@@ -90,7 +111,9 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
         tool = TOOLS.get(node.tool)
         location = f"tasks.{index_in_plan}"
         if (tool is None or (node.tool == "ai-synthesize" and not synthesis)
-                or (node.tool == "create-gmail-draft" and not gmail)):
+                or (node.tool == "create-gmail-draft" and not gmail)
+                or (node.tool == "send-gmail-draft" and not gmail_send)
+                or (node.tool in OPERATOR_TOOLS and node.tool not in operator_tools)):
             raise PlanValidationError(f"{location}.tool must name a registered tool")
         if node.tool in REMOTE and (not google_writes or len(node.inputs) != REMOTE[node.tool]
                                     or any(t.app == node.tool for t in tasks.values())):
@@ -110,6 +133,8 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
         for index, reference in enumerate(node.inputs, 1):
             namespace, separator, address = reference.partition(":")
             owner, dot, field = address.rpartition(".")
+            if (node.tool == "upload-drive-binary") != (field == "binary"):
+                raise PlanValidationError("Binary upload requires an allowlisted file binary field")
             if not separator or not dot:
                 raise PlanValidationError(f"{location}.inputs.{index-1} requires input:name.field or task:id.result")
             if namespace == "input" and field in sources.get(owner, ()):
@@ -220,7 +245,9 @@ class DynamicRuntime(HorizonRuntime):
         sources = self._source_schema(selected)
         catalog = planner_catalog(sources, google_writes=self.artifacts.effects is not None,
                                   synthesis=self.artifacts.synthesis is not None,
-                                  gmail=bool(self.artifacts.google and self.artifacts.google.enable_gmail))
+                                  gmail=bool(self.artifacts.google and self.artifacts.google.enable_gmail),
+                                  gmail_send=bool(self.artifacts.google and self.artifacts.google.enable_gmail_send),
+                                  operator_tools=self.artifacts.operator_catalog())
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
             '"title":"short title","inputs":["input:filename.field","task:task-id.result"]}],"unsupported":[]}. '
@@ -265,11 +292,13 @@ class DynamicRuntime(HorizonRuntime):
         synthesis = self.artifacts.synthesis is not None
         csv_sources = self._csv_sources()
         gmail = bool(self.artifacts.google and self.artifacts.google.enable_gmail)
+        gmail_send = bool(self.artifacts.google and self.artifacts.google.enable_gmail_send)
         validate_graph(proposal, sources, google_writes=google_writes, synthesis=synthesis, csv_sources=csv_sources,
-                       gmail=gmail)
+                       gmail=gmail, gmail_send=gmail_send, operator_tools=self.artifacts.operator_catalog())
         repaired, changes = repair_connected_dependencies(proposal)
         tasks = validate_graph(repaired, sources, google_writes=google_writes, synthesis=synthesis,
-                               csv_sources=csv_sources, gmail=gmail)
+                               csv_sources=csv_sources, gmail=gmail, gmail_send=gmail_send,
+                               operator_tools=self.artifacts.operator_catalog())
         if not tasks and not repaired.unsupported:
             raise PlanValidationError("Specify supported tasks or list an unsupported objective.")
         if tasks:
@@ -307,17 +336,43 @@ class DynamicRuntime(HorizonRuntime):
         return actions
 
     def approve(self, run_id: str, writes: dict) -> dict:
-        if any(target.partition(":")[0] in REMOTE or target.startswith("ai-synthesize:") for target in writes):
+        if any(target.partition(":")[0] in REMOTE or target.startswith("ai-synthesize:")
+               or target.partition(":")[0] in OPERATOR_TOOLS for target in writes):
             raise PermissionError("Explicit connected-action approval required")
         return super().approve(run_id, writes)
 
-    def _stage_digest(self, run, actions, disclosures):
+    def _stage_digest(self, run, actions, disclosures, operator=None):
         material = run["proposed"]
         if actions:
             material = [run["id"], self.artifacts.google.binding, actions, material]
         if disclosures:
             material = [run["id"], disclosures, material]
+        if operator:
+            material = [run["id"], operator, material]
         return approval_hash(material)
+
+    def _operator_action(self, target, payload):
+        tool = target.partition(":")[0]
+        if tool not in self.artifacts.operator_catalog():
+            raise PermissionError("Operator tool unavailable")
+        value = payload["input_1"]
+        action = {"tool": tool, "input": value}
+        if tool in BROWSER:
+            browser = self.artifacts.browser
+            action["input"] = browser.validate(value, tool)
+            action["origins"] = sorted(browser.origins)
+            action["credential_state_sha256"] = browser.state_fingerprint()
+        elif tool in DESKTOP:
+            action["input"] = self.artifacts.desktop.validate(value)
+        elif tool == "extract-website":
+            public_url(value)
+        else:
+            action["destination"] = "https://api.search.brave.com/res/v1/web/search"
+        return action
+
+    def _operator_preview(self, run):
+        return {target: self._operator_action(target, payload) for target, payload in run["proposed"].items()
+                if target.partition(":")[0] in OPERATOR_TOOLS}
 
     def _disclosures(self, run):
         return {step["target"]: {"task": step["id"], "model": self.artifacts.synthesis.name
@@ -328,24 +383,36 @@ class DynamicRuntime(HorizonRuntime):
                 and (recipe := run["proposed"].get(step["target"])) is not None}
 
     def approve_digest(self, run_id: str, digest: str, *, authorize_google: bool = False,
-                       authorize_content: bool = False) -> dict:
+                       authorize_content: bool = False, authorize_send: bool = False,
+                       authorize_operator: bool = False) -> dict:
         run = self._load(run_id)
         actions = self.remote_preview(run)
         disclosures = self._disclosures(run)
+        operator = self._operator_preview(run)
         if actions:
             if authorize_google is not True or not self.artifacts.google.connected:
                 raise PermissionError("Review and explicitly approve the connected actions")
+            if not authorize_send and any(t.startswith("send-gmail-draft:") for t in actions):
+                raise PermissionError("Email sending requires a separate explicit approval")
         if disclosures and (authorize_content is not True or not self.artifacts.synthesis):
             raise PermissionError("Explicit hosted-content consent required")
-        if self._stage_digest(run, actions, disclosures) != digest:
+        if operator and authorize_operator is not True:
+            raise PermissionError("Explicit approval required for web, browser or desktop actions")
+        if self._stage_digest(run, actions, disclosures, operator) != digest:
             raise ValueError("Approval no longer matches the displayed stage")
         if disclosures:
             grants = run.setdefault("content_grants", {})
             grants.update(disclosures)
             self._save(run, "hosted-content-consent", tasks=[item["task"] for item in disclosures.values()])
+        if operator:
+            run.setdefault("operator_grants", {}).update(operator)
+            self._save(run, "operator-action-consent")
         return super().approve(run_id, run["proposed"])
 
     def _claim(self, run, step, operation, payload):
+        if step["app"] in OPERATOR_TOOLS:
+            if run.get("operator_grants", {}).get(step["target"]) != self._operator_action(step["target"], payload):
+                raise PermissionError("Operator approval is stale")
         if step["app"] == "ai-synthesize":
             grant = run.get("content_grants", {}).get(step["target"], {})
             if (not self.artifacts.synthesis or grant.get("model") != self.artifacts.synthesis.name
@@ -402,11 +469,13 @@ class DynamicRuntime(HorizonRuntime):
     def public_details(self, record: dict) -> dict:
         actions = self.remote_preview(record)
         disclosures = self._disclosures(record)
+        operator = self._operator_preview(record)
         return {
             "unsupported": record["unsupported"],
             "external_actions": actions,
             "content_disclosures": list(disclosures.values()),
-            "approval_digest": self._stage_digest(record, actions, disclosures),
+            "operator_actions": operator,
+            "approval_digest": self._stage_digest(record, actions, disclosures, operator),
             "artifacts": [
                 {"task": step["id"], "download": f'/api/artifact/{record["id"]}/{step["id"]}',
                  "path": self.artifacts.artifact_path(step["target"]).relative_to(

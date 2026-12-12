@@ -4,7 +4,9 @@ import argparse
 import base64
 from contextlib import closing, nullcontext
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib.util import find_spec
 import json
+import os
 from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
@@ -21,7 +23,9 @@ from .local_artifacts import LocalArtifacts, checked
 from .plans import catalog_proposer
 from .planner_config import RecordedPlanner, hosted_planner
 from .runtime import Runtime
-from .workspace_reads import discover, search_mail
+from .workspace_reads import attachments, discover, google_file, search_mail
+from .operator_tools import BrowserTool, NotepadTool
+from .research_web import WebResearch
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "text/javascript"),
@@ -33,6 +37,7 @@ TIMELINE = {
     "exact-simulated-write-grant", "exact-google-write-grant",
     "connected-dependency-repaired",
     "hosted-content-consent", "workflow-paused", "workflow-resumed",
+    "operator-action-consent",
     "revalidation-started", "scope-revalidated", "stage-approval-invalidated", "model-plan-validated",
 }
 INTERVENTION = {
@@ -82,7 +87,8 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
 def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
           google: GoogleProvider | None = None, mock_demo: bool = False, long_horizon: bool = False,
           local_inputs: tuple[str, ...] = (), google_writes: bool = False,
-          dynamic_workspace: bool = False, synthesis: PlannerModel | None = None) -> None:
+          dynamic_workspace: bool = False, synthesis: PlannerModel | None = None,
+          web=None, browser=None, desktop=None) -> None:
     dynamic_workspace = dynamic_workspace or bool(local_inputs)
     if google_writes and (not dynamic_workspace or google is None):
         raise ValueError("Connected writes require a dynamic workspace and Google profile")
@@ -102,7 +108,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             checked(directory.absolute())
             (directory / "inputs").mkdir(exist_ok=True)
         dynamic = DynamicRuntime(directory, LocalArtifacts(directory, local_inputs, google=google,
-                                                          google_writes=google_writes, synthesis=synthesis), model)
+                                                          google_writes=google_writes, synthesis=synthesis,
+                                                          web=web, browser=browser, desktop=desktop), model)
         runtime = dynamic
     elif long_horizon:
         world = AtomicLocalWorkspace(directory / "horizon-provider.sqlite")
@@ -119,6 +126,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
         return {"connected_sources": bool(dynamic and google), "execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
                 "hosted_synthesis": bool(dynamic and synthesis),
+                "operator_tools": sorted(dynamic.artifacts.operator_catalog()) if dynamic else [],
                 "mock_demo": mock_demo,
                 "planning": ("recorded-model" if isinstance(model, RecordedPlanner) else
                              "configured-model" if model is not None else "offline")}
@@ -212,6 +220,11 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                         if not google.connected:
                             raise PermissionError("Connect Google first")
                         result = search_mail(google, data["query"])
+                    case "/api/gmail/attachments" if dynamic and google:
+                        result = {"attachments": attachments(google, data["message"])}
+                    case "/api/google/import" if dynamic and google:
+                        name = data["name"]
+                        result = dynamic.artifacts.upload(name, google_file(google, data["selection"], name))
                     case "/api/google/sources" if dynamic and google:
                         result = dynamic.artifacts.attach(data["alias"], data["selection"])
                     case "/api/preview":
@@ -223,7 +236,9 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                     case "/api/approve":
                         record = (dynamic.approve_digest(data["id"], data["digest"],
                                                          authorize_google=data.get("authorize_google") is True,
-                                                         authorize_content=data.get("authorize_content") is True) if dynamic
+                                                         authorize_content=data.get("authorize_content") is True,
+                                                         authorize_send=data.get("authorize_send") is True,
+                                                         authorize_operator=data.get("authorize_operator") is True) if dynamic
                                   else runtime.approve(data["id"], data["writes"]))
                         result = public_run(record, dynamic)
                     case "/api/advance":
@@ -285,6 +300,11 @@ if __name__ == "__main__":
                         help="Replay externally generated plans in the dynamic local workspace")
     parser.add_argument("--google-profile", type=Path)
     parser.add_argument("--enable-gmail", action="store_true")
+    parser.add_argument("--enable-gmail-send", action="store_true")
+    parser.add_argument("--enable-web", action="store_true")
+    parser.add_argument("--browser-origin", action="append", default=[])
+    parser.add_argument("--browser-state", type=Path)
+    parser.add_argument("--enable-notepad", action="store_true")
     parser.add_argument("--dynamic", action="store_true", help="Enable uploads in an initially empty hosted workspace")
     parser.add_argument("--synthesis-limit", type=int, help="Enable separately approved document synthesis calls")
     parser.add_argument("--enable-dynamic-google-writes", action="store_true")
@@ -292,6 +312,21 @@ if __name__ == "__main__":
     parser.add_argument("--google-witness-key", type=Path)
     options = parser.parse_args()
     try:
+        if options.enable_gmail_send and not options.enable_gmail:
+            raise ValueError("Gmail sending needs explicit Gmail configuration")
+        if options.browser_origin and find_spec("playwright") is None:
+            raise ValueError("Browser automation requires the optional Playwright dependency")
+        if options.enable_notepad and (os.name != "nt" or find_spec("pywinauto") is None):
+            raise ValueError("Notepad automation requires Windows and the optional pywinauto dependency")
+        if options.browser_state:
+            if not options.browser_origin or options.browser_state.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
+                raise ValueError("Browser state must be private and paired with authorized origins")
+            checked(options.browser_state.absolute(), regular=True)
+        browser = BrowserTool(options.browser_origin, storage_state=options.browser_state) if options.browser_origin else None
+        desktop = NotepadTool() if options.enable_notepad else None
+        web = WebResearch(os.getenv("PPAE_BRAVE_API_KEY")) if options.enable_web else None
+        if any((browser, desktop, web)) and not (options.dynamic or options.local_input):
+            raise ValueError("Operator tools require a dynamic workspace")
         model = hosted_planner(options.allow_hosted_planner, options.hosted_request_limit)
         synthesis = hosted_planner(True, options.synthesis_limit) if options.synthesis_limit is not None else None
         if options.recorded_model_plans:
@@ -313,9 +348,10 @@ if __name__ == "__main__":
             if key_path.stat().st_size > 256:
                 raise ValueError("Invalid witness key file")
             key = bytes.fromhex(key_path.read_text(encoding="utf-8-sig").strip())
-            google = GoogleProvider(profile, key, client_path, enable_gmail=options.enable_gmail)
+            google = GoogleProvider(profile, key, client_path, enable_gmail=options.enable_gmail,
+                                    enable_gmail_send=options.enable_gmail_send)
     except (ValueError, TypeError, OSError) as exc:
         parser.error(f"Invalid application configuration ({type(exc).__name__}); check required files and arguments")
     serve(options.data, options.port, model=model, google=google, long_horizon=options.long_horizon,
           local_inputs=tuple(options.local_input), google_writes=options.enable_dynamic_google_writes,
-          dynamic_workspace=options.dynamic, synthesis=synthesis)
+          dynamic_workspace=options.dynamic, synthesis=synthesis, web=web, browser=browser, desktop=desktop)

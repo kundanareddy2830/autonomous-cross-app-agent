@@ -1,6 +1,6 @@
 # Autonomous Cross-Application Agents for Reliable Long-Horizon Task Execution
 
-Workspace Agent runs staged workflows from a local browser. It checks task dependencies, records approved operations, and verifies outputs before releasing dependent work. The [product release guide](docs/PRODUCT_RELEASE.md) covers supported workflows, architecture, setup and limits.
+Workspace Agent runs staged workflows from a local browser. It checks task dependencies, records approved operations, and verifies outputs before releasing dependent work. The [product release guide](docs/PRODUCT_RELEASE.md) covers the core application. The [tool guide](docs/TOOL_EXPANSION.md) covers optional Google, research, browser and Windows automation setup and limits.
 
 ## Windows setup
 

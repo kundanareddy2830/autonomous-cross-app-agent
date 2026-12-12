@@ -76,12 +76,13 @@ class GoogleProvider:
     mode = "google"
 
     def __init__(self, config: GoogleTarget, key: bytes, client_path: Path | None = None, *, sender=_send,
-                 enable_gmail: bool = False):
+                 enable_gmail: bool = False, enable_gmail_send: bool = False):
         if len(key) < 32:
             raise ValueError("Provide a persistent private witness key of at least 32 bytes")
         self.config, self.account_id, self.client_path = config, config.subject, client_path
         self._key, self._sender, self._token = key, sender, None
         self.enable_gmail = enable_gmail
+        self.enable_gmail_send = enable_gmail and enable_gmail_send
         self.binding = sha256(json.dumps(asdict(config), sort_keys=True).encode() + sha256(key).digest()).hexdigest()
         self.sheet_target = f"sheets:{config.spreadsheet_id}:{config.sheet_id}:{config.row}"
         self.calendar_target = f"calendar:{config.calendar_id}:{config.event_id}"
@@ -137,14 +138,18 @@ class GoogleProvider:
             raise PermissionError("Connect the approved Google account first")
         if path.startswith("/gmail/") and not self.enable_gmail:
             raise PermissionError("Gmail consent is unavailable")
-        if path.startswith("/gmail/") and body is not None and path != "/gmail/v1/users/me/drafts":
-            raise PermissionError("Only Gmail draft creation is supported")
+        if (path.startswith("/gmail/") and body is not None and path != "/gmail/v1/users/me/drafts"
+                and not (self.enable_gmail_send and path == "/gmail/v1/users/me/drafts/send")):
+            raise PermissionError("This Gmail mutation is not enabled")
         request = Request(google_url(path), method="POST" if body is not None else "GET",
                           data=body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None,
                           headers={"Authorization": "Bearer " + self._token, "Content-Type": content_type,
                                    "Cache-Control": "no-cache"})
         try:
-            raw = self._sender(request, 10)
+            if raw_response and self._sender is _send:
+                raw = _send(request, 10, limit=2_000_000)
+            else:
+                raw = self._sender(request, 10)
         except HTTPError as exc:
             if exc.code == 401:
                 self.disconnect()
@@ -157,7 +162,7 @@ class GoogleProvider:
         except (URLError, TimeoutError):
             raise ConnectionError("Google request outcome could not be established") from None
         try:
-            if len(raw) > 131072:
+            if len(raw) > (2_000_000 if raw_response else 131072):
                 raise ValueError
             if raw_response:
                 return raw

@@ -1,5 +1,9 @@
 # Progress
 
+## December 12, 2026 — Product tool expansion
+
+Extended the dynamic product on PR #28 after the accepted `4181fee` checkpoint. Added binary Drive uploads, native Docs import/export and Gmail attachment import plus exact draft send approval. Added optional Brave search, public HTTPS text extraction, an origin-restricted Playwright recipe adapter and process-scoped Notepad access. Operator actions appear in the staged approval and use the existing durable intent and result receipts. The full local suite returned 485 passed and one skipped before the final browser duplicate-claim test was added. The frozen experimental packages passed read-only digest verification. No new live actions or research trials were performed. See [Tool expansion](TOOL_EXPANSION.md) for configuration, offline coverage and limits. Host-level Playwright and Notepad conformance remains pending the optional dependency installation.
+
 ## December 1, 2026 — Module 1
 
 Initialized local Git on main and created .venv using Python 3.13.2. Installed the pinned Pydantic, NetworkX and pytest stack and recorded exact resolved versions in requirements.lock. Added package scaffolding, environment and pytest configuration, validated contracts and unit tests. Original academic references were left untouched.

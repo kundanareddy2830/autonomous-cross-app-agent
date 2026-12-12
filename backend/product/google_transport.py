@@ -44,9 +44,9 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _send(request: Request, timeout: float) -> bytes:
+def _send(request: Request, timeout: float, *, limit: int = MAX_RESPONSE) -> bytes:
     with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-        return response.read(MAX_RESPONSE + 1)
+        return response.read(limit + 1)
 
 
 class GoogleReadTransport:

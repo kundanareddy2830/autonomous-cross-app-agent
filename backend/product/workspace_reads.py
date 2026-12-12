@@ -13,6 +13,12 @@ from .local_tools import FIELDS_LIMIT, spreadsheet_cell
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,180}")
 ALIAS = re.compile(r"google-selected-[a-z][a-z0-9-]{0,30}")
 RANGE = re.compile(r"[A-Za-z0-9 _-]{1,65}![A-Z]{1,2}[1-9][0-9]{0,5}:[A-Z]{1,2}[1-9][0-9]{0,5}")
+OFFICE_MIME = {
+    ".pdf": "application/pdf",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
 WRITE_RANGE = re.compile(r"([A-Za-z0-9 _-]{1,65})!A([1-9][0-9]{0,5}):C\2")
 
 
@@ -45,7 +51,7 @@ def scope(selection: dict) -> dict:
         start, end = (datetime.fromisoformat(selection[k]) for k in ("start", "end"))
         if not start.tzinfo or not end.tzinfo or not timedelta(0) < end - start <= timedelta(days=7):
             raise ValueError("Use an offset-qualified window of up to seven days")
-    elif kind in {"drive", "sheets", "sheet-target", "gmail"}:
+    elif kind in {"drive", "docs", "sheets", "sheet-target", "gmail"}:
         keys = {"kind", "id", "range"} if kind in {"sheets", "sheet-target"} else {"kind", "id"}
         if kind == "sheet-target":
             keys.add("exclusive_writer")
@@ -91,6 +97,9 @@ def read_source(google, selection: dict) -> str:
                 or meta.get("mimeType") not in {"application/json", "text/plain", "text/csv", "text/markdown"}):
             raise ValueError("Select a granted plain-text, CSV, Markdown or JSON file")
         result = google._request(f"/drive/v3/files/{file}?alt=media", raw_response=True).decode("utf-8-sig")
+    elif kind == "docs":
+        result = google._request(f"/drive/v3/files/{selection['id']}/export?mimeType=text%2Fplain",
+                                 raw_response=True).decode("utf-8-sig")
     elif kind == "gmail":
         item = google._request(f"/gmail/v1/users/me/messages/{quote(selection['id'], safe='')}?format=full")
         part = item.get("payload", {})
@@ -122,3 +131,43 @@ def read_source(google, selection: dict) -> str:
     if len(result) > FIELDS_LIMIT:
         raise ValueError("Connected source exceeds the input limit")
     return result
+
+
+def google_file(google, selection: dict, filename: str) -> bytes:
+    """Explicit operator import. The caller stores bytes under its workspace policy."""
+    if selection.get("kind") == "docs" and set(selection) == {"kind", "id"}:
+        file = selection["id"]
+        mime = OFFICE_MIME.get("." + filename.rsplit(".", 1)[-1])
+        if not IDENTIFIER.fullmatch(file) or mime not in (OFFICE_MIME[".pdf"], OFFICE_MIME[".docx"]):
+            raise ValueError("Google Docs exports support PDF and DOCX")
+        return google._request(f"/drive/v3/files/{file}/export?" + urlencode({"mimeType": mime}), raw_response=True)
+    if selection.get("kind") == "gmail-attachment" and set(selection) == {"kind", "id", "attachment"}:
+        message, attachment = selection["id"], selection["attachment"]
+        if not IDENTIFIER.fullmatch(message) or not re.fullmatch(r"[A-Za-z0-9_-]{1,512}", attachment):
+            raise ValueError("Invalid attachment reference")
+        path = f"/gmail/v1/users/me/messages/{message}/attachments/{attachment}"
+        response = json.loads(google._request(path, raw_response=True))
+        raw = response["data"]
+        content = base64.b64decode(raw + "=" * (-len(raw) % 4), altchars=b"-_", validate=True)
+        if response.get("size") != len(content):
+            raise ValueError("Attachment size does not match provider metadata")
+        return content
+    raise ValueError("Unsupported import selection")
+
+
+def attachments(google, message: str) -> list[dict]:
+    if not IDENTIFIER.fullmatch(message):
+        raise ValueError("Invalid message identity")
+    value = google._request(f"/gmail/v1/users/me/messages/{message}?format=full")
+    if value.get("id") != message:
+        raise ValueError("Message identity differs")
+    parts = [value.get("payload", {})]
+    found = []
+    for part in parts:
+        if len(parts) > 100:
+            raise ValueError("Too many message parts")
+        parts.extend(part.get("parts", ()))
+        if (part_id := part.get("body", {}).get("attachmentId")) and part.get("filename"):
+            found.append({"id": part_id, "name": part["filename"], "mime": part.get("mimeType"),
+                          "size": part["body"].get("size")})
+    return found

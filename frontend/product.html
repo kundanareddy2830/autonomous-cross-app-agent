@@ -45,6 +45,9 @@
       <details open><summary>Actions awaiting approval</summary><ul id="action-list" class="steps"></ul><pre id="writes"></pre></details>
       <div class="actions">
         <label id="google-approval" hidden><input id="authorize-google" type="checkbox"> I approve the exact Google destinations and payloads shown above</label>
+        <label id="send-approval" hidden><input id="authorize-send" type="checkbox"> I approve sending the displayed email</label>
+        <label id="content-approval" hidden><input id="authorize-content" type="checkbox"> I approve sharing the displayed sources with the hosted model</label>
+        <label id="operator-approval" hidden><input id="authorize-operator" type="checkbox"> I approve the displayed web, browser, or desktop actions</label>
         <button id="approve">Approve simulated writes</button>
         <button id="advance" hidden>Run or resume</button>
         <button id="interrupt" class="secondary" hidden>Pause after first write</button>

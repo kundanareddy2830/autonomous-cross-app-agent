@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$Install,
+    [switch]$InstallAutomation,
     [int]$Port = 8765,
     [string]$Workspace,
     [string[]]$InputFile,
@@ -9,26 +10,32 @@ param(
     [ValidateRange(0, 10)][int]$SynthesisLimit = 0,
     [string]$GoogleDirectory,
     [switch]$EnableGoogleWrites,
-    [switch]$EnableGmail
+    [switch]$EnableGmail,
+    [switch]$EnableGmailSend,
+    [switch]$EnableWeb,
+    [string[]]$BrowserOrigin,
+    [string]$BrowserState,
+    [switch]$EnableNotepad
 )
 
 $ErrorActionPreference = 'Stop'
 $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
 Push-Location $PSScriptRoot
 try {
-    if ($Install) {
+    if ($Install -or $InstallAutomation) {
         if (!(Test-Path -LiteralPath $python)) {
             py -3.13 -m venv .venv
             if ($LASTEXITCODE) { throw 'Creating the Python 3.13 environment failed.' }
         }
-        & $python -m pip install -r requirements-product.lock
+        $requirements = if ($InstallAutomation) { 'requirements-automation.txt' } else { 'requirements-product.lock' }
+        & $python -m pip install -r $requirements
         if ($LASTEXITCODE) { throw 'Installing the pinned product dependencies failed.' }
     }
     if (!(Test-Path -LiteralPath $python)) { throw 'Run .\start.ps1 -Install first.' }
     $serverArgs = @('-m', 'backend.product.server', '--port', $Port)
     $useHosted = $Dynamic -or $InputFile
     if (!$useHosted) {
-        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $SynthesisLimit) { throw 'These options require -Dynamic.' }
+        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $EnableGmailSend -or $SynthesisLimit -or $EnableWeb -or $BrowserOrigin -or $BrowserState -or $EnableNotepad) { throw 'These options require -Dynamic.' }
         if (!$Workspace) { $Workspace = 'results/workspace-agent-offline' }
         $serverArgs += @('--long-horizon')
     } else {
@@ -51,6 +58,11 @@ try {
             if (!$GoogleDirectory) { throw 'Gmail requires a private profile and separate consent.' }
             $serverArgs += '--enable-gmail'
         }
+        if ($EnableGmailSend) { $serverArgs += '--enable-gmail-send' }
+        if ($EnableWeb) { $serverArgs += '--enable-web' }
+        foreach ($origin in $BrowserOrigin) { $serverArgs += @('--browser-origin', $origin) }
+        if ($BrowserState) { $serverArgs += @('--browser-state', $BrowserState) }
+        if ($EnableNotepad) { $serverArgs += '--enable-notepad' }
     }
     $serverArgs += @('--data', $Workspace)
     if ($useHosted) {

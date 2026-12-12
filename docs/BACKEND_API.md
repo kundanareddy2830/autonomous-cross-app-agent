@@ -8,7 +8,7 @@ Install with `.\start.ps1 -Install` on Python 3.13 if the dependencies are missi
 .\start.ps1 -Dynamic -Workspace results/backend-workspace -PlanLimit 2 -SynthesisLimit 2
 ```
 
-To connect Google, add `-GoogleDirectory` with the directory containing the approved private files. The resource profile binds the account and the owned Calendar. Drive and Sheets discovery use per-file grants. Add `-EnableGoogleWrites` with a qualified exclusive-writer profile to enable staged creates. Add `-EnableGmail` only for an account that has separately approved Gmail read and compose scopes. The server exposes draft creation. Mail sending and delete operations are unavailable.
+To connect Google, add `-GoogleDirectory` with the directory containing the approved private files. The resource profile binds the account and the owned Calendar. Drive and Sheets discovery use per-file grants. Add `-EnableGoogleWrites` with a qualified exclusive-writer profile to enable staged creates. Add `-EnableGmail` only for an account that has approved Gmail read and compose scopes. Sending a selected draft additionally requires `-EnableGmailSend` and a separate send approval for the exact envelope. See the [tool guide](TOOL_EXPANSION.md) for research and operator tools.
 
 ## Frontend contract
 
@@ -16,16 +16,18 @@ The server is single-user and listens only on loopback. Use the same origin for 
 
 | Method and path | Request and result |
 |---|---|
-| GET `/api/capabilities` | Workspace mode, connection status, and hosted synthesis capability |
+| GET `/api/capabilities` | Workspace mode, connection status, hosted synthesis capability and enabled web, browser and desktop tools |
 | POST `/api/files` | `{name, content_base64}` stores a validated, create-once file. Returns the filename, size and SHA-256 |
 | GET `/api/files` | Uploaded and startup-allowlisted filenames |
 | POST `/api/google/connect` or `/api/google/disconnect` | Empty object. Returns updated connection status. Connection may open OAuth in the browser |
 | POST `/api/google/search` | `{query}` returns a bounded list of accessible Drive files, subject to the existing file grants |
 | POST `/api/gmail/search` | `{query}` returns up to 25 matching message and thread IDs when Gmail is enabled |
+| POST `/api/gmail/attachments` | `{message}` lists attachment metadata for the selected message |
+| POST `/api/google/import` | `{name, selection}` stores a selected Docs export or Gmail attachment under the local file policy |
 | POST `/api/google/sources` | `{alias, selection}` registers and checks a connected source. The alias starts with `google-selected-` |
 | GET `/api/google/sources` | Aliases and source kinds |
 | POST `/api/preview` | `{goal, files}` plans a workflow from the selected local filenames and registered connected sources. An omitted file list uses all workspace files. No file bodies go to the planner |
-| POST `/api/approve` | `{id, digest, authorize_google, authorize_content}` approves the current stage. Each boolean must be explicitly true when the stage includes that type of action |
+| POST `/api/approve` | `{id, digest, authorize_google, authorize_content, authorize_send, authorize_operator}` approves the current stage. Each boolean must be explicitly true when the stage includes that type of action |
 | POST `/api/advance` | `{id}` executes approved, ready work and returns current state and the next stage |
 | POST `/api/pause` or `/api/resume` | `{id}` persists the requested state between advances. An in-flight synchronous advance runs to its current boundary |
 | GET `/api/runs` | Up to 50 saved workflows with objectives and verified counts |

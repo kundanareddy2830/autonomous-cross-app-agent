@@ -17,6 +17,7 @@ from .connected_effects import ConnectedEffects, REMOTE
 from .office import FILE_LIMIT, FORMATS, extract_document, write_document
 from .provider import Fields, LOCAL_ACCOUNT, Observation
 from .workspace_reads import ALIAS, a1, read_source, scope, selected_sheet
+from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS, WEB
 from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderError
 
 INPUT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}\.(?:txt|md|csv|json|docx|pdf|xlsx|pptx)")
@@ -42,7 +43,7 @@ def checked(path: Path, *, regular: bool = False) -> None:
 def read_bytes(path: Path) -> bytes:
     checked(path, regular=True)
     with path.open("rb") as stream:
-        limit = FILE_LIMIT if path.suffix in FORMATS else MAX_BYTES
+        limit = FILE_LIMIT if path.suffix in FORMATS | {".bin", ".png"} else MAX_BYTES
         data = stream.read(limit + 1)
     if len(data) > limit:
         raise ValueError("Workspace file is too large")
@@ -61,7 +62,8 @@ class LocalArtifacts:
     account_id = LOCAL_ACCOUNT
 
     def __init__(self, directory: Path, allowed: tuple[str, ...], *, google: GoogleProvider | None = None,
-                 google_writes: bool = False, synthesis: PlannerModel | None = None) -> None:
+                 google_writes: bool = False, synthesis: PlannerModel | None = None,
+                 web=None, browser=None, desktop=None) -> None:
         if len(allowed) > 12 or len(set(allowed)) != len(allowed):
             raise ValueError("Allowlist at most twelve distinct input files")
         if any(not INPUT_NAME.fullmatch(name) or name.split(".", 1)[0] in RESERVED for name in allowed):
@@ -76,6 +78,7 @@ class LocalArtifacts:
         self.allowed = frozenset(allowed)
         self.synthesis = synthesis
         self.synthesis_context: tuple[str, str] | None = None
+        self.web, self.browser, self.desktop = web, browser, desktop
         self.google = google
         self.connected_schema = {"google-drive": ["period", "revenue"],
                                  "google-sheet": ["period", "revenue"],
@@ -87,6 +90,7 @@ class LocalArtifacts:
             db.execute("CREATE TABLE IF NOT EXISTS receipts "
                        "(target TEXT PRIMARY KEY, operation TEXT UNIQUE, payload TEXT, digest TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS uploaded_inputs (name TEXT PRIMARY KEY)")
+            db.execute("CREATE TABLE IF NOT EXISTS browser_submissions (effect TEXT PRIMARY KEY, operation TEXT UNIQUE)")
             self.allowed |= frozenset(name for name, in db.execute("SELECT name FROM uploaded_inputs"))
             db.execute("CREATE TABLE IF NOT EXISTS connected_inputs (alias TEXT PRIMARY KEY, binding TEXT, recipe TEXT)")
             if google:
@@ -109,7 +113,33 @@ class LocalArtifacts:
             ledger = self.root / "product-google.sqlite"
             if ledger.exists() or ledger.is_symlink():
                 checked(ledger, regular=True)
-            self.effects = ConnectedEffects(ledger, google)
+            self.effects = ConnectedEffects(ledger, google, binary_loader=self.binary_bytes)
+
+    def binary_bytes(self, descriptor: dict) -> bytes:
+        name = descriptor["name"]
+        if name not in self.allowed or Path(name).suffix not in FORMATS:
+            raise PermissionError("Binary source is outside the selected workspace")
+        raw = read_bytes(self.inputs / name)
+        if len(raw) != descriptor["bytes"] or sha256(raw).hexdigest() != descriptor["sha256"]:
+            raise PermissionError("Binary source changed since approval")
+        return raw
+
+    def operator_catalog(self) -> frozenset[str]:
+        enabled = set()
+        if self.web:
+            enabled.add("extract-website")
+            if self.web.brave_key:
+                enabled.add("search-web")
+        if self.browser:
+            enabled.update(BROWSER)
+        if self.desktop:
+            enabled.update(DESKTOP)
+        return frozenset(enabled)
+
+    def claim_browser_submission(self, tool: str, value: str, operation: str) -> None:
+        if effect := self.browser.submission_key(value, tool):
+            with closing(sqlite3.connect(self.database)) as db, db:
+                db.execute("INSERT INTO browser_submissions VALUES (?, ?)", (effect, operation))
 
     def upload(self, name: str, data: bytes) -> dict:
         if not INPUT_NAME.fullmatch(name) or name.split(".", 1)[0] in RESERVED:
@@ -118,7 +148,20 @@ class LocalArtifacts:
         if not data or len(data) > (FILE_LIMIT if suffix in FORMATS else MAX_BYTES) or len(self.allowed) >= 12:
             raise ValueError("File or workspace quota exceeded")
         try:
-            projected = extract_document(data, suffix) if suffix in FORMATS else data.decode("utf-8-sig")
+            if suffix in FORMATS:
+                try:
+                    projected = extract_document(data, suffix)
+                except ValueError:
+                    if suffix != ".pdf" or not data.startswith(b"%PDF-"):
+                        raise
+                    from pypdf import PdfReader
+                    from io import BytesIO
+                    pdf = PdfReader(BytesIO(data), strict=True)
+                    if pdf.is_encrypted or not 0 < len(pdf.pages) <= 40:
+                        raise ValueError("Unsupported PDF")
+                    projected = "[PDF retained for download; no text projection]"
+            else:
+                projected = data.decode("utf-8-sig")
             if suffix == ".json":
                 json.loads(projected)
             if not projected.strip() or len(projected) > FIELDS_LIMIT:
@@ -205,14 +248,17 @@ class LocalArtifacts:
                 try:
                     content = extract_document(raw, suffix)
                 except Exception:
-                    return None
+                    if suffix != ".pdf" or not raw.startswith(b"%PDF-"):
+                        return None
+                    content = ""
             else:
                 content = raw.decode("utf-8-sig")
             if len(content) > FIELDS_LIMIT:
                 return None
-            fields: Fields = {"text": content}
+            fields: Fields = {"text": content} if content else {}
             if suffix in FORMATS:
                 fields["sha256"] = sha256(raw).hexdigest()
+                fields["binary"] = json.dumps({"name": name, "sha256": fields["sha256"], "bytes": len(raw)}, sort_keys=True)
             if name.endswith(".json"):
                 document = json.loads(content)
                 if isinstance(document, dict):
@@ -270,6 +316,8 @@ class LocalArtifacts:
                     result = extract_document(raw, path.suffix)
                 except Exception:
                     return None
+            elif path.suffix in {".bin", ".png"}:
+                result = json.dumps({"filename": path.name, "sha256": receipt[2], "bytes": len(raw)})
             else:
                 result = raw.decode("utf-8")
             if not content_valid(target.partition(":")[0], result,
@@ -311,9 +359,23 @@ class LocalArtifacts:
                         or len(parsed["markdown"]) > FIELDS_LIMIT):
                     raise ValueError("Invalid synthesis response")
                 rendered = parsed["markdown"]
+            elif (name := target.partition(":")[0]) in OPERATOR_TOOLS:
+                if name not in self.operator_catalog():
+                    raise PermissionError("Tool unavailable")
+                if name in WEB:
+                    rendered = self.web.run(name, values[0])
+                else:
+                    if name in BROWSER:
+                        self.claim_browser_submission(name, values[0], operation)
+                    tool_adapter = self.browser if name in BROWSER else self.desktop
+                    rendered = tool_adapter.run(name, values[0], self.binary_bytes)
             else:
                 rendered = tool.render(str(fields["label"]), values)
-            if path.suffix in FORMATS:
+            if isinstance(rendered, bytes):
+                if path.suffix not in {".bin", ".png"} or not 0 < len(rendered) <= FILE_LIMIT:
+                    raise ValueError("Binary result exceeds limit or has an unexpected format")
+                result = rendered
+            elif path.suffix in FORMATS:
                 result = write_document(path.suffix, str(fields["label"]), rendered)
                 extract_document(result, path.suffix)
             else:
@@ -332,3 +394,7 @@ class LocalArtifacts:
             # The durable executor already claimed this operation. Even a failed
             # local write cannot be automatically replayed after an ambiguous result.
             raise ConnectionError("Local deliverable could not be certified") from error
+        except Exception as error:
+            if target.partition(":")[0] not in OPERATOR_TOOLS:
+                raise
+            raise ConnectionError("Operator tool outcome is uncertain") from error

@@ -50,6 +50,10 @@ function render(record) {
   const hasExternal = Object.keys(record.external_actions || {}).length > 0;
   element("google-approval").hidden = !hasExternal;
   element("authorize-google").checked = false;
+  element("send-approval").hidden = !Object.keys(record.external_actions || {}).some((id) => id.startsWith("send-gmail-draft:"));
+  element("content-approval").hidden = !record.content_disclosures?.length;
+  element("operator-approval").hidden = !Object.keys(record.operator_actions || {}).length;
+  for (const name of ["send", "content", "operator"]) element("authorize-" + name).checked = false;
   const dynamic = record.planner === "dynamic-local";
   const horizon = dynamic || record.planner === "horizon-catalog";
   localStorage.setItem("workspace-agent-run-" + (dynamic ? "dynamic-local" : horizon ? "horizon" : capabilities?.mock_demo ? "google-mock" : record.mode), record.id);
@@ -93,7 +97,9 @@ function render(record) {
     const google = action.google_action;
     return line(action.title, google ? (google.range || google.target) : action.path);
   }) : []));
-  element("writes").textContent = !hasDraft ? "No actions are awaiting approval." : JSON.stringify(preview, null, 2);
+  const details = dynamic ? {writes: preview, content_disclosures: record.content_disclosures,
+    operator_actions: record.operator_actions} : preview;
+  element("writes").textContent = !hasDraft ? "No actions are awaiting approval." : JSON.stringify(details, null, 2);
   element("events").replaceChildren(...record.events.map((event) => line(
     eventNames[event.event] || event.event,
     [event.role, event.task, event.reason].filter(Boolean).join(" · "),
@@ -148,7 +154,9 @@ element("goal-form").addEventListener("submit", (event) => {
   request("/api/preview", {goal: element("goal").value});
 });
 element("approve").addEventListener("click", () => request("/api/approve", run.planner === "dynamic-local"
-  ? {id: run.id, digest: run.approval_digest, authorize_google: element("authorize-google").checked} : {id: run.id, writes: run.proposed}));
+  ? {id: run.id, digest: run.approval_digest, authorize_google: element("authorize-google").checked,
+    authorize_send: element("authorize-send").checked, authorize_content: element("authorize-content").checked,
+    authorize_operator: element("authorize-operator").checked} : {id: run.id, writes: run.proposed}));
 element("resume-form").addEventListener("submit", (event) => {
   event.preventDefault();
   request("/api/run/" + encodeURIComponent(element("resume-id").value));
