@@ -51,6 +51,7 @@ def test_conversation_reuses_persisted_context_without_dispatch(tmp_path):
     assert answer["reply"]["kind"] == "workflow"
     assert model.requests[-1]["context"][0]["text"] == "Explain durable execution."
     assert len(reopened.messages(conversation["id"])) == 4
+    assert reopened.history() == [{"id": conversation["id"], "title": "Explain durable execution."}]
     assert not runtime.history()
 
 

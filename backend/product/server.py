@@ -129,6 +129,7 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     def capabilities():
         return {"connected_sources": bool(dynamic and google), "execution": "dynamic-local" if dynamic else "horizon" if long_horizon else "google" if google else "simulated",
                 "google_connected": bool(google and google.connected),
+                "gmail_enabled": bool(dynamic and google and getattr(google, "enable_gmail", False)),
                 "hosted_synthesis": bool(dynamic and synthesis),
                 "operator_tools": sorted(dynamic.artifacts.operator_catalog()) if dynamic else [],
                 "conversation": bool(assistant), "adaptive_planning": bool(assistant),
@@ -170,6 +171,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.result({"runs": dynamic.history()})
             elif path == "/api/tools" and assistant:
                 self.result({"tools": assistant.tools()})
+            elif path == "/api/conversations" and assistant:
+                self.result({"conversations": assistant.history()})
             elif path.startswith("/api/conversation/") and assistant:
                 try:
                     identity = path.removeprefix("/api/conversation/")

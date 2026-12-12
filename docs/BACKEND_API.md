@@ -35,6 +35,7 @@ The server is single-user and listens only on loopback. Use the same origin for 
 | GET `/api/run/{id}` | Saved task state, current actions, approval digest, disclosure requirements, artifacts and evidence timeline |
 | GET `/api/artifact/{id}/{task}` | Downloads a verified local artifact after checking its receipt |
 | POST `/api/conversation` | `{message, id?, authorize_content}` asks the configured model to answer or return a tool objective. A tool objective does not dispatch any tool. An affirmative flag authorizes the message and the recent context |
+| GET `/api/conversations` | The latest 25 conversation IDs and short titles from the current workspace |
 | GET `/api/conversation/{id}` | Durable local conversation messages |
 | POST `/api/replan` | `{id, goal, authorize_content}` sends task metadata to the model and revises unfinished work. Previous dispatched tasks remain fixed. The response supplies a new approval digest |
 | POST `/api/operator/preview` | `{tool, recipe, goal?}` stages one explicitly enabled action without a hosted call |

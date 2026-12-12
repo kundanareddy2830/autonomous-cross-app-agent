@@ -508,7 +508,7 @@ def test_google_browser_api_flow_uses_mock_workspace(tmp_path, monkeypatch):
             return response.read()
 
     try:
-        assert b"Connect Google" in call("/")
+        assert b"Connected apps" in call("/")
         assert json.loads(call("/api/capabilities"))["google_connected"]
         preview = json.loads(call("/api/preview", {"goal": GOAL}))
         assert "account_id" not in preview and "provider_binding" not in preview

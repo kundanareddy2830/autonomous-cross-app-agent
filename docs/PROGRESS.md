@@ -1,5 +1,9 @@
 # Progress
 
+## December 12, 2026 — Conversational product frontend
+
+Replaced the form-first interface with a responsive chat workspace. The frontend uses the existing conversation, planning, revision, connection, managed-file, operator observation, staged approval and deliverable APIs. Exact approval content is displayed without raw JSON dumps. Advanced execution details are collapsed by default. Added a loopback Edge smoke test with local provider fixtures. No research or live external mutation was needed.
+
 ## December 12, 2026 — Bounded assistant backend
 
 Preserved the prior Edge and Notepad smoke fixes at `d83cf17`. Added persisted conversation routing, a capability contract API, exact disclosure and action previews for model-selected browser or desktop continuations, approved managed-file operations, and bounded in-place replanning of unfinished work. The existing product runtime and durable intents remain in use. Research sources and three frozen packages were checked read-only.

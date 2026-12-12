@@ -79,6 +79,12 @@ class Assistant:
             raise ValueError("Unknown conversation")
         return json.loads(row[0])
 
+    def history(self):
+        with self.runtime._db() as db:
+            rows = db.execute("SELECT id, messages FROM conversations ORDER BY rowid DESC LIMIT 25").fetchall()
+        return [{"id": identity, "title": " ".join(json.loads(messages)[0]["text"].split())[:65]}
+                for identity, messages in rows]
+
     def message(self, text, identity, authorize_content):
         if authorize_content is not True:
             raise PermissionError("Authorize sending the message and recent conversation to the configured model")

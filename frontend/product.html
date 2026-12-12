@@ -3,58 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>Workspace Agent</title>
   <link rel="stylesheet" href="/product.css">
   <script src="/product.js" defer></script>
 </head>
 <body>
-  <header><strong>Workspace Agent</strong><span id="mode">Loading mode</span></header>
-  <main>
-    <section class="intro">
-      <h1>Plan and run a workflow</h1>
-      <p id="connections">Checking planning and app connections...</p>
-      <button type="button" id="connect" hidden>Connect Google</button>
-      <button type="button" id="disconnect" hidden>Disconnect Google</button>
-      <form id="goal-form" aria-describedby="goal-help">
-        <label for="goal">Objective</label>
-        <p id="goal-help">Describe what you want to accomplish, then review the proposed actions.</p>
-        <textarea id="goal" required maxlength="500" rows="3">Summarize the quarterly report in a spreadsheet, schedule a Calendar event, and prepare an email draft.</textarea>
-        <label for="workflow-family" id="family-label" hidden>Load an offline workflow example</label>
-        <select id="workflow-family" hidden>
-          <option value="coordination">Project coordination · 20 tasks</option>
-          <option value="inventory">Inventory management · 12 tasks</option>
-          <option value="onboarding">Employee onboarding · 6 tasks</option>
-          <option value="reporting">Business reporting · 3 tasks</option>
-        </select>
-        <button type="submit">Preview plan</button>
-      </form>
-      <p id="notice" role="status"></p>
-      <form id="resume-form">
-        <label for="resume-id">Saved run ID</label>
-        <input id="resume-id" name="resume-id" pattern="[a-f0-9]{32}" required>
-        <button>Open saved run</button>
-      </form>
-    </section>
-    <section id="run" hidden>
-      <div class="section-header"><h2>Workflow</h2><span id="budget"></span></div>
-      <p id="summary" role="status"></p>
-      <p id="intervention" role="status" hidden></p>
-      <ul id="steps" class="steps"></ul>
-      <p id="unsupported" hidden></p>
-      <ul id="artifacts" class="steps"></ul>
-      <details open><summary>Actions awaiting approval</summary><ul id="action-list" class="steps"></ul><pre id="writes"></pre></details>
-      <div class="actions">
-        <label id="google-approval" hidden><input id="authorize-google" type="checkbox"> I approve the exact Google destinations and payloads shown above</label>
-        <label id="send-approval" hidden><input id="authorize-send" type="checkbox"> I approve sending the displayed email</label>
-        <label id="content-approval" hidden><input id="authorize-content" type="checkbox"> I approve sharing the displayed sources with the hosted model</label>
-        <label id="operator-approval" hidden><input id="authorize-operator" type="checkbox"> I approve the displayed operator actions</label>
-        <label id="submission-approval" hidden><input id="authorize-submission" type="checkbox"> I approve the exact browser submission shown above</label>
-        <button id="approve">Approve simulated writes</button>
-        <button id="advance" hidden>Run or resume</button>
-        <button id="interrupt" class="secondary" hidden>Pause after first write</button>
+  <a class="skip" href="#goal">Skip to message</a>
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>Workspace<span class="brand-tail"> Agent</span></span><button type="button" id="close-sidebar" class="icon-button mobile-only" aria-label="Close history">×</button></div>
+      <button id="new-chat" class="new-chat" type="button"><span aria-hidden="true">＋</span> New conversation</button>
+      <nav aria-label="History" class="history">
+        <section><h2>Conversations</h2><div id="chat-history" class="history-list"><p>No conversations yet.</p></div></section>
+        <section><h2>Workflows</h2><div id="workflow-history" class="history-list"><p>No saved workflows yet.</p></div></section>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" id="app-rail" class="quiet"><span class="nav-icon" aria-hidden="true">⊞</span> Connected apps</button>
+        <div class="workspace-status"><span class="status-dot"></span><span id="mode">Connecting to workspace</span></div>
       </div>
-      <details><summary>Evidence timeline</summary><ol id="events"></ol></details>
-    </section>
-  </main>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-start"><button type="button" id="menu-toggle" class="icon-button mobile-only" aria-label="Toggle history" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+          <span id="thread-title">New conversation</span></div>
+        <button type="button" id="apps" class="secondary compact"><span aria-hidden="true">⊞</span> Apps</button>
+      </header>
+      <div id="scroll-area" class="scroll-area">
+        <div class="thread">
+          <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+            <div class="hero-mark" aria-hidden="true"><span>✦</span></div>
+            <h1 id="welcome-title">What would you like<br class="wide-break"> to get done?</h1>
+            <p id="welcome-copy">Ask a question, work with files, or plan a task. You review actions before they run.</p>
+            <div id="suggestions" class="suggestions"></div>
+          </section>
+          <div id="messages" class="messages" aria-label="Conversation"></div>
+          <section id="run" class="workflow card" aria-label="Workflow progress" hidden>
+            <div class="workflow-heading"><span class="tile-icon" aria-hidden="true">◫</span><div><h2>Workflow</h2><p id="summary"></p></div><span class="status-pill" id="run-status"></span></div>
+            <div class="progress" id="progress" role="progressbar" aria-label="Verified tasks" aria-valuemin="0"><div id="progress-fill"></div></div>
+            <ul id="steps" class="steps"></ul>
+            <p id="intervention" class="inline-alert" hidden></p>
+            <p id="unsupported" class="inline-alert" hidden></p>
+            <div id="artifacts" class="artifacts"></div>
+            <div id="run-actions" class="row wrap"></div>
+            <details id="advanced"><summary>Execution details</summary><div id="advanced-body"></div></details>
+          </section>
+          <section id="approval" class="approval card" aria-labelledby="approval-title" hidden>
+            <div class="workflow-heading"><span class="tile-icon permission-icon" aria-hidden="true">✓</span><div><h2 id="approval-title">Review before running</h2><p>Only the actions shown here will be approved.</p></div></div>
+            <div id="approval-actions" class="approval-actions"></div>
+            <fieldset id="permissions" hidden><legend>Confirm permissions</legend></fieldset>
+            <button type="button" id="approve" class="primary">Approve and run</button>
+          </section>
+          <div id="working" class="working" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="working-text"></span></div>
+          <p id="notice" class="inline-alert" role="alert" hidden></p>
+        </div>
+      </div>
+      <footer class="composer-dock">
+        <form id="goal-form" class="composer">
+          <div id="attachments" class="attachments" aria-label="Selected attachments" hidden></div>
+          <label for="goal" class="sr-only">Message or objective</label>
+          <textarea id="goal" rows="2" maxlength="3000" placeholder="Message Workspace Agent…"></textarea>
+          <div class="composer-bar"><div class="row wrap">
+            <button type="button" id="attach" class="quiet compact" hidden><span aria-hidden="true">＋</span> Attach</button>
+            <button type="button" id="toolbox" class="quiet compact" hidden><span aria-hidden="true">◫</span> Tools</button>
+            <label class="mode-select" id="compose-mode-label"><span class="sr-only">Message mode</span><select id="compose-mode"><option value="chat">Chat</option><option value="plan">Plan a task</option></select></label>
+          </div><button type="submit" id="send" class="send" aria-label="Review message"><span aria-hidden="true">↑</span></button></div>
+        </form>
+        <div class="composer-caption"><span class="status-dot"></span><span id="composer-caption">Actions require your approval.</span></div>
+      </footer>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" class="icon-button" aria-label="Close dialog">×</button></header>
+    <div id="dialog-body" class="dialog-body"></div>
+  </dialog>
+  <input id="file-input" type="file" multiple accept=".txt,.md,.csv,.json,.docx,.pdf,.xlsx,.pptx" hidden>
 </body>
 </html>
