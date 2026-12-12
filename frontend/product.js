@@ -53,7 +53,8 @@ function render(record) {
   element("send-approval").hidden = !Object.keys(record.external_actions || {}).some((id) => id.startsWith("send-gmail-draft:"));
   element("content-approval").hidden = !record.content_disclosures?.length;
   element("operator-approval").hidden = !Object.keys(record.operator_actions || {}).length;
-  for (const name of ["send", "content", "operator"]) element("authorize-" + name).checked = false;
+  element("submission-approval").hidden = !Object.values(record.operator_actions || {}).some(action => action.input?.request);
+  for (const name of ["send", "content", "operator", "submission"]) element("authorize-" + name).checked = false;
   const dynamic = record.planner === "dynamic-local";
   const horizon = dynamic || record.planner === "horizon-catalog";
   localStorage.setItem("workspace-agent-run-" + (dynamic ? "dynamic-local" : horizon ? "horizon" : capabilities?.mock_demo ? "google-mock" : record.mode), record.id);
@@ -156,7 +157,8 @@ element("goal-form").addEventListener("submit", (event) => {
 element("approve").addEventListener("click", () => request("/api/approve", run.planner === "dynamic-local"
   ? {id: run.id, digest: run.approval_digest, authorize_google: element("authorize-google").checked,
     authorize_send: element("authorize-send").checked, authorize_content: element("authorize-content").checked,
-    authorize_operator: element("authorize-operator").checked} : {id: run.id, writes: run.proposed}));
+    authorize_operator: element("authorize-operator").checked,
+    authorize_submission: element("authorize-submission").checked} : {id: run.id, writes: run.proposed}));
 element("resume-form").addEventListener("submit", (event) => {
   event.preventDefault();
   request("/api/run/" + encodeURIComponent(element("resume-id").value));

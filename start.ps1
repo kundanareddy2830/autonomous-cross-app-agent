@@ -15,7 +15,9 @@ param(
     [switch]$EnableWeb,
     [string[]]$BrowserOrigin,
     [string]$BrowserState,
-    [switch]$EnableNotepad
+    [switch]$EnableNotepad,
+    [switch]$EnableManagedFiles,
+    [string]$DesktopApps
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +37,7 @@ try {
     $serverArgs = @('-m', 'backend.product.server', '--port', $Port)
     $useHosted = $Dynamic -or $InputFile
     if (!$useHosted) {
-        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $EnableGmailSend -or $SynthesisLimit -or $EnableWeb -or $BrowserOrigin -or $BrowserState -or $EnableNotepad) { throw 'These options require -Dynamic.' }
+        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $EnableGmailSend -or $SynthesisLimit -or $EnableWeb -or $BrowserOrigin -or $BrowserState -or $EnableNotepad -or $EnableManagedFiles -or $DesktopApps) { throw 'These options require -Dynamic.' }
         if (!$Workspace) { $Workspace = 'results/workspace-agent-offline' }
         $serverArgs += @('--long-horizon')
     } else {
@@ -63,6 +65,8 @@ try {
         foreach ($origin in $BrowserOrigin) { $serverArgs += @('--browser-origin', $origin) }
         if ($BrowserState) { $serverArgs += @('--browser-state', $BrowserState) }
         if ($EnableNotepad) { $serverArgs += '--enable-notepad' }
+        if ($EnableManagedFiles) { $serverArgs += '--enable-managed-files' }
+        if ($DesktopApps) { $serverArgs += @('--desktop-apps', $DesktopApps) }
     }
     $serverArgs += @('--data', $Workspace)
     if ($useHosted) {

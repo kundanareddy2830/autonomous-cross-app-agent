@@ -69,6 +69,8 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                 "browser-download": "approved JSON recipe with steps starting with navigate and ending with download",
                 "windows-notepad": "approved JSON recipe with action and optional text",
                 "windows-screenshot": 'approved JSON recipe {"action":"screenshot"}',
+                "managed-file": "approved filesystem recipe with action and relative path under managed",
+                "windows-application": "approved JSON recipe with configured app alias and action",
             }[name]]
         if name in CONNECTED_READS:
             source, _ = CONNECTED_READS[name]
@@ -349,6 +351,8 @@ class DynamicRuntime(HorizonRuntime):
             material = [run["id"], disclosures, material]
         if operator:
             material = [run["id"], operator, material]
+        if run.get("plan_revision"):
+            material = [run["id"], run["plan_revision"], material]
         return approval_hash(material)
 
     def _operator_action(self, target, payload):
@@ -364,6 +368,12 @@ class DynamicRuntime(HorizonRuntime):
             action["credential_state_sha256"] = browser.state_fingerprint()
         elif tool in DESKTOP:
             action["input"] = self.artifacts.desktop.validate(value)
+        elif tool == "managed-file":
+            action["input"] = self.artifacts.managed.validate(value)
+            action["scope"] = "managed/"
+        elif tool == "windows-application":
+            action["input"] = self.artifacts.apps.validate(value)
+            action["application_binding"] = self.artifacts.apps.binding(action["input"]["app"])
         elif tool == "extract-website":
             public_url(value)
         else:
@@ -384,7 +394,7 @@ class DynamicRuntime(HorizonRuntime):
 
     def approve_digest(self, run_id: str, digest: str, *, authorize_google: bool = False,
                        authorize_content: bool = False, authorize_send: bool = False,
-                       authorize_operator: bool = False) -> dict:
+                       authorize_operator: bool = False, authorize_submission: bool = False) -> dict:
         run = self._load(run_id)
         actions = self.remote_preview(run)
         disclosures = self._disclosures(run)
@@ -398,6 +408,9 @@ class DynamicRuntime(HorizonRuntime):
             raise PermissionError("Explicit hosted-content consent required")
         if operator and authorize_operator is not True:
             raise PermissionError("Explicit approval required for web, browser or desktop actions")
+        if (any(action["tool"] in BROWSER and "request" in action["input"] for action in operator.values())
+                and authorize_submission is not True):
+            raise PermissionError("Browser submission requires separate approval of the exact request")
         if self._stage_digest(run, actions, disclosures, operator) != digest:
             raise ValueError("Approval no longer matches the displayed stage")
         if disclosures:

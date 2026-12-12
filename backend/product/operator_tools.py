@@ -13,7 +13,8 @@ from .research_web import exchange, public_url
 WEB = {"search-web", "extract-website"}
 BROWSER = {"browser-workflow", "browser-download"}
 DESKTOP = {"windows-notepad", "windows-screenshot"}
-OPERATOR_TOOLS = WEB | BROWSER | DESKTOP
+MANAGED = {"managed-file", "windows-application"}
+OPERATOR_TOOLS = WEB | BROWSER | DESKTOP | MANAGED
 
 
 def matches_submission(expected, url, method, content_type, data, upload):
@@ -61,13 +62,19 @@ class BrowserTool:
 
     def origin_allowed(self, url):
         try:
-            host, _ = public_url(url)
+            if not isinstance(url, str) or len(url) > 2048 or any(ord(char) < 33 for char in url):
+                return False
+            # SPA fragments belong to the document, never to the routed network request.
+            host, _ = public_url(url.partition("#")[0])
         except ValueError:
             return False
         return f"https://{host}" in self.origins
 
     def validate(self, value, tool):
-        spec = recipe(value, ("steps",), ("request", "expect_text"))
+        spec = recipe(value, ("steps",), ("request", "expect_text", "page_sha256"))
+        guard = spec.get("page_sha256")
+        if guard is not None and (not isinstance(guard, str) or not re.fullmatch(r"[a-f0-9]{64}", guard)):
+            raise ValueError("Invalid browser observation fingerprint")
         steps = spec["steps"]
         if not isinstance(steps, list) or not 1 <= len(steps) <= 12:
             raise ValueError("Use one to twelve browser steps")
@@ -101,7 +108,7 @@ class BrowserTool:
         if submits:
             if (submits != 1 or not spec.get("expect_text") or not isinstance(request, dict)
                     or set(request) != {"url", "method", "body", "content_type"} or request["method"] != "POST"
-                    or not self.origin_allowed(request["url"]) or not isinstance(request["body"], str)
+                    or not self.origin_allowed(request["url"]) or "#" in request["url"] or not isinstance(request["body"], str)
                     or len(request["body"]) > 12000 or request["content_type"] not in (
                         "application/x-www-form-urlencoded", "application/json", "multipart/form-data")
                     or uploads != int(request["content_type"] == "multipart/form-data")):
@@ -177,6 +184,20 @@ class BrowserTool:
             page = context.new_page()
             page.set_default_timeout(5000)
             page.set_default_navigation_timeout(12000)
+
+            def observe():
+                if page.locator('iframe[src*="captcha" i], [id*="captcha" i], [data-sitekey]').count():
+                    raise PermissionError("Site challenge needs manual interaction")
+                record = {"url": page.url, "text": page.locator("body").inner_text()[:4000],
+                          "controls": page.locator("a,button,input,select,textarea").evaluate_all(
+                              """els => els.filter(e => e.getClientRects().length && e.type !== 'password')
+                              .slice(0, 30).map(e => ({
+                                  tag:e.tagName, id:e.id.slice(0,64), name:(e.getAttribute('name') || '').slice(0,64),
+                                  role:(e.getAttribute('role') || '').slice(0,32),
+                                  type:e.type || null, label:(e.getAttribute('aria-label') || e.innerText || '').slice(0,100)
+                              }))""")}
+                return {**record, "sha256": sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()}
+
             try:
                 for step in spec["steps"]:
                     operation = step["action"]
@@ -184,17 +205,17 @@ class BrowserTool:
                         page.goto(step["url"], wait_until="domcontentloaded")
                         if not self.origin_allowed(page.url):
                             raise ConnectionError("Expected navigation was unavailable")
+                        if spec.get("page_sha256") and observe()["sha256"] != spec["page_sha256"]:
+                            raise ConnectionError("Browser state changed before the approved action")
                     elif operation == "inspect":
-                        snapshots.append({"url": page.url, "text": page.locator("body").inner_text()[:4000],
-                                          "controls": page.locator("a,button,input,select,textarea").evaluate_all(
-                                              """els => els.slice(0, 30).map(e => ({
-                                              tag:e.tagName, id:e.id, name:e.getAttribute('name'),
-                                              label:(e.getAttribute('aria-label') || e.innerText || '').slice(0,100)
-                                              }))""")})
+                        snapshots.append(observe())
                     else:
+                        observe()
                         selector = page.locator(step["selector"])
                         if selector.count() != 1:
                             raise ValueError("Browser selector must resolve to one element")
+                        if selector.get_attribute("type") == "password":
+                            raise PermissionError("Passwords require manual operator input")
                         match operation:
                             case "click":
                                 selector.click()
@@ -235,8 +256,12 @@ class BrowserTool:
                 body = page.locator("body").inner_text()
                 if expected and expected not in body:
                     raise ConnectionError("Expected page evidence unavailable")
-                return json.dumps({"url": page.url, "title": page.title(), "observations": snapshots, "final_text": body[:4000]},
-                                  ensure_ascii=False)[:15500]
+                evidence = {"url": page.url, "title": page.title()[:250],
+                            "observations": snapshots[-1:], "final_text": body[:4000]}
+                result = json.dumps(evidence, ensure_ascii=False)
+                if len(result) > 15500:
+                    raise ValueError("Browser evidence exceeds the result limit")
+                return result
             finally:
                 context.close()
                 browser.close()

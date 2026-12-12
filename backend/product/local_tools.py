@@ -112,6 +112,8 @@ class LocalTool:
 
 
 TOOLS = {
+    "managed-file": LocalTool("Inspect or manage files in the isolated managed directory from an approved JSON recipe.", ".txt", 1, None),
+    "windows-application": LocalTool("Use one approved JSON action on an isolated allowlisted Windows application.", ".txt", 1, None),
     "search-web": LocalTool("Search the public web with one approved query. Result includes source URLs.", ".txt", 1, None),
     "extract-website": LocalTool("Extract public text from one approved HTTPS URL.", ".txt", 1, None),
     "browser-workflow": LocalTool("Run a reviewed browser JSON recipe in an isolated context and record observations.", ".txt", 1, None),

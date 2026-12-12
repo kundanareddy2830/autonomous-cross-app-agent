@@ -1,5 +1,11 @@
 # Progress
 
+## December 12, 2026 — Bounded assistant backend
+
+Preserved the prior Edge and Notepad smoke fixes at `d83cf17`. Added persisted conversation routing, a capability contract API, exact disclosure and action previews for model-selected browser or desktop continuations, approved managed-file operations, and bounded in-place replanning of unfinished work. The existing product runtime and durable intents remain in use. Research sources and three frozen packages were checked read-only.
+
+Real managed-file and website extraction evidence is in `results/assistant-tool-smoke-3b0b98a22e`. Microsoft Edge verified a public demo navigation and guarded synthetic form fill without submission in `results/assistant-browser-interaction-006580b6d6`. Windows Version launch, inspect and close used the generalized application adapter. Character Map edit and restoration were verified in `results/assistant-character-map-45b4030399`. Earlier uncertain observations were retained. The consolidated provider acceptance remains gated on live credentials, selected synthetic sources and separate exact write approvals. See [Assistant backend](ASSISTANT_BACKEND.md).
+
 ## December 12, 2026 — Live Windows operator smoke
 
 Verified real Edge navigation and page inspection plus Notepad launch, synthetic text entry, independent UI Automation read-back, clear and close without saving. All six operator actions were verified through Enhanced PPAE following staged approval. The smoke fixed Windows TLS trust by adding the pinned CA bundle while retaining certificate and hostname verification. It also fixed Store Notepad process handoff, validated the isolated blank window and checked the native window handle after close. Existing tabs were excluded from editing. Local traces are retained under `results/operator-smoke-edge-136e43efb5` and `results/operator-smoke-notepad-480037acac`. See [frontend handoff](TOOL_EXPANSION.md#one-graph-and-api).

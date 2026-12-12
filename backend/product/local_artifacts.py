@@ -63,7 +63,7 @@ class LocalArtifacts:
 
     def __init__(self, directory: Path, allowed: tuple[str, ...], *, google: GoogleProvider | None = None,
                  google_writes: bool = False, synthesis: PlannerModel | None = None,
-                 web=None, browser=None, desktop=None) -> None:
+                 web=None, browser=None, desktop=None, managed=False, apps=None) -> None:
         if len(allowed) > 12 or len(set(allowed)) != len(allowed):
             raise ValueError("Allowlist at most twelve distinct input files")
         if any(not INPUT_NAME.fullmatch(name) or name.split(".", 1)[0] in RESERVED for name in allowed):
@@ -79,6 +79,9 @@ class LocalArtifacts:
         self.synthesis = synthesis
         self.synthesis_context: tuple[str, str] | None = None
         self.web, self.browser, self.desktop = web, browser, desktop
+        from .managed_files import ManagedFiles
+        self.managed = ManagedFiles(self.root / "managed") if managed else None
+        self.apps = apps
         self.google = google
         self.connected_schema = {"google-drive": ["period", "revenue"],
                                  "google-sheet": ["period", "revenue"],
@@ -134,6 +137,10 @@ class LocalArtifacts:
             enabled.update(BROWSER)
         if self.desktop:
             enabled.update(DESKTOP)
+        if self.managed:
+            enabled.add("managed-file")
+        if self.apps:
+            enabled.add("windows-application")
         return frozenset(enabled)
 
     def claim_browser_submission(self, tool: str, value: str, operation: str) -> None:
@@ -320,6 +327,12 @@ class LocalArtifacts:
                 result = json.dumps({"filename": path.name, "sha256": receipt[2], "bytes": len(raw)})
             else:
                 result = raw.decode("utf-8")
+            if target.startswith("managed-file:"):
+                record = json.loads(result)
+                if not self.managed or not self.managed.confirms(fields["input_1"], record):
+                    return None
+                if "text" in record:
+                    result = record["text"]
             if not content_valid(target.partition(":")[0], result,
                                  [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]):
                 return None
@@ -364,6 +377,9 @@ class LocalArtifacts:
                     raise PermissionError("Tool unavailable")
                 if name in WEB:
                     rendered = self.web.run(name, values[0])
+                elif name in {"managed-file", "windows-application"}:
+                    adapter = self.managed if name == "managed-file" else self.apps
+                    rendered = adapter.run(name, values[0], self.binary_bytes)
                 else:
                     if name in BROWSER:
                         self.claim_browser_submission(name, values[0], operation)
