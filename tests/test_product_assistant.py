@@ -162,6 +162,22 @@ def test_browser_same_origin_spa_fragments_do_not_relax_submission_route():
         browser.validate(json.dumps(recipe), "browser-workflow")
 
 
+def test_download_uses_restricted_same_origin_transport():
+    calls = []
+
+    def transport(url, headers, *, method, limit):
+        calls.append((url, method, limit))
+        return 200, {"content-disposition": "attachment; filename=fixture.txt"}, b"fixture content"
+
+    browser = BrowserTool(["https://example.com", "https://other.example"], transport=transport)
+    cookies = lambda urls: []
+    with pytest.raises(PermissionError):
+        browser.download_link("https://example.com/start", "https://other.example/file", True, cookies)
+    assert not calls
+    assert browser.download_link("https://example.com/start", "/file", False, cookies) == b"fixture content"
+    assert calls == [("https://example.com/file", "GET", 2_000_000)]
+
+
 def test_desktop_configuration_limits_controls_and_binds_executable(tmp_path):
     executable = tmp_path / "test.exe"
     executable.write_bytes(b"one")

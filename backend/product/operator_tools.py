@@ -7,6 +7,7 @@ from hashlib import sha256
 from mimetypes import guess_type
 from pathlib import Path
 import re
+from urllib.parse import urljoin
 
 from .research_web import exchange, public_url
 
@@ -128,6 +129,23 @@ class BrowserTool:
         upload = next((json.loads(step["file"]) for step in spec["steps"] if step["action"] == "upload"), None)
         return sha256(json.dumps([spec["request"], upload], sort_keys=True).encode()).hexdigest()
 
+    def download_link(self, page_url, href, marked, cookies):
+        target = urljoin(page_url, href)
+        current, _ = public_url(page_url.partition("#")[0])
+        host, _ = public_url(target)
+        if current != host or not self.origin_allowed(target):
+            raise PermissionError("Downloads must use an approved same-origin link")
+        headers = {"accept-encoding": "identity"}
+        if selected := cookies([target]):
+            headers["cookie"] = "; ".join(f"{item['name']}={item['value']}" for item in selected)
+        status, response, raw = (self._transport or exchange)(
+            target, headers, method="GET", limit=2_000_000)
+        attachment = response.get("content-disposition", "").partition(";")[0].strip().lower() == "attachment"
+        if (status != 200 or not (marked or attachment) or not 0 < len(raw) <= 2_000_000
+                or response.get("content-encoding", "identity") != "identity"):
+            raise ConnectionError("The selected link did not return a bounded downloadable file")
+        return raw
+
     def run(self, tool, value, workspace_file):
         from playwright.sync_api import sync_playwright
 
@@ -245,13 +263,12 @@ class BrowserTool:
                                           "buffer": workspace_file(descriptor)}
                                 selector.set_input_files(upload)
                             case "download":
-                                with page.expect_download() as event:
-                                    selector.click()
-                                with Path(event.value.path()).open("rb") as stream:
-                                    raw = stream.read(2_000_001)
-                                if not 0 < len(raw) <= 2_000_000:
-                                    raise ValueError("Download exceeds file limit")
-                                return raw
+                                if not selector.evaluate("element => element.tagName === 'A'") or not (
+                                    href := selector.get_attribute("href")
+                                ):
+                                    raise ValueError("Choose an observed downloadable link")
+                                return self.download_link(page.url, href, selector.get_attribute("download") is not None,
+                                                          context.cookies)
                 expected = spec.get("expect_text")
                 body = page.locator("body").inner_text()
                 if expected and expected not in body:
