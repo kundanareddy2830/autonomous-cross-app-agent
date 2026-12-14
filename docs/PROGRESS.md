@@ -1,5 +1,9 @@
 # Progress
 
+## December 14, 2026 — Local accounts and dictation
+
+Preserved the Antigravity redesign at `435d85f`. Added loopback-only account sessions, individually scoped workspaces and connected-app grants, profile preferences and password changes, persistent conversation titles, explicit chat deletion that preserves run journals, and opt-in Groq dictation. The signed-in browser sees only its own account’s files and execution state. Physical desktop control remains in the approved single-operator mode. See [Local accounts](LOCAL_ACCOUNTS.md) for startup, non-destructive migration and the separate live acceptance gate.
+
 ## December 12, 2026 — Conversational product frontend
 
 Replaced the form-first interface with a responsive chat workspace. The frontend uses the existing conversation, planning, revision, connection, managed-file, operator observation, staged approval and deliverable APIs. Exact approval content is displayed without raw JSON dumps. Advanced execution details are collapsed by default. Added a loopback Edge smoke test with local provider fixtures. No research or live external mutation was needed.

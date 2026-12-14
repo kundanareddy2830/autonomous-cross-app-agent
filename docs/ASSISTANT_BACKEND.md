@@ -2,6 +2,8 @@
 
 Launch the product with a private workspace and an authorized Groq key. Without that key, the hosted endpoints cannot run. The existing offline catalog and recorded test modes remain available for development. Normal dynamic operation uses the configured model and enabled real adapters.
 
+For separate signed-in workspaces and optional dictation, follow the [local accounts guide](LOCAL_ACCOUNTS.md). Preserve the original single-operator launch for previously approved machine-only integrations and recovery ledgers.
+
 ```powershell
 .\start.ps1 -Dynamic -Workspace results/assistant-live -PlanLimit 4 -EnableManagedFiles
 ```

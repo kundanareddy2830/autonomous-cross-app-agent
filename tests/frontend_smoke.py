@@ -173,6 +173,7 @@ def check_ui(page, url, capture):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--channel", default="msedge", choices=("msedge", "chrome"))
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
@@ -186,7 +187,7 @@ def main():
         try:
             assert server.stdout.readline().strip() == f"Workspace Agent at {url}"
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(channel="msedge")
+                browser = playwright.chromium.launch(channel=args.channel)
                 desktop = browser.new_page(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
                 desktop.set_default_timeout(8000)
                 check_ui(desktop, url, args.screenshots)
@@ -205,7 +206,7 @@ def main():
         finally:
             server.terminate()
             server.wait(timeout=10)
-    print("Edge frontend smoke passed using the real loopback API and non-network fixtures.")
+    print(f"{args.channel} frontend smoke passed using the real loopback API and non-network fixtures.")
 
 
 if __name__ == "__main__":

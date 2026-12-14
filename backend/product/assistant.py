@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.llm.planning_model import PlannerPrompt, ProviderError, ProviderErrorCode
+from .accounts import AccountError
 from .connected_effects import REMOTE
 from .dynamic import PlanNode, Proposal, planner_catalog, validate_graph
 from .horizon_catalog import graph_metrics
@@ -28,6 +29,7 @@ class Assistant:
         self.model = runtime.model
         with runtime._db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, messages TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS conversation_titles (id TEXT PRIMARY KEY, title TEXT NOT NULL)")
 
     def tools(self):
         artifacts = self.runtime.artifacts
@@ -81,9 +83,29 @@ class Assistant:
 
     def history(self):
         with self.runtime._db() as db:
-            rows = db.execute("SELECT id, messages FROM conversations ORDER BY rowid DESC LIMIT 25").fetchall()
-        return [{"id": identity, "title": " ".join(json.loads(messages)[0]["text"].split())[:65]}
-                for identity, messages in rows]
+            rows = db.execute("""SELECT c.id,c.messages,t.title FROM conversations c LEFT JOIN conversation_titles t
+                              ON t.id=c.id ORDER BY c.rowid DESC LIMIT 25""").fetchall()
+        return [{"id": identity, "title": title or " ".join(json.loads(messages)[0]["text"].split())[:65]}
+                for identity, messages, title in rows]
+
+    def rename(self, identity, title):
+        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80 or not title.isprintable():
+            raise AccountError("Enter a title of 1–80 characters.")
+        title = title.strip()
+        with self.runtime._db() as db:
+            if not db.execute("SELECT 1 FROM conversations WHERE id=?", (identity,)).fetchone():
+                raise AccountError("Conversation not found.", 404)
+            db.execute("INSERT INTO conversation_titles VALUES(?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title",
+                       (identity, title))
+        return {"id": identity, "title": title}
+
+    def delete(self, identity):
+        with self.runtime._db() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            if not db.execute("DELETE FROM conversations WHERE id=?", (identity,)).rowcount:
+                raise AccountError("Conversation not found.", 404)
+            db.execute("DELETE FROM conversation_titles WHERE id=?", (identity,))
+        return {"id": identity, "deleted": True}
 
     def message(self, text, identity, authorize_content):
         if authorize_content is not True:

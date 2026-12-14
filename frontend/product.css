@@ -2558,3 +2558,28 @@ dialog::backdrop { background: rgba(8, 14, 12, 0.52); backdrop-filter: blur(7px)
     scroll-behavior: auto !important;
   }
 }
+.account-gate { min-height: 100dvh; display: grid; place-items: center; isolation: isolate; position: relative; padding: 26px 16px; }
+.account-card { position: relative; width: min(100%, 436px); padding: clamp(22px, 6vw, 38px); border: 1px solid var(--glass-border); border-radius: var(--radius-xl); background: var(--glass-dialog); box-shadow: var(--glass-bevel), var(--shadow-lg); backdrop-filter: blur(24px); }
+.account-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 24px; }
+.account-brand .brand-mark { animation: orbFloatHero 8s ease-in-out infinite; }
+.account-card h1 { font-size: clamp(24px, 6vw, 31px); letter-spacing: -.04em; line-height: 1.15; margin-bottom: 22px; }
+.account-card form { display: grid; gap: 10px; }
+.account-card label.field { display: grid; gap: 5px; font-size: .88rem; font-weight: 600; }
+.account-card input { width: 100%; box-sizing: border-box; min-width: 0; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg-subtle); color: var(--ink); padding: 9px; font: inherit; }
+.account-password { display: flex; align-items: center; gap: 6px; }
+.account-password button { flex-shrink: 0; font-size: .8rem; }
+#account-feedback { color: var(--ink-secondary); min-height: 1.35em; font-size: .86rem; }
+.account-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-top: 13px; }
+.profile-initials { flex-shrink: 0; display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: var(--accent-soft); color: var(--ink); font-size: .78rem; font-weight: 750; }
+#profile-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conversation-row { display: flex; align-items: center; min-width: 0; }
+.conversation-row .history-button { min-width: 0; flex: 1; }
+.conversation-more { flex: 0 0 29px; padding: 3px; margin-left: 1px; font-weight: 700; }
+.dictation-meter { display: flex; align-items: center; min-height: 38px; gap: 12px; }
+.dictation-clock { font-family: var(--font-mono); }
+.dictation-wave { display: flex; align-items: center; gap: 3px; }
+.dictation-wave i { width: 4px; height: 20px; border-radius: 4px; background: var(--g-red); animation: workspace-wave .8s ease alternate infinite; }
+.dictation-wave i:nth-child(2n) { animation-delay: .25s; background: var(--g-blue); }
+.dictation-wave i:nth-child(3) { animation-delay: .4s; }
+@keyframes workspace-wave { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .account-brand .brand-mark, .dictation-wave i { animation: none; } }

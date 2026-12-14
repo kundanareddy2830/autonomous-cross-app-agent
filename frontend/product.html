@@ -6,12 +6,31 @@
   <meta name="color-scheme" content="light dark">
   <title>Workspace Agent</title>
   <link rel="stylesheet" href="/product.css">
+  <script src="/account.js" defer></script>
+  <script src="/dictation.js" defer></script>
   <script src="/product.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#goal">Skip to message</a>
 
-  <div id="shell" class="shell">
+  <section id="account-gate" class="account-gate" aria-labelledby="account-title" hidden>
+    <div class="ambient-canvas" aria-hidden="true"><div class="ambient-orb ambient-orb-1"></div><div class="ambient-orb ambient-orb-2"></div><div class="ambient-orb ambient-orb-3"></div></div>
+    <article class="account-card">
+      <div class="account-brand"><span class="brand-mark" aria-hidden="true"><span class="brand-orb"></span><span>✦</span></span> Workspace Agent</div>
+      <h1 id="account-title">Sign in to your workspace</h1>
+      <form id="account-form" method="post">
+        <label id="account-name-label" class="field" hidden>Display name<input id="account-name" autocomplete="name" maxlength="64"></label>
+        <label class="field">Email<input id="account-email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label class="field" for="account-password">Password</label>
+        <div class="account-password"><input id="account-password" type="password" autocomplete="current-password" maxlength="128" required>
+          <button type="button" id="account-show-password" class="quiet" aria-pressed="false">Show password</button></div>
+        <p id="account-feedback" role="status" aria-live="polite"></p>
+        <button id="account-submit" type="submit" class="primary">Sign in</button>
+      </form>
+      <div class="account-footer"><button type="button" id="account-switch" class="quiet">Create an account</button><button type="button" id="account-theme" class="quiet">Switch theme</button></div>
+    </article>
+  </section>
+  <div id="shell" class="shell" hidden>
     <div class="ambient-canvas" aria-hidden="true">
       <div class="ambient-orb ambient-orb-1"></div>
       <div class="ambient-orb ambient-orb-2"></div>
@@ -75,6 +94,7 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" id="account-menu" class="sidebar-action" aria-label="Account menu" hidden><span id="profile-initials" class="profile-initials" aria-hidden="true"></span><span id="profile-name"></span></button>
         <button type="button" id="app-rail" class="sidebar-action">
           <span class="nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -358,6 +378,7 @@
                 </svg>
                 <span>Tools</span>
               </button>
+              <button type="button" id="dictation" class="quiet compact" aria-label="Dictate a message" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3m-3 0h6"/></svg><span>Dictate</span></button>
               <label class="mode-select" id="compose-mode-label">
                 <span class="sr-only">Message mode</span>
                 <select id="compose-mode">

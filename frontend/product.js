@@ -119,10 +119,13 @@ const validId = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(va
 const storageKey = "workspace-assistant-ui-v1";
 const themeKey = "workspace-assistant-theme-v1";
 const sidebarKey = "workspace-assistant-sidebar-v1";
+const sidebarStorageKey = () => accountSession.profile ? sidebarKey + ":" + accountSession.profile.workspace : sidebarKey;
 
-const storage = (() => {
-  try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
-})();
+const uiStorageKey = () => accountSession.profile ? storageKey + ":" + accountSession.profile.workspace : storageKey;
+function readUiStorage() {
+  try { return JSON.parse(localStorage.getItem(uiStorageKey())) || {}; } catch { return {}; }
+}
+let storage = readUiStorage();
 
 const state = {
   caps: {}, tools: [], files: [], selected: new Set(), chats: [], turns: [], extra: [],
@@ -206,7 +209,7 @@ const persist = () => {
   const links = new Map(prior.filter((item) => item && validId(item.id)).map(({id, run}) => [id, run]));
   for (const {id, run} of state.history) links.set(id, run);
   try {
-    localStorage.setItem(storageKey, JSON.stringify({
+    localStorage.setItem(uiStorageKey(), JSON.stringify({
       history: [...links].slice(-50).map(([id, run]) => ({id, run})),
       active: state.active,
       run: state.run?.id || null,
@@ -239,11 +242,14 @@ function applyTheme(choice, notify = false) {
   const theme = ["light", "dark", "system"].includes(choice) ? choice : "light";
   document.documentElement.dataset.theme = theme;
   document.documentElement.classList.toggle("system-dark", theme === "system" && Boolean(darkMedia?.matches));
-  try { localStorage.setItem(themeKey, theme); } catch {}
+  if (!accountSession.profile) { try { localStorage.setItem(themeKey, theme); } catch {} }
   document.querySelectorAll(".theme-option").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.themeChoice === theme));
   });
-  if (notify) toast("Theme: " + theme.replace(/^./, (c) => c.toUpperCase()));
+  if (notify) {
+    updateAccountTheme(theme);
+    toast("Theme: " + theme.replace(/^./, (c) => c.toUpperCase()));
+  }
 }
 
 function initTheme() {
@@ -271,12 +277,12 @@ function setDesktopCollapsed(collapsed) {
   el("collapse-sidebar").setAttribute("aria-expanded", String(!collapsed));
   el("expand-sidebar").hidden = !collapsed;
   el("expand-sidebar").setAttribute("aria-expanded", String(!collapsed));
-  try { localStorage.setItem(sidebarKey, collapsed ? "1" : "0"); } catch {}
+  try { localStorage.setItem(sidebarStorageKey(), collapsed ? "1" : "0"); } catch {}
 }
 
 function initSidebar() {
   try {
-    if (localStorage.getItem(sidebarKey) === "1") setDesktopCollapsed(true);
+    if (localStorage.getItem(sidebarStorageKey()) === "1") setDesktopCollapsed(true);
   } catch {}
   el("collapse-sidebar").addEventListener("click", () => setDesktopCollapsed(true));
   el("expand-sidebar").addEventListener("click", () => setDesktopCollapsed(false));
@@ -614,12 +620,15 @@ function lockUI(locked) {
 }
 
 async function api(path, body) {
-  const response = await fetch(path, body === undefined ? {cache: "no-store"} : {
+  const response = await fetch(path, body === undefined ? {cache: "no-store", headers: accountHeaders()} : {
     method: "POST",
-    headers: {"Content-Type": "application/json"},
+    headers: {"Content-Type": "application/json", "X-Workspace-Auth": "1", ...accountHeaders()},
     body: JSON.stringify(body),
   });
   const result = await response.json();
+  if (response.status === 401 && accountSession.profile && !["/api/login", "/api/register"].includes(path)) {
+    location.reload();
+  }
   if (!response.ok) throw new Error(result.error || "Request failed. Check the saved workspace state.");
   return result;
 }
@@ -762,7 +771,14 @@ function renderHistory() {
 
   const chats = state.history
     .filter((chat) => matches(chat.title || "Conversation"))
-    .map((chat) => item(chat.title || "Conversation", () => openChat(chat.id), state.active === chat.id));
+    .map((chat) => {
+      const row = node("div", "", "conversation-row");
+      const more = button("⋯", () => conversationOptions(chat), "quiet conversation-more");
+      more.setAttribute("aria-label", "Options for " + chat.title);
+      more.setAttribute("aria-haspopup", "dialog");
+      row.append(item(chat.title || "Conversation", () => openChat(chat.id), state.active === chat.id), more);
+      return row;
+    });
   const workflows = state.chats
     .filter((run) => matches(run.objective || "Saved workflow"))
     .map((run) => {
@@ -845,8 +861,8 @@ function newChat() {
 }
 
 function rememberConversation(data) {
-  const title = data.messages.find((item) => item.role === "user")?.text.replace(/\s+/g, " ").slice(0, 65) || "Conversation";
   const prior = state.history.find((entry) => entry.id === data.id);
+  const title = prior?.title || data.messages.find((item) => item.role === "user")?.text.replace(/\s+/g, " ").slice(0, 65) || "Conversation";
   const entry = {id: data.id, title, run: prior?.run || null};
   state.history = [entry, ...state.history.filter((item) => item.id !== data.id)].slice(0, 25);
   state.active = data.id;
@@ -2298,6 +2314,7 @@ mainArea.addEventListener("drop", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (el("shell").hidden) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     if (el("palette").open) closePalette();
@@ -2316,11 +2333,19 @@ document.addEventListener("keydown", (event) => {
 });
 
 (async function boot() {
+  wireAccounts();
+  el("dictation").addEventListener("click", openDictation);
   el("boot-skeleton").hidden = false;
   el("welcome").hidden = true;
   try {
+    if (!await establishSession()) return;
+    storage = readUiStorage();
+    if (accountSession.profile) {
+      try { setDesktopCollapsed(localStorage.getItem(sidebarStorageKey()) === "1"); } catch {}
+    }
     await perform("Opening workspace…", async () => {
       state.caps = await api("/api/capabilities");
+      el("dictation").hidden = !state.caps.voice;
       if (isDynamic()) {
         state.tools = (await api("/api/tools")).tools;
         await loadHistory();
@@ -2342,6 +2367,9 @@ document.addEventListener("keydown", (event) => {
       renderChat();
       persist();
     });
+  } catch (error) {
+    el("account-gate").hidden = false;
+    showAccountError(error.message);
   } finally {
     el("boot-skeleton").hidden = true;
   }

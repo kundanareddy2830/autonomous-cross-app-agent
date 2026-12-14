@@ -17,7 +17,11 @@ param(
     [string]$BrowserState,
     [switch]$EnableNotepad,
     [switch]$EnableManagedFiles,
-    [string]$DesktopApps
+    [string]$DesktopApps,
+    [switch]$Accounts,
+    [string]$AccountIntegrations,
+    [switch]$Voice,
+    [ValidateSet('whisper-large-v3-turbo','whisper-large-v3')][string]$VoiceModel = 'whisper-large-v3-turbo'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,11 +41,11 @@ try {
     $serverArgs = @('-m', 'backend.product.server', '--port', $Port)
     $useHosted = $Dynamic -or $InputFile
     if (!$useHosted) {
-        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $EnableGmailSend -or $SynthesisLimit -or $EnableWeb -or $BrowserOrigin -or $BrowserState -or $EnableNotepad -or $EnableManagedFiles -or $DesktopApps) { throw 'These options require -Dynamic.' }
+        if ($GoogleDirectory -or $EnableGoogleWrites -or $EnableGmail -or $EnableGmailSend -or $SynthesisLimit -or $EnableWeb -or $BrowserOrigin -or $BrowserState -or $EnableNotepad -or $EnableManagedFiles -or $DesktopApps -or $Accounts -or $AccountIntegrations -or $Voice) { throw 'These options require -Dynamic.' }
         if (!$Workspace) { $Workspace = 'results/workspace-agent-offline' }
         $serverArgs += @('--long-horizon')
     } else {
-        if (!$Workspace) { $Workspace = 'results/workspace-agent-dynamic' }
+        if (!$Workspace) { $Workspace = if ($Accounts) { 'results/workspace-accounts' } else { 'results/workspace-agent-dynamic' } }
         if ($Dynamic) { $serverArgs += '--dynamic' }
         foreach ($name in $InputFile) { $serverArgs += @('--local-input', $name) }
         $serverArgs += @('--allow-hosted-planner', '--hosted-request-limit', $PlanLimit)
@@ -67,6 +71,9 @@ try {
         if ($EnableNotepad) { $serverArgs += '--enable-notepad' }
         if ($EnableManagedFiles) { $serverArgs += '--enable-managed-files' }
         if ($DesktopApps) { $serverArgs += @('--desktop-apps', $DesktopApps) }
+        if ($Accounts) { $serverArgs += '--accounts' }
+        if ($AccountIntegrations) { $serverArgs += @('--account-integrations', (Resolve-Path -LiteralPath $AccountIntegrations).Path) }
+        if ($Voice) { $serverArgs += @('--voice', '--voice-model', $VoiceModel) }
     }
     $serverArgs += @('--data', $Workspace)
     if ($useHosted) {

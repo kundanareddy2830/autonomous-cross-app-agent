@@ -12,7 +12,7 @@ To connect Google, add `-GoogleDirectory` with the directory containing the appr
 
 ## Frontend contract
 
-The server is single-user and listens only on loopback. Use the same origin for API calls. POST requests use JSON, including the `Origin` header supplied by the browser.
+The server listens only on loopback. Use the same origin for API calls. POST requests use JSON and the exact browser `Origin`. In account mode, registration and login require `X-Workspace-Auth: 1`; subsequent POST requests require the cookie and `X-Workspace-CSRF` from the session response. Account identity is selected by the server. See [Local accounts](LOCAL_ACCOUNTS.md) for consent and isolation details.
 
 | Method and path | Request and result |
 |---|---|
@@ -37,6 +37,14 @@ The server is single-user and listens only on loopback. Use the same origin for 
 | POST `/api/conversation` | `{message, id?, authorize_content}` asks the configured model to answer or return a tool objective. A tool objective does not dispatch any tool. An affirmative flag authorizes the message and the recent context |
 | GET `/api/conversations` | The latest 25 conversation IDs and short titles from the current workspace |
 | GET `/api/conversation/{id}` | Durable local conversation messages |
+| POST `/api/conversation/rename` | `{id, title}` updates the authenticated workspace’s display title |
+| POST `/api/conversation/delete` | `{id, confirmed:true}` deletes conversation messages and title while preserving run evidence and files |
+| GET `/api/session` | Account-mode flag and, if signed in, current profile and CSRF token |
+| POST `/api/register` or `/api/login` | `{email,password,name?}` starts a new session. Name is required for registration |
+| POST `/api/logout` | Revokes the current session |
+| POST `/api/profile` | `{name,theme}` updates the current account’s profile |
+| POST `/api/password` | `{current,password}` reauthenticates, changes password and rotates sessions |
+| POST `/api/voice` | `{audio,format:"audio/wav",model,authorize_audio:true}` transcribes approved base64 PCM audio without saving it |
 | POST `/api/replan` | `{id, goal, authorize_content}` sends task metadata to the model and revises unfinished work. Previous dispatched tasks remain fixed. The response supplies a new approval digest |
 | POST `/api/operator/preview` | `{tool, recipe, goal?}` stages one explicitly enabled action without a hosted call |
 | POST `/api/operator/context` | `{id, task, goal}` returns the exact verified observation and its digest for disclosure review |
@@ -54,4 +62,4 @@ Typical task statuses are `needs-approval`, `verified`, `blocked`, `source-unver
 
 Upload a regional brief and a JSON file containing a recipient and subject. Attach the desired Finance spreadsheet range. Ask the agent to compare regional revenue with the brief, draft an evidence-cited Word report, and prepare an unsent Gmail draft containing its analysis. First authorize planning, then separately approve the input disclosure for synthesis and the exact draft payload. The offline integration test covers this sequence and a lost draft response. A new live acceptance run requires an authorized provider session and exact payload approval.
 
-Current gaps include arbitrary-range or overwrite Sheets operations, general Gmail MIME composition, multi-user operation, and live acceptance of the new Google operations. Both Sheets writers use an empty reserved row and a witness. Drive uploads, user-timed Calendar events and Gmail sends or drafts use acknowledged provider identity plus read-back. If acknowledgment is lost, they remain uncertain. See the [assistant guide](ASSISTANT_BACKEND.md) for product-only capabilities and acceptance boundaries.
+Current gaps include arbitrary-range or overwrite Sheets operations, general Gmail MIME composition, and live acceptance of the new Google operations. Signed-in accounts are local application profiles. Both Sheets writers use an empty reserved row and a witness. Drive uploads, user-timed Calendar events and Gmail sends or drafts use acknowledged provider identity plus read-back. If acknowledgment is lost, they remain uncertain. See the [assistant guide](ASSISTANT_BACKEND.md) for product-only capabilities and acceptance boundaries.
