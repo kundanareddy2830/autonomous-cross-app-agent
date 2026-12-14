@@ -1,5 +1,9 @@
 # Progress
 
+## December 14, 2026 — Final live acceptance preparation
+
+Verified the exact PR #28 application checkpoint and previous CI. Confirmed the private Google configuration and synthetic PDF fixture are available. Published the [live acceptance matrix and setup sequence](FINAL_LIVE_ACCEPTANCE.md) with separate approval boundaries. The outstanding live checks require local provider configuration, selected synthetic resources and a controlled HTTPS site. Previous live and frozen research evidence remains in place.
+
 ## December 14, 2026 — Local accounts and dictation
 
 Preserved the Antigravity redesign at `435d85f`. Added loopback-only account sessions, individually scoped workspaces and connected-app grants, profile preferences and password changes, persistent conversation titles, explicit chat deletion that preserves run journals, and opt-in Groq dictation. The signed-in browser sees only its own account’s files and execution state. Physical desktop control remains in the approved single-operator mode. See [Local accounts](LOCAL_ACCOUNTS.md) for startup, non-destructive migration and the separate live acceptance gate.
