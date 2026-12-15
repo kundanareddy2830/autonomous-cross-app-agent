@@ -51,3 +51,21 @@ def test_configured_groq_sdk_offline(monkeypatch, status, category):
     with pytest.raises(ProviderError):
         planner.generate(prompt, timeout=7)
     assert calls == [ENDPOINT]
+
+
+def test_long_workflow_transport_keeps_bounded_reasoning_and_reports_truncation(monkeypatch):
+    def handle(transport, request):
+        payload = json.loads(request.content)
+        assert payload["max_completion_tokens"] == 8192 and payload["reasoning_effort"] == "low"
+        return httpx.Response(200, json={"choices": [{"finish_reason": "length", "message": {"content": "partial"}}],
+                                         "usage": {"total_tokens": 8192}})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    for name, value in {"ENDPOINT": ENDPOINT, "MODEL": "openai/gpt-oss-20b", "API_KEY": "offline-test"}.items():
+        monkeypatch.setenv("PPAE_LLM_" + name, value)
+    model = hosted_planner(True, 1)
+    with pytest.raises(ProviderError, match="provider_output_limit") as failure:
+        model.generate_workflow(PlannerPrompt("JSON", "synthetic", 1), timeout=7)
+    assert failure.value.usage.total_tokens == 8192
+    with pytest.raises(ProviderError, match="provider_unavailable"):
+        model.generate_workflow(PlannerPrompt("JSON", "synthetic", 2), timeout=7)

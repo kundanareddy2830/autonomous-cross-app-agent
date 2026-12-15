@@ -36,6 +36,19 @@ def status(record):
     return {step["id"]: step["status"] for step in record["steps"]}
 
 
+def test_twenty_task_dynamic_chain_finishes_within_the_durable_budget(tmp_path):
+    nodes = [node(f"t-{i}", "write-txt", "input:doc.json.fact" if i == 0 else f"task:t-{i-1}.result")
+             for i in range(20)]
+    runtime, _ = setup(tmp_path, nodes)
+    run = runtime.preview("Produce a twenty-step chain")
+    for _ in nodes:
+        runtime.approve_digest(run["id"], runtime.public_details(run)["approval_digest"])
+        run = runtime.advance(run["id"])
+    assert set(status(run).values()) == {"verified"}
+    assert len(run["steps"]) == 20 and run["remaining"] > 0
+    assert sum(e["event"] == "charged" and e.get("role") == "mutation" for e in run["events"]) == 20
+
+
 def test_malformed_planning_reply_can_be_corrected_to_a_conversational_answer(tmp_path):
     (tmp_path / "inputs").mkdir()
     model = MockPlannerModel(('{"text":"wrong response shape"}', '{"kind":"answer","text":"The Moon reflects sunlight."}'))

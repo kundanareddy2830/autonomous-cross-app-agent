@@ -1120,7 +1120,9 @@ function renderApproval(run) {
   if (!run) { el("approval").hidden = true; return false; }
   const {actions, required} = pendingActions(run);
   el("approval").hidden = !actions.length;
-  el("approval-actions").replaceChildren(...actions);
+  const scope = run.unsupported?.length ? node("p", "This approval covers only the actions below. Still unresolved: " +
+    run.unsupported.join(" · "), "inline-alert-body") : null;
+  el("approval-actions").replaceChildren(...(scope ? [scope] : []), ...actions);
   el("permissions").hidden = !required.size;
   el("permissions").replaceChildren(node("legend", "Confirm permissions"));
   for (const [key, label] of permissions) {
@@ -1359,6 +1361,7 @@ function stepExplanation(step) {
 function getStageInfo(run, pending, allDone, uncertain) {
   if (!run.steps?.length) return {status: "No actions available", pillClass: "is-warning", icon: "alert", stage: "Nothing was run"};
   if (run.paused) return {status: "Paused", pillClass: "is-paused", icon: "pause", stage: "Paused — ready to resume"};
+  if (allDone && run.unsupported?.length) return {status: "Partially complete", pillClass: "is-warning", icon: "alert", stage: "Planned actions verified; other work remains unresolved"};
   if (allDone) return {status: "Complete", pillClass: "is-complete", icon: "check", stage: "Task completed"};
   if (uncertain) return {status: "Needs attention", pillClass: "is-warning", icon: "alert", stage: "Action requires attention"};
   if (pending) return {status: "Needs approval", pillClass: "is-warning", icon: "shield", stage: "Waiting for your approval"};

@@ -45,10 +45,17 @@ class LimitedPlanner:
         return self._delegate.disclosure_destination
 
     def generate(self, prompt: PlannerPrompt, *, timeout: float) -> ModelReply:
+        return self._request(self._delegate.generate, prompt, timeout)
+
+    def generate_workflow(self, prompt: PlannerPrompt, *, timeout: float) -> ModelReply:
+        generate = getattr(self._delegate, "generate_workflow", self._delegate.generate)
+        return self._request(generate, prompt, timeout)
+
+    def _request(self, generate, prompt: PlannerPrompt, timeout: float) -> ModelReply:
         if not self._remaining:
             raise ProviderError(ProviderErrorCode.UNAVAILABLE)
         self._remaining -= 1
-        return self._delegate.generate(prompt, timeout=timeout)
+        return generate(prompt, timeout=timeout)
 
 
 def hosted_planner(opt_in: bool, request_limit: int | None) -> PlannerModel | None:

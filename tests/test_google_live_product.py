@@ -252,6 +252,8 @@ def test_selected_google_data_and_consented_synthesis_create_verified_draft(tmp_
         {"id": "draft", "tool": "create-gmail-draft", "title": "Draft", "inputs":
          ["input:draft.json.recipient", "input:draft.json.subject", "task:analysis.result"]},
     ]
+    if lost_ack:
+        proposed[-1].update(inputs=["task:analysis.result"], arguments={"recipient": "test@example.com", "subject": "Review"})
     planner = MockPlannerModel((json.dumps({"tasks": proposed, "unsupported": []}),))
     run = DynamicRuntime(tmp_path, artifacts, planner)
     record = run.preview("Analyze both regions and prepare a draft", selected=["brief.txt", "draft.json"])
@@ -271,6 +273,8 @@ def test_selected_google_data_and_consented_synthesis_create_verified_draft(tmp_
     assert len(analysis.calls) == 1 and "North,41" in analysis.calls[0]["sources"]["source 2"]
     details = run.public_details(record)
     assert len(details["external_actions"]) == 1 and not drafts
+    action, = details["external_actions"].values()
+    assert action["payload"]["to"] == "test@example.com" and action["payload"]["subject"] == "Review"
     run.approve_digest(run_id, details["approval_digest"], authorize_google=True)
     record = run.advance(run_id)
     assert states(record) == ["verified", "verified", "uncertain" if lost_ack else "verified"]

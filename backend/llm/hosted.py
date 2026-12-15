@@ -24,12 +24,14 @@ class HostedErrorCode(StrEnum):
     LIMIT = "provider_quota_or_rate_limit"
     BAD_REQUEST = "provider_invalid_request"
     CONNECTIVITY = "provider_connectivity"
+    OUTPUT_LIMIT = "provider_output_limit"
 
 
 class HostedError(ProviderError):
-    def __init__(self, code: ProviderErrorCode | HostedErrorCode, *, upstream_status: int | None = None):
+    def __init__(self, code: ProviderErrorCode | HostedErrorCode, *, upstream_status: int | None = None,
+                 usage: TokenUsage | None = None):
         self.code = code
-        self.usage = None
+        self.usage = usage
         self.upstream_status = upstream_status
         RuntimeError.__init__(self, code.value)
 
@@ -130,15 +132,26 @@ class HostedPlannerModel:
         return cls(endpoint=endpoint, model=model, api_key=key)
 
     def generate(self, prompt: PlannerPrompt, *, timeout: float) -> ModelReply:
-        body = json.dumps({
+        return self._generate(prompt, timeout=timeout, max_tokens=4096)
+
+    def generate_workflow(self, prompt: PlannerPrompt, *, timeout: float) -> ModelReply:
+        return self._generate(prompt, timeout=timeout, max_tokens=8192)
+
+    def _generate(self, prompt: PlannerPrompt, *, timeout: float, max_tokens: int) -> ModelReply:
+        payload = {
             "model": self._model,
             "messages": [
                 {"role": "system", "content": prompt.system},
                 {"role": "user", "content": prompt.user},
             ],
             "response_format": {"type": "json_object"},
-            "max_completion_tokens": 4096,
-        }).encode("utf-8")
+            "max_completion_tokens": max_tokens,
+        }
+        if max_tokens > 4096 and urlsplit(self._endpoint).hostname == "api.groq.com" and self._model in {
+            "openai/gpt-oss-20b", "openai/gpt-oss-120b"
+        }:
+            payload["reasoning_effort"] = "low"
+        body = json.dumps(payload).encode("utf-8")
         request = Request(self._endpoint, data=body, headers={
             "Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",
         }, method="POST")
@@ -163,6 +176,8 @@ class HostedPlannerModel:
             decoded = json.loads(response)
             usage = _parse_usage(decoded.get("usage"))
             choice, = decoded["choices"]
+            if choice.get("finish_reason") == "length":
+                raise HostedError(HostedErrorCode.OUTPUT_LIMIT, usage=usage)
             message = choice["message"]
             content = message["content"]
             if (

@@ -1,5 +1,9 @@
 # Progress
 
+## Final delivery acceptance
+
+Live chat and follow-up passed in the review frontend, and a model-authored Word document was previewed and downloaded with its requested filename, heading, and physical bytes verified. A separate live folder workflow created both the directory and document but omitted the document heading in the recipe. The planner now binds an explicit heading from the request when there is one document, preserving the historical deliverable. The longer live handoff plan stopped at Groq's generic invalid-response boundary before execution. Workflow requests now have a separate bounded completion limit and one correction for invalid or truncated output. A 20-task chain was verified within the existing durable call budget in regression tests. Gmail and Calendar can bind typed text from the objective while retaining exact stage approvals. A partially supported run now displays the unresolved scope before approval and after execution.
+
 ## Review frontend fixes
 
 Confirmed that the existing managed `PPAE_Review` directory and its Word document are physically present. The older `AI_Review_Demo.docx` retained its original heading and bytes. New authoring plans accept original prose and an exact local filename, preserve the document heading, and show drafted content before approval. The separate source-synthesis tool retains disclosure approval. Plan mode accepts conversational answers and targeted clarification and allows one correction after invalid plan output.

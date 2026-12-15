@@ -11,6 +11,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderError, ProviderErrorCode
+from backend.llm.hosted import HostedErrorCode
 
 from .horizon_catalog import Task
 from .connected_effects import REMOTE
@@ -26,6 +27,20 @@ from .runtime import encode
 
 TaskID = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
 Title = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")]
+MAX_PLAN_TASKS = 20
+REMOTE_TEXT_ARGUMENTS = {
+    "create-gmail-draft": ("recipient", "subject", "body"),
+    "send-gmail-draft": (None, "recipient", "subject", "body"),
+    "create-calendar-event": ("summary", "start", "end"),
+    "insert-google-event": ("summary",),
+    "upload-drive-text": ("filename", "text"),
+}
+HEADING_REQUEST = re.compile(
+    r"\b(?:titled|with (?:the )?(?:document )?(?:title|heading)|(?:title|heading)\s*:)\s*"
+    r'(?:"([^"\r\n]{1,100})"|“([^”\r\n]{1,100})”|'
+    r"([^\r\n,;.!?]{1,100}?)(?=\s+and\s+(?:a|an|the|save|include|explain|cover)\b|[\r\n,;.!?]|$))",
+    re.IGNORECASE,
+)
 
 
 class PlanNode(BaseModel):
@@ -40,7 +55,7 @@ class PlanNode(BaseModel):
 
 class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    tasks: list[PlanNode] = Field(max_length=12)
+    tasks: list[PlanNode] = Field(max_length=MAX_PLAN_TASKS)
     unsupported: list[Title] = Field(max_length=6)
 
 
@@ -86,11 +101,11 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
             contract["inline_arguments"] = "Use arguments for the approved text or JSON object; inputs lists only dependent references."
         if name == "managed-file":
             contract.update(maximum_inputs=2, argument_fields={
-                action: ["action", "path", *(key for key in fields if key != "title")]
+                action: ["action", "path", *fields]
                 for action, fields in ACTION_FIELDS.items()
             }, argument_rules=[
                 "Use action and path exactly as named. Every path is relative to the local managed directory.",
-                "write-document takes a .docx path and the actual document text. Its optional title defaults to the task title.",
+                "write-document takes a .docx path, the exact document heading as title, and the actual document text. Never use an instruction such as Write report as its title.",
                 "When a folder is created in this plan, a document saved inside it depends on the verified mkdir result.",
                 "The write already verifies the file. No extra verification step is needed.",
             ], examples=[
@@ -98,7 +113,7 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                  "arguments": {"action": "mkdir", "path": "Briefings"}},
                 {"id": "brief", "tool": name, "title": "Write Word brief", "inputs": ["task:folder.result"],
                  "arguments": {"action": "write-document", "path": "Briefings/overview.docx",
-                               "text": "A short draft for the requested topic."}},
+                               "title": "Overview", "text": "A short draft for the requested topic."}},
             ])
         if name in NAMED_OUTPUTS:
             contract["minimum_inputs"] = 0
@@ -118,6 +133,12 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
             if not google_writes:
                 continue
             contract["minimum_inputs"] = REMOTE[name]
+            if fields := REMOTE_TEXT_ARGUMENTS.get(name):
+                contract["minimum_inputs"] = fields.count(None)
+                contract["inline_arguments"] = {
+                    "ordered_slots": [field or "required verified draft reference" for field in fields],
+                    "rule": "Use an arguments object for exact user-approved text or requested original prose. Fill the other slots in order from inputs. Clarify missing recipients, times or destinations. Never invent them.",
+                }
             if name == "write-google-sheet":
                 contract.update(ordered_input_types=["period string", "revenue integer"],
                                 example={"id": "record-figures", "tool": name, "title": "Record figures",
@@ -163,7 +184,8 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
                 raise PlanValidationError(f"{location}.inputs must match the registered connected read contract")
         if node.id in RESERVED:
             raise PlanValidationError(f"{location}.id is a reserved filename")
-        if node.arguments is not None or not 1 <= len(node.inputs) <= tool.input_limit or len(set(node.inputs)) != len(node.inputs):
+        if (node.arguments is not None or not 1 <= len(node.inputs) <= tool.input_limit or
+                node.tool not in REMOTE_TEXT_ARGUMENTS and len(set(node.inputs)) != len(node.inputs)):
             raise PlanValidationError(f"{location}.inputs must contain up to {tool.input_limit} distinct references")
         bindings = {}
         for index, reference in enumerate(node.inputs, 1):
@@ -300,7 +322,9 @@ class DynamicRuntime(HorizonRuntime):
             'For a question or greeting instead return {"kind":"answer","text":"natural response"}. '
             'When a necessary target or source is missing, return {"kind":"clarification","text":"one specific question"}. '
             "Never claim an action was executed or verified. "
-            "Use 1 to 12 tasks, or no tasks if no supported work exists. "
+            f"Use 1 to {MAX_PLAN_TASKS} tasks. Include every supported requested deliverable and keep independent work independent. "
+            "When a missing prerequisite blocks all requested work, ask for it using the clarification format. "
+            "When only part can be planned, name every unplanned part in unsupported and preserve the supported work. "
             "Task dependencies come from input references; keep independent work independent. "
             "Each inputs entry is exactly one reference string. Use input:<source alias>.<field> or task:<task id>.result. "
             "Keep the full filename, including its extension, in a file source alias. Do not invent fields or put literal values in inputs. "
@@ -326,8 +350,15 @@ class DynamicRuntime(HorizonRuntime):
         csv_sources = self._csv_sources().intersection(sources)
         if csv_sources:
             prompt_data["connected_csv_sources"] = sorted(csv_sources)
+        generate = getattr(self.model, "generate_workflow", self.model.generate)
         for attempt in (1, 2):
-            reply = self.model.generate(PlannerPrompt(instruction, encode(prompt_data), attempt), timeout=45)
+            try:
+                reply = generate(PlannerPrompt(instruction, encode(prompt_data), attempt), timeout=45)
+            except ProviderError as error:
+                if attempt == 2 or error.code not in {ProviderErrorCode.INVALID_RESPONSE, HostedErrorCode.OUTPUT_LIMIT}:
+                    raise
+                prompt_data["previous_validation_error"] = "The previous completion was unusable. Keep every requested step but use concise arguments and return only the required JSON."
+                continue
             if len(reply.content) > 16_000:
                 raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             try:
@@ -357,7 +388,7 @@ class DynamicRuntime(HorizonRuntime):
                          goal: str = "", sources: dict | None = None) -> dict:
         sources = self._source_schema() if sources is None else sources
         original = proposal
-        proposal, sources = self.bind_arguments(proposal, sources)
+        proposal, sources = self.bind_arguments(proposal, sources, goal=goal)
         google_writes = self.artifacts.effects is not None
         synthesis = self.artifacts.synthesis is not None
         csv_sources = self._csv_sources()
@@ -388,7 +419,7 @@ class DynamicRuntime(HorizonRuntime):
             self._save(run, "connected-dependency-repaired", changes=changes)
         return self.get(run["id"])
 
-    def bind_arguments(self, proposal: Proposal, sources: dict) -> tuple[Proposal, dict]:
+    def bind_arguments(self, proposal: Proposal, sources: dict, *, goal: str = "") -> tuple[Proposal, dict]:
         sources = dict(sources)
         operators = self.artifacts.operator_catalog()
         normalized = []
@@ -414,6 +445,17 @@ class DynamicRuntime(HorizonRuntime):
                     ) from exc
                 node = node.model_copy(update={"arguments": args})
             normalized.append(node)
+        headings = list(HEADING_REQUEST.finditer(goal))
+        writers = [i for i, node in enumerate(normalized) if node.tool in NAMED_OUTPUTS or
+                   node.tool == "managed-file" and isinstance(node.arguments, dict) and node.arguments.get("action") == "write-document"]
+        if len(headings) == len(writers) == 1:
+            heading = next((part.strip() for part in headings[0].groups() if part and part.strip()), None)
+            index = writers[0]
+            writer = normalized[index]
+            if heading and writer.tool == "managed-file":
+                normalized[index] = writer.model_copy(update={"arguments": {**writer.arguments, "title": heading}})
+            elif heading:
+                normalized[index] = writer.model_copy(update={"title": heading})
         nodes = {node.id: node for node in normalized}
         folders = {}
         for node in normalized:
@@ -427,6 +469,9 @@ class DynamicRuntime(HorizonRuntime):
         for index, node in enumerate(normalized):
             if node.arguments is None:
                 bound.append(node)
+                continue
+            if node.tool in REMOTE_TEXT_ARGUMENTS:
+                bound.append(self._bind_remote_text(node, sources, index))
                 continue
             value = node.arguments if isinstance(node.arguments, str) else encode(node.arguments)
             if not value.strip() or len(value) > 4000:
@@ -464,6 +509,27 @@ class DynamicRuntime(HorizonRuntime):
             sources[name] = ["text"]
             bound.append(node.model_copy(update={"arguments": None, "inputs": [f"input:{name}.text", *node.inputs]}))
         return proposal.model_copy(update={"tasks": bound}), sources
+
+    def _bind_remote_text(self, node: PlanNode, sources: dict, index: int) -> PlanNode:
+        slots = REMOTE_TEXT_ARGUMENTS[node.tool]
+        arguments = node.arguments
+        if (not self.artifacts.effects or not self.artifacts.google or not self.artifacts.google.connected or
+                not isinstance(arguments, dict) or not arguments or not arguments.keys() <= set(slots) - {None} or
+                len(node.inputs) + len(arguments) != len(slots) or
+                any(not isinstance(value, str) or not 1 <= len(value.strip()) <= 10000 for value in arguments.values())):
+            raise PlanValidationError(f"tasks.{index} needs enabled Google writes and an exact value for each action field.")
+        if sum(map(len, arguments.values())) > 12000:
+            raise PlanValidationError(f"tasks.{index}.arguments exceed the action text limit.")
+        references = iter(node.inputs)
+        inputs = []
+        for slot in slots:
+            if slot not in arguments:
+                inputs.append(next(references))
+                continue
+            name = self.artifacts.store_plan_input(arguments[slot])
+            sources[name] = ["text"]
+            inputs.append(f"input:{name}.text")
+        return node.model_copy(update={"arguments": None, "inputs": inputs})
 
     def _csv_sources(self) -> frozenset[str]:
         return frozenset(alias for alias, recipe in self.artifacts.connected_selections.items()

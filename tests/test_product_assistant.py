@@ -104,7 +104,7 @@ def test_groq_managed_document_uses_task_title_when_recipe_omits_it(tmp_path):
     ]})
     assistant, runtime = create(tmp_path, Model(), managed=True)
     managed = next(tool for tool in assistant.tools() if tool["name"] == "managed-file")
-    assert managed["argument_fields"]["write-document"] == ["action", "path", "text"]
+    assert managed["argument_fields"]["write-document"] == ["action", "path", "title", "text"]
     run = approve(runtime, runtime.preview_proposal(proposal, model="test-provider"), authorize_operator=True)
     action, = runtime.public_details(run)["operator_actions"].values()
     assert action["input"] == {**proposal.tasks[1].arguments, "title": "Create AI doc"}
@@ -114,6 +114,18 @@ def test_groq_managed_document_uses_task_title_when_recipe_omits_it(tmp_path):
     with pytest.raises(ValueError, match=r"tasks\.1\.inputs"):
         runtime.preview_proposal(proposal.model_copy(update={"tasks": [proposal.tasks[0], wrong_path]}),
                                  model="test-provider")
+
+
+def test_managed_document_preserves_explicit_heading_from_the_objective(tmp_path):
+    proposal = Proposal.model_validate({"unsupported": [], "tasks": [
+        {"id": "document", "tool": "managed-file", "title": "Write Word document Notes.docx", "inputs": [],
+         "arguments": {"action": "write-document", "path": "Notes.docx", "text": "Use the library for source research."}},
+    ]})
+    _, runtime = create(tmp_path, Model(), managed=True)
+    run = runtime.preview_proposal(proposal, model="test-provider", goal=
+        "Create a Word document named Notes.docx with the heading Library Research and a short explanation.")
+    action, = runtime.public_details(run)["operator_actions"].values()
+    assert action["input"]["title"] == "Library Research"
 
 
 def test_replan_keeps_dispatched_evidence_and_clears_former_unfinished_approval(tmp_path):
