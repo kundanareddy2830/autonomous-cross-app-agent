@@ -93,6 +93,7 @@ class LocalArtifacts:
             db.execute("CREATE TABLE IF NOT EXISTS receipts "
                        "(target TEXT PRIMARY KEY, operation TEXT UNIQUE, payload TEXT, digest TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS uploaded_inputs (name TEXT PRIMARY KEY)")
+            db.execute("CREATE TABLE IF NOT EXISTS plan_inputs (name TEXT PRIMARY KEY, text TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS browser_submissions (effect TEXT PRIMARY KEY, operation TEXT UNIQUE)")
             self.allowed |= frozenset(name for name, in db.execute("SELECT name FROM uploaded_inputs"))
             db.execute("CREATE TABLE IF NOT EXISTS connected_inputs (alias TEXT PRIMARY KEY, binding TEXT, recipe TEXT)")
@@ -211,6 +212,12 @@ class LocalArtifacts:
         return {"alias": alias, "kind": selection["kind"]}
 
     def source(self, name: str) -> Observation | None:
+        if re.fullmatch(r"plan-[a-f0-9]{64}", name):
+            with closing(sqlite3.connect(self.database)) as db:
+                row = db.execute("SELECT text FROM plan_inputs WHERE name=?", (name,)).fetchone()
+            if row and "plan-" + sha256(row[0].encode()).hexdigest() == name:
+                return Observation("drive:" + name, int(name[5:21], 16), {"text": row[0]})
+            return None
         if name in self.connected_selections:
             try:
                 recipe = self.connected_selections[name]
@@ -293,7 +300,20 @@ class LocalArtifacts:
                                  (target, operation)).fetchone()
         if receipt != (sha256(raw).hexdigest(),):
             raise ValueError("File no longer matches its verified receipt")
+        if target.startswith("managed-file:") and self.managed and (record := json.loads(raw)).get("action") == "write-document":
+            with closing(sqlite3.connect(self.database)) as db:
+                payload, = db.execute("SELECT payload FROM receipts WHERE target=?", (target,)).fetchone()
+            document = self.managed.document_bytes(json.loads(payload)["input_1"])
+            if sha256(document).hexdigest() != record["sha256"]:
+                raise ValueError("Document no longer matches its verified receipt")
+            return Path(record["path"]).name, document
         return path.name, raw
+
+    def store_plan_input(self, value: str) -> str:
+        name = "plan-" + sha256(value.encode()).hexdigest()
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT OR IGNORE INTO plan_inputs VALUES (?, ?)", (name, value))
+        return name
 
     def read(self, target: str) -> Observation | None:
         if target.startswith("drive:"):

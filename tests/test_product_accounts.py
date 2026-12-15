@@ -106,6 +106,12 @@ def test_http_isolates_accounts_credentials_approvals_and_artifacts(tmp_path, mo
     voice = Transcriber("fixture-token", transport=httpx.MockTransport(
         lambda _: httpx.Response(200, json={"text": "Synthetic account audio"})))
 
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    for name, _ in server.STATIC.values():
+        (frontend / name).write_text(f"Startup bundle for {name}", encoding="utf-8")
+    monkeypatch.setattr(server, "FRONTEND", frontend)
+
     bound = server.HTTPServer(("127.0.0.1", 0), server.BaseHTTPRequestHandler)
     port = bound.server_port
     origin = f"http://127.0.0.1:{port}"
@@ -147,6 +153,9 @@ def test_http_isolates_accounts_credentials_approvals_and_artifacts(tmp_path, mo
 
     try:
         assert call("/api/session")["profile"] is None
+        (frontend / "product.js").write_text("Updated checkout", encoding="utf-8")
+        with urlopen(origin + "/product.js", timeout=10) as asset:
+            assert asset.read() == b"Startup bundle for product.js"
         blocked("/api/runs", status=401)
         blocked("/api/login", {"email": alice.email, "password": PASSWORD}, request_origin="https://example.test", status=403)
         active = call("/api/login", {"email": alice.email, "password": PASSWORD})
@@ -154,7 +163,9 @@ def test_http_isolates_accounts_credentials_approvals_and_artifacts(tmp_path, mo
         assert not call("/api/capabilities", auth=other)["connected_sources"]
         assert "browser-workflow" not in call("/api/capabilities", auth=other)["operator_tools"]
         assert "browser-workflow" in call("/api/capabilities", auth=active)["operator_tools"]
-        assert call("/api/capabilities", auth=active)["connected_sources"]
+        caps = call("/api/capabilities", auth=active)
+        assert caps["connected_sources"] and caps["gmail_enabled"] and caps["voice"]["available"]
+        assert not caps["google_writes_enabled"] and not caps["gmail_send_enabled"]
         blocked("/api/google/connect", {}, auth=other, status=404)
         blocked("/api/operator/preview", {"tool": "browser-workflow", "recipe": {"steps": [
             {"action": "navigate", "url": "https://example.com/"}, {"action": "inspect"}]}}, auth=other, status=403)

@@ -1,5 +1,19 @@
 # Progress
 
+## December 15, 2026 — Single-operator integration consolidation
+
+The live managed Word workflow remains intact. Its file hash still matches the original acceptance, and the earlier Google effects, Gmail draft and Windows receipts were reused. An older app process was serving live checkout assets against its older API and could not open the conversation UI. The backend now loads one frontend bundle at startup, and Windows launch checks for an occupied port before prompting for a key. The Apps panel reports enabled writes, Gmail sending and dictation separately from Google connection status. An existing process-scoped Groq key can be reused without a repeated prompt.
+
+## December 15, 2026 — Managed workspace planning and capability visibility
+
+The hosted planner now accepts bounded arguments for existing operator tools under their normal validation and approval checks. Conversation routing retains the original request. The local managed-file adapter reuses the Word writer and can stage a new document after independently verifying its parent folder. The download checks the saved document against its receipt. The Connected Apps panel lists local, browser, desktop and web availability even when Google is connected.
+
+The authorized Chrome and Groq run reproduced the reported HTTP 400. The model set the Word step's task title and omitted the duplicate `arguments.title`, while preserving the intended managed path and dependency. The planner now publishes the action-specific field contracts from the same definitions as validation and uses the existing task title only when the recipe omits it. It reports the failing argument or dependency location and retains exact approval and read-back. The originally rejected response replayed unchanged offline.
+
+A fresh hosted conversation and plan completed the exact request through the frontend. Both tasks verified. The run paused after creating the folder, restarted the application and resumed with the same ledger and one folder intent. The 36,868-byte Word file downloaded and matched the local destination byte for byte. The ledger recorded two mutation intents, nine verification reads and no unknown outcomes. The diagnostic, routing and accepted preview used 2,192, 900 and 1,794 provider-reported tokens respectively. The evidence remains in the ignored `results/managed-word-live-acceptance` directory. The acceptance touched only the requested local folder and document.
+
+The 43 focused regressions passed. The full run recorded 504 passed, two skipped and one Windows loopback connection abort in the account-isolation test. That test passed on an isolated rerun. All five frozen package digests matched.
+
 ## December 15, 2026 — Primary single-operator application
 
 Added `./start.ps1 -SingleOperator` for the real local agent with conversation management, voice review, managed files and configured Google reads. Existing account mode and offline launch remain available. The planner omits disconnected Google sources and actions. A plan with no supported tasks now shows that nothing ran and cannot be approved. See the [acceptance runbook](FINAL_LIVE_ACCEPTANCE.md#primary-single-operator-startup) for setup and remaining live checks.

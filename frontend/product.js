@@ -705,6 +705,7 @@ function renderCapabilities() {
   el("attach").hidden = !isDynamic();
   el("toolbox").hidden = !(caps.operator_tools?.length || caps.desktop_applications?.length);
   el("compose-mode-label").hidden = !caps.conversation;
+  el("dictation").hidden = !caps.voice?.available;
 
   const connected = googleAvailable() && caps.google_connected;
   el("apps-dot").classList.toggle("is-connected", Boolean(connected));
@@ -1922,6 +1923,7 @@ function changeConnection(connected) {
   closeDialog();
   return perform(connected ? "Waiting for Google authorization…" : "Disconnecting Google…", async () => {
     state.caps = await api("/api/google/" + (connected ? "connect" : "disconnect"), {});
+    if (isDynamic()) state.tools = (await api("/api/tools")).tools;
     renderCapabilities();
     await showApps(true);
   });
@@ -1948,6 +1950,19 @@ async function showApps(inProgress = false) {
       connected ? "Connected" : "Disconnected";
     const gClass = connected ? "is-connected" : avail ? "is-disconnected" : "";
 
+    if (isDynamic()) {
+      const local = (icon, name, detail, enabled) =>
+        appRow(icon, name, detail, enabled ? "Enabled" : "Not enabled", enabled ? "is-connected" : "");
+      grid.append(
+        local("folder", "Managed Workspace Files", "Local files and Word documents", has("managed-file")),
+        local("browser", "Microsoft Edge Browser", "Origin-restricted browser automation", has("browser-workflow")),
+        local("desktop", "Windows Desktop", "Approved Notepad and allowlisted application actions", has("windows-notepad") || has("windows-application")),
+        local("search", "Brave Search", "Public web search with source links", has("search-web")),
+        local("browser", "Website Extraction", "Read public HTTPS pages", has("extract-website")),
+        local("chat", "Voice Dictation", "Record locally and review before sharing audio", state.caps.voice?.available)
+      );
+    }
+
     if (!avail) {
       content.append(node("p", state.caps.mock_demo ? "This workspace is using an offline demonstration." :
         "Google Workspace isn’t configured for this workspace."));
@@ -1958,14 +1973,6 @@ async function showApps(inProgress = false) {
         appRow("gmail", "Gmail", "Message search, drafts, and approved sending", gState),
         appRow("calendar", "Google Calendar", "Owned calendar availability and events", gState)
       );
-      if (isDynamic()) {
-        grid.append(
-          appRow("browser", "Microsoft Edge Browser", "Origin-restricted interactive automation",
-            has("browser-workflow") ? "Enabled" : "Not enabled", has("browser-workflow") ? "is-connected" : ""),
-          appRow("folder", "Managed Workspace Files", "Sandboxed local file actions",
-            has("managed-file") ? "Enabled" : "Not enabled", has("managed-file") ? "is-connected" : "")
-        );
-      }
       content.append(grid);
       dialog("Connected apps", content);
       return;
@@ -1975,12 +1982,13 @@ async function showApps(inProgress = false) {
       "Google Workspace is available. Connecting opens Google authorization for the configured test account."));
 
     grid.append(
-      appRow("drive", "Google Drive", "Per-file granted sources and uploads", gState, gClass),
+      appRow("drive", "Google Drive", state.caps.google_writes_enabled ? "Per-file reads and approved uploads" : "Per-file reads", gState, gClass),
       appRow("docs", "Google Docs", "Native document reading and export", gState, gClass),
-      appRow("sheets", "Google Sheets", "Bounded range reads and reserved row writes", gState, gClass),
-      appRow("gmail", "Gmail", "Read, drafts, and approved send",
+      appRow("sheets", "Google Sheets", state.caps.google_writes_enabled ? "Bounded reads and approved reserved row writes" : "Bounded range reads", gState, gClass),
+      appRow("gmail", "Gmail", state.caps.gmail_send_enabled ? "Read, draft, and separately approved send" :
+        state.caps.google_writes_enabled ? "Read and approved unsent drafts" : "Read and import selected attachments",
         state.caps.gmail_enabled ? gState : "Not enabled", state.caps.gmail_enabled ? gClass : ""),
-      appRow("calendar", "Google Calendar", "Owned calendar availability and events", gState, gClass)
+      appRow("calendar", "Google Calendar", state.caps.google_writes_enabled ? "Availability and approved event creation" : "Availability and event reads", gState, gClass)
     );
     content.append(grid);
 
@@ -2349,7 +2357,6 @@ document.addEventListener("keydown", (event) => {
     }
     await perform("Opening workspace…", async () => {
       state.caps = await api("/api/capabilities");
-      el("dictation").hidden = !state.caps.voice;
       if (isDynamic()) {
         state.tools = (await api("/api/tools")).tools;
         await loadHistory();

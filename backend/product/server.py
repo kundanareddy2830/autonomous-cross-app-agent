@@ -119,6 +119,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
     cookie_name = f"ppae_session_{port}"
     if mock_demo and (google is None or google.client_path is not None):
         raise ValueError("Mock demo requires an injected provider with no OAuth client")
+    # Keep the HTML and scripts paired with the running backend until restart.
+    assets = {url: (mime, (FRONTEND / name).read_bytes()) for url, (name, mime) in STATIC.items()}
 
     def build(path, provider, browser_adapter, writes):
         path.mkdir(parents=True, exist_ok=True)
@@ -145,10 +147,14 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
 
     def capabilities(dynamic, assistant, provider):
         interactive = bool(assistant and not isinstance(model, RecordedPlanner))
+        writes = bool(dynamic and dynamic.artifacts.effects)
+        gmail = bool(dynamic and provider and getattr(provider, "enable_gmail", False))
         return {"connected_sources": bool(dynamic and provider), "execution": "dynamic-local" if dynamic else
                 "horizon" if long_horizon else "google" if provider else "simulated",
                 "google_connected": bool(provider and provider.connected),
-                "gmail_enabled": bool(dynamic and provider and getattr(provider, "enable_gmail", False)),
+                "google_writes_enabled": writes,
+                "gmail_enabled": gmail,
+                "gmail_send_enabled": bool(writes and gmail and getattr(provider, "enable_gmail_send", False)),
                 "hosted_synthesis": bool(dynamic and synthesis),
                 "operator_tools": sorted(dynamic.artifacts.operator_catalog()) if dynamic else [],
                 "conversation": interactive, "adaptive_planning": interactive,
@@ -218,9 +224,9 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.result({"error": "Open the app at its localhost address."}, 403)
                 return
             path = urlsplit(self.path).path
-            if path in STATIC:
-                name, mime = STATIC[path]
-                self.reply(200, mime, (FRONTEND / name).read_bytes())
+            if path in assets:
+                mime, body = assets[path]
+                self.reply(200, mime, body)
                 return
             if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
                 self.result({"error": "Open the app from its own workspace."}, 403)

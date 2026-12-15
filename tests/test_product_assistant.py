@@ -55,6 +55,67 @@ def test_conversation_reuses_persisted_context_without_dispatch(tmp_path):
     assert not runtime.history()
 
 
+def test_first_workflow_retains_the_users_destination(tmp_path):
+    model = Model(kind="workflow", text="Review a plan first.", objective="Create a folder in Google Drive.")
+    assistant, _ = create(tmp_path, model)
+    request = "Make a folder in my local managed workspace."
+    assert assistant.message(request, None, True)["reply"]["objective"] == request
+
+
+def test_managed_folder_and_word_document_verify_and_download(tmp_path):
+    from backend.product.office import extract_document
+
+    text = "A solar panel converts light into electricity."
+    proposal = Proposal.model_validate({"unsupported": [], "tasks": [
+        {"id": "document", "tool": "managed-file", "title": "Write Word brief", "inputs": [],
+         "arguments": {"action": "write-document", "path": "Notes/panel.docx", "title": "Solar energy", "text": text}},
+        {"id": "folder", "tool": "managed-file", "title": "Create folder", "inputs": [],
+         "arguments": {"action": "mkdir", "path": "Notes"}},
+    ]})
+    _, runtime = create(tmp_path, Model(), managed=True)
+    run = runtime.preview_proposal(proposal, model="test-provider")
+    assert [(step["id"], step["needs"]) for step in run["steps"]] == [("folder", []), ("document", ["folder"])]
+    destination = tmp_path / "managed" / "Notes" / "panel.docx"
+    assert not destination.parent.exists()
+    first = approve(runtime, run, authorize_operator=True)
+    assert [step["status"] for step in first["steps"]] == ["verified", "needs-approval"]
+    assert destination.parent.is_dir() and not destination.exists()
+    _, reopened = create(tmp_path, Model(), managed=True)
+    completed = approve(reopened, reopened.get(run["id"]), authorize_operator=True)
+    assert [step["status"] for step in completed["steps"]] == ["verified", "verified"]
+    name, raw = reopened.download(run["id"], "document")
+    assert name == destination.name and raw == destination.read_bytes()
+    assert extract_document(raw, ".docx") == "Solar energy\n" + text
+    assert reopened.public_details(completed)["artifacts"][1]["path"] == "managed/Notes/panel.docx"
+    destination.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="verified receipt"):
+        reopened.download(run["id"], "document")
+
+
+def test_groq_managed_document_uses_task_title_when_recipe_omits_it(tmp_path):
+    # The captured model put the title on the task and omitted the duplicate recipe field.
+    proposal = Proposal.model_validate({"unsupported": [], "tasks": [
+        {"id": "folder-create", "tool": "managed-file", "title": "Create folder", "inputs": [],
+         "arguments": {"action": "mkdir", "path": "Test Folder"}},
+        {"id": "doc-create", "tool": "managed-file", "title": "Create AI doc",
+         "inputs": ["task:folder-create.result"],
+         "arguments": {"action": "write-document", "path": "Test Folder/AI_explanation.docx",
+                       "text": "Artificial intelligence can learn patterns from data."}},
+    ]})
+    assistant, runtime = create(tmp_path, Model(), managed=True)
+    managed = next(tool for tool in assistant.tools() if tool["name"] == "managed-file")
+    assert managed["argument_fields"]["write-document"] == ["action", "path", "text"]
+    run = approve(runtime, runtime.preview_proposal(proposal, model="test-provider"), authorize_operator=True)
+    action, = runtime.public_details(run)["operator_actions"].values()
+    assert action["input"] == {**proposal.tasks[1].arguments, "title": "Create AI doc"}
+    assert run["steps"][1]["needs"] == ["folder-create"]
+    wrong_path = proposal.tasks[1].model_copy(update={"arguments": {**proposal.tasks[1].arguments,
+                                                                  "path": "Elsewhere/AI_explanation.docx"}})
+    with pytest.raises(ValueError, match=r"tasks\.1\.inputs"):
+        runtime.preview_proposal(proposal.model_copy(update={"tasks": [proposal.tasks[0], wrong_path]}),
+                                 model="test-provider")
+
+
 def test_replan_keeps_dispatched_evidence_and_clears_former_unfinished_approval(tmp_path):
     first = {"id": "first", "tool": "write-txt", "title": "Copy source", "inputs": ["input:source.txt.text"]}
     last = {"id": "last", "tool": "write-txt", "title": "Prepare output", "inputs": ["task:first.result"]}

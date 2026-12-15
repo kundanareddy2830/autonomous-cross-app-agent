@@ -19,6 +19,7 @@ from .office import FORMATS
 from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS
 from .research_web import public_url
 from .local_tools import CONNECTED_READS, TOOLS
+from .managed_files import ACTION_FIELDS
 from .provider import Fields
 from .runtime import encode
 
@@ -31,7 +32,8 @@ class PlanNode(BaseModel):
     id: TaskID
     tool: str = Field(max_length=40)
     title: Title
-    inputs: list[Annotated[str, StringConstraints(min_length=3, max_length=90)]] = Field(min_length=1, max_length=4)
+    inputs: list[Annotated[str, StringConstraints(min_length=3, max_length=90)]] = Field(max_length=4)
+    arguments: str | dict | None = None
 
 
 class Proposal(BaseModel):
@@ -62,6 +64,7 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
         contract = {"description": tool.description, "minimum_inputs": 1,
                     "maximum_inputs": tool.input_limit, "format": tool.suffix}
         if name in OPERATOR_TOOLS:
+            contract["minimum_inputs"] = 0
             contract["ordered_input_types"] = [{
                 "search-web": "short plain-text search query",
                 "extract-website": "one public HTTPS URL",
@@ -72,6 +75,26 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                 "managed-file": "approved filesystem recipe with action and relative path under managed",
                 "windows-application": "approved JSON recipe with configured app alias and action",
             }[name]]
+            contract["inline_arguments"] = "Use arguments for the approved text or JSON object; inputs lists only dependent references."
+        if name == "managed-file":
+            contract.update(maximum_inputs=2, argument_fields={
+                action: ["action", "path", *(key for key in fields if key != "title")]
+                for action, fields in ACTION_FIELDS.items()
+            }, argument_rules=[
+                "Use action and path exactly as named. Every path is relative to the local managed directory.",
+                "write-document takes a .docx path and the actual document text. Its optional title defaults to the task title.",
+                "When a folder is created in this plan, a document saved inside it depends on the verified mkdir result.",
+                "The write already verifies the file. No extra verification step is needed.",
+            ], examples=[
+                {"id": "folder", "tool": name, "title": "Create local folder", "inputs": [],
+                 "arguments": {"action": "mkdir", "path": "Briefings"}},
+                {"id": "brief", "tool": name, "title": "Write Word brief", "inputs": ["task:folder.result"],
+                 "arguments": {"action": "write-document", "path": "Briefings/overview.docx",
+                               "text": "A short draft for the requested topic."}},
+            ])
+        if name in {"write-txt", "write-docx", "write-pdf", "write-pptx"}:
+            contract["minimum_inputs"] = 0
+            contract["inline_arguments"] = "Optional draft text written when the user asks for original prose; never substitute for required source data."
         if name in CONNECTED_READS:
             source, _ = CONNECTED_READS[name]
             if source not in sources:
@@ -129,7 +152,7 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
                 raise PlanValidationError(f"{location}.inputs must match the registered connected read contract")
         if node.id in RESERVED:
             raise PlanValidationError(f"{location}.id is a reserved filename")
-        if len(node.inputs) > tool.input_limit or len(set(node.inputs)) != len(node.inputs):
+        if node.arguments is not None or not 1 <= len(node.inputs) <= tool.input_limit or len(set(node.inputs)) != len(node.inputs):
             raise PlanValidationError(f"{location}.inputs must contain up to {tool.input_limit} distinct references")
         bindings = {}
         for index, reference in enumerate(node.inputs, 1):
@@ -256,11 +279,15 @@ class DynamicRuntime(HorizonRuntime):
                                   operator_tools=self.artifacts.operator_catalog())
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
-            '"title":"short title","inputs":["input:filename.field","task:task-id.result"]}],"unsupported":[]}. '
+            '"title":"short title","inputs":["input:filename.field","task:task-id.result"],"arguments":null}],"unsupported":[]}. '
             "Use 1 to 12 tasks, or no tasks if no supported work exists. "
             "Task dependencies come from input references; keep independent work independent. "
             "Each inputs entry is exactly one reference string. Use input:<source alias>.<field> or task:<task id>.result. "
             "Keep the full filename, including its extension, in a file source alias. Do not invent fields or use literal values. "
+            "Use optional arguments only where the tool catalog explicitly permits it. For local folders and files inside the managed workspace, "
+            "use managed-file with workspace-relative paths. Google Drive is a separate destination and must only be used when requested. "
+            "To create a folder and a new Word document inside it, use the two managed-file contracts shown in the catalog. "
+            "Put the actual requested prose in the Word recipe and leave verification to the tool's independent read-back. "
             "If a tool has exact_inputs_in_order, copy that complete array verbatim, including order. "
             "Examples demonstrate syntax only. Include only steps needed by the natural-language objective. "
             "Bind individual Google fields directly when a tool takes scalar inputs. A connected read task result is CSV, "
@@ -284,7 +311,7 @@ class DynamicRuntime(HorizonRuntime):
             proposal = Proposal.model_validate_json(reply.content)
         except ValidationError as exc:
             issue = exc.errors(include_input=False, include_context=False, include_url=False)[0]
-            known = {"tasks", "unsupported", "inputs", "tool", "title", "id"}
+            known = {"tasks", "unsupported", "inputs", "arguments", "tool", "title", "id"}
             path = ".".join(str(part) if type(part) is int or part in known else "unknown_field"
                             for part in issue["loc"]) or "plan"
             raise PlanValidationError(f"Invalid proposal at {path} ({issue['type']}).") from None
@@ -298,6 +325,8 @@ class DynamicRuntime(HorizonRuntime):
                          usage: dict | None = None, original_run: str | None = None,
                          goal: str = "", sources: dict | None = None) -> dict:
         sources = self._source_schema() if sources is None else sources
+        original = proposal
+        proposal, sources = self.bind_arguments(proposal, sources)
         google_writes = self.artifacts.effects is not None
         synthesis = self.artifacts.synthesis is not None
         csv_sources = self._csv_sources()
@@ -323,10 +352,78 @@ class DynamicRuntime(HorizonRuntime):
         run["goal"] = goal
         run["unsupported"] = repaired.unsupported
         self._save(run, "model-plan-validated", model=model, usage=usage,
-                   original_proposal=proposal.model_dump(), original_run=original_run)
+                   original_proposal=original.model_dump(), original_run=original_run)
         if changes:
             self._save(run, "connected-dependency-repaired", changes=changes)
         return self.get(run["id"])
+
+    def bind_arguments(self, proposal: Proposal, sources: dict) -> tuple[Proposal, dict]:
+        sources = dict(sources)
+        operators = self.artifacts.operator_catalog()
+        normalized = []
+        for index, node in enumerate(proposal.tasks):
+            if node.tool == "managed-file" and node.arguments is not None and node.tool in operators:
+                try:
+                    args = json.loads(node.arguments) if isinstance(node.arguments, str) else node.arguments
+                    if isinstance(args, dict) and args.get("action") == "write-document" and "title" not in args:
+                        args = {**args, "title": node.title}
+                    args = self.artifacts.managed.validate(encode(args))
+                except (ValueError, TypeError, RecursionError) as exc:
+                    raise PlanValidationError(
+                        f"tasks.{index}.arguments must match the managed-file action fields, path and content limits."
+                    ) from exc
+                node = node.model_copy(update={"arguments": args})
+            normalized.append(node)
+        nodes = {node.id: node for node in normalized}
+        folders = {}
+        for node in normalized:
+            if node.tool == "managed-file" and isinstance(node.arguments, dict) and node.arguments.get("action") == "mkdir":
+                folder = node.arguments.get("path")
+                if isinstance(folder, str):
+                    if folder in folders:
+                        raise PlanValidationError("The same managed folder was proposed twice")
+                    folders[folder] = node.id
+        bound = []
+        for index, node in enumerate(normalized):
+            if node.arguments is None:
+                bound.append(node)
+                continue
+            value = node.arguments if isinstance(node.arguments, str) else encode(node.arguments)
+            if not value.strip() or len(value) > 4000:
+                raise PlanValidationError("Inline tool arguments exceed their limit")
+            if node.tool in operators:
+                try:
+                    action = self._operator_action(f"{node.tool}:preview", {"input_1": value})
+                    if node.tool == "managed-file" and action["input"]["action"] == "write-document":
+                        folder = action["input"]["path"].rpartition("/")[0]
+                        if folder in folders:
+                            ref = f"task:{folders[folder]}.result"
+                            if node.inputs and node.inputs != [ref]:
+                                raise ValueError("The supplied directory dependency does not match the destination")
+                            node = node.model_copy(update={"inputs": [ref]})
+                    if node.inputs:
+                        expected = action["input"] if node.tool == "managed-file" else {}
+                        parent = nodes.get(node.inputs[0].removeprefix("task:").removesuffix(".result"))
+                        if (len(node.inputs) != 1 or not node.inputs[0].startswith("task:") or
+                                not node.inputs[0].endswith(".result") or expected.get("action") != "write-document" or
+                                parent is None or parent.tool != "managed-file"):
+                            raise ValueError("Expected a managed folder dependency")
+                        if isinstance(parent.arguments, dict) and parent.arguments != {
+                            "action": "mkdir", "path": expected["path"].rpartition("/")[0]
+                        }:
+                            raise ValueError("The proposed folder does not match the document destination")
+                except (ValueError, PermissionError, TypeError, KeyError) as exc:
+                    if node.tool == "managed-file":
+                        raise PlanValidationError(
+                            f"tasks.{index}.inputs must reference the managed folder for this document destination."
+                        ) from exc
+                    raise PlanValidationError(f"tasks.{index}.arguments do not match the tool's action contract.") from exc
+            elif node.tool not in {"write-txt", "write-docx", "write-pdf", "write-pptx"} or not isinstance(node.arguments, str):
+                raise PlanValidationError("This tool requires verified source references")
+            name = self.artifacts.store_plan_input(value)
+            sources[name] = ["text"]
+            bound.append(node.model_copy(update={"arguments": None, "inputs": [f"input:{name}.text", *node.inputs]}))
+        return proposal.model_copy(update={"tasks": bound}), sources
 
     def _csv_sources(self) -> frozenset[str]:
         return frozenset(alias for alias, recipe in self.artifacts.connected_selections.items()
@@ -379,6 +476,11 @@ class DynamicRuntime(HorizonRuntime):
         elif tool == "managed-file":
             action["input"] = self.artifacts.managed.validate(value)
             action["scope"] = "managed/"
+            if "input_2" in payload:
+                folder = json.loads(payload["input_2"])
+                if (action["input"]["action"] != "write-document" or
+                        folder != {"directory": action["input"]["path"].rpartition("/")[0]}):
+                    raise PlanValidationError("The verified folder must match the document destination")
         elif tool == "windows-application":
             action["input"] = self.artifacts.apps.validate(value)
             action["application_binding"] = self.artifacts.apps.binding(action["input"]["app"])
@@ -487,6 +589,13 @@ class DynamicRuntime(HorizonRuntime):
             raise ValueError("Unknown verified artifact")
         return self.artifacts.download(step["target"], f"{run_id}/{task}")
 
+    def _public_artifact_path(self, step: dict, record: dict) -> str:
+        if step["app"] == "managed-file":
+            recipe = json.loads(record["approved"][step["target"]]["input_1"])
+            if recipe["action"] == "write-document":
+                return "managed/" + recipe["path"]
+        return self.artifacts.artifact_path(step["target"]).relative_to(self.artifacts.root).as_posix()
+
     def public_details(self, record: dict) -> dict:
         actions = self.remote_preview(record)
         disclosures = self._disclosures(record)
@@ -499,8 +608,7 @@ class DynamicRuntime(HorizonRuntime):
             "approval_digest": self._stage_digest(record, actions, disclosures, operator) if record["steps"] else None,
             "artifacts": [
                 {"task": step["id"], "download": f'/api/artifact/{record["id"]}/{step["id"]}',
-                 "path": self.artifacts.artifact_path(step["target"]).relative_to(
-                    self.artifacts.root).as_posix()}
+                 "path": self._public_artifact_path(step, record)}
                 for step in record["steps"] if step["status"] == "verified" and step["app"] not in REMOTE
             ],
             "writes": [

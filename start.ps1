@@ -94,13 +94,17 @@ try {
         if ($Voice) { $serverArgs += @('--voice', '--voice-model', $VoiceModel) }
     }
     $serverArgs += @('--data', $Workspace)
+    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    if ($listeners.Where({ $_.Port -eq $Port -and $_.Address.ToString() -in @('127.0.0.1', '0.0.0.0', '::') }).Count) {
+        throw "Port $Port is already in use. Stop the previous app instance or choose another -Port."
+    }
     if ($useHosted) {
         $oldKey = $env:PPAE_LLM_API_KEY
         $oldEndpoint = $env:PPAE_LLM_ENDPOINT
         $oldModel = $env:PPAE_LLM_MODEL
-        $secret = Read-Host 'Groq API key' -AsSecureString
+        $secret = if (!$oldKey) { Read-Host 'Groq API key' -AsSecureString }
         try {
-            $env:PPAE_LLM_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+            if ($secret) { $env:PPAE_LLM_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password }
             $env:PPAE_LLM_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
             $env:PPAE_LLM_MODEL = 'openai/gpt-oss-20b'
             & $python @serverArgs
@@ -108,7 +112,7 @@ try {
             $env:PPAE_LLM_API_KEY = $oldKey
             $env:PPAE_LLM_ENDPOINT = $oldEndpoint
             $env:PPAE_LLM_MODEL = $oldModel
-            $secret.Dispose()
+            if ($secret) { $secret.Dispose() }
         }
     } else {
         & $python @serverArgs
