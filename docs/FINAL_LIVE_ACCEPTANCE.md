@@ -34,7 +34,19 @@ Read-only integrity checks matched these research package digests. No evaluation
 | Product independent evaluation | `287ba1aefa322622b052e90be9024b734297c553e3fd0064f8223e4fff968231` |
 | Horizon developer study | `62bcc22c9bde092277d392a2b358c1bb15ae930f444001e4272d25951a42f123` |
 
-## One setup pass
+## Primary single-operator startup
+
+```powershell
+.\start.ps1 -SingleOperator
+```
+
+Open `http://127.0.0.1:8765` and enter the Groq key only at the local PowerShell prompt. This starts the actual hosted planner, conversations, optional dictation after audio approval, managed files, and public website extraction. It uses `results/workspace-agent-dynamic` and up to seven hosted planning/conversation requests per launch unless overridden. Use `-Workspace results/final-live-operator` for an isolated acceptance run. Keep the same workspace across an interruption.
+
+The launcher uses `profile.json`, `client.json` and `witness.key` from `%LOCALAPPDATA%\PPAE-private\integrated-demo-01` when all three files exist. Use `-GoogleDirectory <private-directory>` to select another authorized profile. Connect the dedicated account in **Apps** locally. Existing Google Picker grants or a new selected-file grant determine what can be read. `-EnableGoogleWrites` makes mutations available for review and `-EnableGmailSend` separately makes sending available. Run without these flags until the corresponding exact actions are ready. Reusing the private profile does not authorize another mutation to an already used Sheet row or Calendar event. Use fresh approved targets where needed, and keep the signing key and profile bound to the resume ledger.
+
+Optional integrations use `-BrowserOrigin <exact-HTTPS-origin>`, `-BrowserState <private-state-file>`, `-EnableNotepad`, and `-DesktopApps <private-allowlist>`. Browser and desktop tool actions still need their exact approvals. Brave search is available when `PPAE_BRAVE_API_KEY` is set locally. The secure input example below can be used with the single-operator command. Keep the app on loopback.
+
+## Optional local accounts setup
 
 1. In the dedicated Google test account, select one **native Google Doc** containing only synthetic data and one **existing message** containing a small synthetic PDF or Office attachment. Use the app's Google file selection and mail attachment selection. Keep IDs and contents local. The existing private Google profile, Desktop OAuth client and persistent witness key were found and match the dedicated account and Cloud project. A prior grant does not establish a current session. Connect through the app and check the account and returned capabilities before proceeding.
 2. For the browser checks, provide a controlled HTTPS origin with a synthetic account, stable controls, a small same-origin download and a test upload/form that records a verifiable result. Use a dedicated session saved outside Git. The browser origin and storage-state file go in the account manifest described below. Sign in manually when required. If the site cannot be controlled or independently checked, leave the corresponding action unverified.
@@ -55,7 +67,7 @@ try {
 
 Open `http://127.0.0.1:8766` and register two synthetic local users. Use the first user's signed-in `/api/session` to read `profile.workspace` locally. Put that value in a private [account integration manifest](LOCAL_ACCOUNTS.md#provision-connected-apps), with the existing Google directory, `gmail: true`, and initially `google_writes: false` and `gmail_send: false`. Omit browser fields until the exact test origin is known. Stop the server and restart with the same command and `-AccountIntegrations <private-manifest-path>`. Keep the second account out of the manifest. Account mode tests application isolation under one trusted Windows operator, whose OS-level access can bypass that boundary.
 
-For the approved single-operator path use `.\start.ps1 -Dynamic -EnableManagedFiles -Workspace results/final-live-operator -Port 8766 -PlanLimit 1`. Add only the needed flags from the [operator setup](TOOL_EXPANSION.md), such as `-GoogleDirectory <private-directory>` or `-DesktopApps <private-allowlist>`. Use the selected account's original workspace, scope configuration and witness key across a restart. Never delete or edit an active ledger, copy a session to another account, or use either new workspace to resume an archived run.
+Use the original workspace, scope configuration and witness key across a restart. Never delete or edit an active ledger, copy a session to another account, or use either new workspace to resume an archived run. For primary single-operator acceptance, perform the workflow checks below without local registration. Account B isolation belongs to optional account mode.
 
 ## Live sequence and separate approvals
 

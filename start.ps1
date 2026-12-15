@@ -6,6 +6,7 @@ param(
     [string]$Workspace,
     [string[]]$InputFile,
     [switch]$Dynamic,
+    [switch]$SingleOperator,
     [ValidateRange(1, 10)][int]$PlanLimit = 1,
     [ValidateRange(0, 10)][int]$SynthesisLimit = 0,
     [string]$GoogleDirectory,
@@ -25,6 +26,23 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($SingleOperator) {
+    if ($Accounts -or $AccountIntegrations) { throw 'Single-operator mode uses no local accounts or integration manifest.' }
+    $Dynamic = $true
+    $Voice = $true
+    $EnableManagedFiles = $true
+    $EnableWeb = $true
+    if (!$Workspace) { $Workspace = 'results/workspace-agent-dynamic' }
+    if (!$GoogleDirectory) {
+        $privateDirectory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PPAE-private/integrated-demo-01'
+        if (@('profile.json', 'client.json', 'witness.key').Where({ !(Test-Path -LiteralPath (Join-Path $privateDirectory $_) -PathType Leaf) }).Count -eq 0) {
+            $GoogleDirectory = $privateDirectory
+        }
+    }
+    if ($GoogleDirectory) { $EnableGmail = $true }
+    if ($EnableGmailSend -and !$EnableGoogleWrites) { throw 'Gmail sending requires Google writes to be enabled explicitly.' }
+    if (!$PSBoundParameters.ContainsKey('PlanLimit')) { $PlanLimit = 7 }
+}
 $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
 Push-Location $PSScriptRoot
 try {

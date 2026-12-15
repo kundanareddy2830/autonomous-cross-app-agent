@@ -38,6 +38,8 @@ class Fixture:
                            "body":'{"note":"Synthetic preview only"}'}, "expect_text":"Fixture confirmation"}}
         elif "fixed" in objective:
             plan = {"tasks":objective["tasks"],"unsupported":[]}
+        elif "gmail" in objective["objective"].lower():
+            plan = {"tasks":[],"unsupported":["Gmail is not connected in this workspace."]}
         else:
             plan = {"tasks":[{"id":"notes","tool":"write-txt","title":"Save the selected notes",
                 "inputs":["input:sample-notes.txt.text"]}], "unsupported":[]}
@@ -166,6 +168,16 @@ def check_ui(page, url, capture):
     conversation(page, "Please show the escape fixture.")
     expect(page.get_by_text("<script>fixtureMarker()</script>", exact=True)).to_be_visible()
     assert page.locator("#messages script").count() == 0
+
+    page.get_by_label("Message mode").select_option("plan")
+    page.get_by_role("textbox", name="Message or objective").fill("Send a Gmail message")
+    page.get_by_role("button", name="Review plan request").click()
+    page.get_by_role("button", name="Prepare plan").click()
+    expect(page.get_by_text("No actions available", exact=True)).to_be_visible()
+    expect(page.get_by_text("Gmail is not connected in this workspace.", exact=False)).to_be_visible()
+    expect(page.get_by_role("button", name="Approve and run")).to_be_hidden()
+    expect(page.get_by_text("In progress", exact=True)).to_be_hidden()
+    screenshot(page, capture, "workspace-unsupported.png")
     assert not errors, errors
     assert not offsite, offsite
 

@@ -872,7 +872,7 @@ function rememberConversation(data) {
 }
 
 function isRunActive(run) {
-  if (!run || !run.steps?.length) return Boolean(run);
+  if (!run?.steps?.length) return false;
   return !run.steps.every((step) => step.status === "verified");
 }
 
@@ -1330,6 +1330,7 @@ function stepExplanation(step) {
 }
 
 function getStageInfo(run, pending, allDone, uncertain) {
+  if (!run.steps?.length) return {status: "No actions available", pillClass: "is-warning", icon: "alert", stage: "Nothing was run"};
   if (run.paused) return {status: "Paused", pillClass: "is-paused", icon: "pause", stage: "Paused — ready to resume"};
   if (allDone) return {status: "Complete", pillClass: "is-complete", icon: "check", stage: "Task completed"};
   if (uncertain) return {status: "Needs attention", pillClass: "is-warning", icon: "alert", stage: "Action requires attention"};
@@ -1580,6 +1581,9 @@ function renderRun() {
   if (run.unsupported?.length) {
     el("unsupported").append(svgIcon("alert", 16),
       node("div", "This part isn’t supported: " + (run.unsupported || []).join(" · "), "inline-alert-body"));
+    if (!steps.length && !state.caps.google_connected && googleAvailable()) {
+      el("unsupported").append(button("Review connected apps", () => showApps(), "secondary compact"));
+    }
   }
 
   el("artifacts").replaceChildren(...(run.artifacts || []).map((artifact) => artifactRow(run, artifact)).filter(Boolean));

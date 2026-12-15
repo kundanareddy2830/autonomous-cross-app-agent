@@ -4,12 +4,20 @@ Workspace Agent runs staged workflows from a local browser. It checks task depen
 
 ## Windows setup
 
-From the repository root in PowerShell:
+From the repository root in PowerShell, start the primary single-operator app:
+
+```powershell
+.\start.ps1 -SingleOperator
+```
+
+Enter the Groq key at the local prompt and open `http://127.0.0.1:8765`. No registration is needed. The app reuses an existing private Google profile when available. See the [single-operator runbook](docs/FINAL_LIVE_ACCEPTANCE.md#primary-single-operator-startup) for connected apps and exact action approvals.
+
+For a first installation with Python 3.13, install the pinned product dependencies:
 
 ```powershell
 .\start.ps1 -Install
 ```
 
-Install Python 3.13 before the first run. Open `http://127.0.0.1:8765` and choose an offline workflow example. On later runs, use `.\start.ps1`. The default mode needs neither a Google account nor a model key.
+Running `.\start.ps1` without flags opens the separate offline demonstration. It needs neither a Google account nor a model key.
 
 For separate signed-in workspaces and optional Groq dictation, run `.\start.ps1 -Dynamic -Accounts -Voice -EnableManagedFiles`. See the [local accounts guide](docs/LOCAL_ACCOUNTS.md) for ownership boundaries and migration from a single-operator workspace.

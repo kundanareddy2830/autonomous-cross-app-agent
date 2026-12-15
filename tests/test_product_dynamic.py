@@ -2,6 +2,7 @@ from hashlib import sha256
 import json
 import sqlite3
 from contextlib import closing
+from types import SimpleNamespace
 
 import pytest
 
@@ -189,12 +190,16 @@ def test_rejects_untrusted_invalid_plans(tmp_path, nodes):
 def test_unsupported_and_hard_link_input_not_readable(tmp_path, monkeypatch):
     runtime, _ = setup(tmp_path, [], unsupported=("Sending email is unavailable",))
     preview = runtime.preview("Send a message")
-    assert public_run(preview, runtime)["unsupported"] == ["Sending email is unavailable"]
+    public = public_run(preview, runtime)
+    assert public["unsupported"] == ["Sending email is unavailable"]
+    assert public["steps"] == [] and public["approval_digest"] is None and not public["approved"]
+    with pytest.raises(ValueError, match="Approval no longer matches"):
+        runtime.approve_digest(preview["id"], None)
+    with pytest.raises(PermissionError, match="Approve the first stage"):
+        runtime.advance(preview["id"])
     filename = tmp_path / "inputs" / "doc.json"
     # The Windows sandbox may disallow creating hard links even on NTFS.
     from pathlib import Path
-    from types import SimpleNamespace
-
     stat = Path.lstat
 
     def linked(path):
@@ -205,6 +210,25 @@ def test_unsupported_and_hard_link_input_not_readable(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "lstat", linked)
     assert runtime.artifacts.source(filename.name) is None
+
+
+def test_disconnected_google_does_not_advertise_reads_or_writes(tmp_path, monkeypatch):
+    runtime, model = setup(tmp_path, [], unsupported=("Connect Gmail in Apps first",))
+    runtime.artifacts.google = SimpleNamespace(connected=False, enable_gmail=True, enable_gmail_send=True)
+    runtime.artifacts.connected_schema = {"google-drive": ["period", "revenue"]}
+    runtime.artifacts.effects = object()
+    generate = model.generate
+
+    def inspect_prompt(prompt, *, timeout):
+        data = json.loads(prompt.user)
+        assert data["google_connection"] == "disconnected"
+        assert "google-drive" not in data["sources"]
+        assert not {"read-google-drive", "create-gmail-draft", "send-gmail-draft"}.intersection(data["tools"])
+        assert "write-txt" in data["tools"]
+        return generate(prompt, timeout=timeout)
+
+    monkeypatch.setattr(model, "generate", inspect_prompt)
+    assert runtime.preview("Create a Gmail draft")["unsupported"] == ["Connect Gmail in Apps first"]
 
 
 def test_approval_view_omits_raw_inputs(tmp_path):

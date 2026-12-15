@@ -1,5 +1,11 @@
 # Progress
 
+## December 15, 2026 — Primary single-operator application
+
+Added `./start.ps1 -SingleOperator` for the real local agent with conversation management, voice review, managed files and configured Google reads. Existing account mode and offline launch remain available. The planner omits disconnected Google sources and actions. A plan with no supported tasks now shows that nothing ran and cannot be approved. See the [acceptance runbook](FINAL_LIVE_ACCEPTANCE.md#primary-single-operator-startup) for setup and remaining live checks.
+
+The dynamic and assistant regression files passed all 30 tests. The single-operator Chrome smoke verified the empty-plan message, no approval control, and the existing approved local artifact workflow through the loopback API with fixture model responses. All five frozen package digests matched. Live account and provider actions still require the local setup and exact approvals in the runbook.
+
 ## December 14, 2026 — Final live acceptance preparation
 
 Verified the exact PR #28 application checkpoint and previous CI. Confirmed the private Google configuration and synthetic PDF fixture are available. Published the [live acceptance matrix and setup sequence](FINAL_LIVE_ACCEPTANCE.md) with separate approval boundaries. The outstanding live checks require local provider configuration, selected synthetic resources and a controlled HTTPS site. Previous live and frozen research evidence remains in place.
