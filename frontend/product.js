@@ -1120,7 +1120,7 @@ function renderApproval(run) {
   if (!run) { el("approval").hidden = true; return false; }
   const {actions, required} = pendingActions(run);
   el("approval").hidden = !actions.length;
-  const scope = run.unsupported?.length ? node("p", "This approval covers only the actions below. Still unresolved: " +
+  const scope = actions.length && run.unsupported?.length ? node("p", "This approval covers only the actions below. Still unresolved: " +
     run.unsupported.join(" · "), "inline-alert-body") : null;
   el("approval-actions").replaceChildren(...(scope ? [scope] : []), ...actions);
   el("permissions").hidden = !required.size;
