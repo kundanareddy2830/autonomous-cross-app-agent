@@ -363,6 +363,12 @@ class DynamicRuntime(HorizonRuntime):
                 raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             try:
                 value = json.loads(reply.content)
+                if isinstance(value, dict) and "reply" in value:
+                    structured_reply = value.pop("reply")
+                    if structured_reply is not None:
+                        if value != {"tasks": [], "unsupported": []}:
+                            raise PlanValidationError("Return a clarification or a plan, not both.")
+                        return {"reply": PlanningReply.model_validate(structured_reply).model_dump()}
                 if isinstance(value, dict) and "kind" in value:
                     return {"reply": PlanningReply.model_validate(value).model_dump()}
                 proposal = Proposal.model_validate(value)
@@ -513,6 +519,11 @@ class DynamicRuntime(HorizonRuntime):
     def _bind_remote_text(self, node: PlanNode, sources: dict, index: int) -> PlanNode:
         slots = REMOTE_TEXT_ARGUMENTS[node.tool]
         arguments = node.arguments
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except (ValueError, RecursionError):
+                raise PlanValidationError(f"tasks.{index}.arguments must contain a JSON object for this action.") from None
         if (not self.artifacts.effects or not self.artifacts.google or not self.artifacts.google.connected or
                 not isinstance(arguments, dict) or not arguments or not arguments.keys() <= set(slots) - {None} or
                 len(node.inputs) + len(arguments) != len(slots) or

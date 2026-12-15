@@ -51,7 +51,8 @@ def test_twenty_task_dynamic_chain_finishes_within_the_durable_budget(tmp_path):
 
 def test_malformed_planning_reply_can_be_corrected_to_a_conversational_answer(tmp_path):
     (tmp_path / "inputs").mkdir()
-    model = MockPlannerModel(('{"text":"wrong response shape"}', '{"kind":"answer","text":"The Moon reflects sunlight."}'))
+    model = MockPlannerModel(('{"text":"wrong response shape"}',
+                              '{"tasks":[],"unsupported":[],"reply":{"kind":"answer","text":"The Moon reflects sunlight."}}'))
     runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), model)
     assert runtime.preview("Why does the Moon shine?") == {
         "reply": {"kind": "answer", "text": "The Moon reflects sunlight."}}

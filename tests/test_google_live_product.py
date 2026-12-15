@@ -253,7 +253,7 @@ def test_selected_google_data_and_consented_synthesis_create_verified_draft(tmp_
          ["input:draft.json.recipient", "input:draft.json.subject", "task:analysis.result"]},
     ]
     if lost_ack:
-        proposed[-1].update(inputs=["task:analysis.result"], arguments={"recipient": "test@example.com", "subject": "Review"})
+        proposed[-1].update(inputs=["task:analysis.result"], arguments='{"recipient":"test@example.com","subject":"Review"}')
     planner = MockPlannerModel((json.dumps({"tasks": proposed, "unsupported": []}),))
     run = DynamicRuntime(tmp_path, artifacts, planner)
     record = run.preview("Analyze both regions and prepare a draft", selected=["brief.txt", "draft.json"])

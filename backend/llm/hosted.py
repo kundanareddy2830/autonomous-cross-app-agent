@@ -17,6 +17,24 @@ _MAX_RESPONSE_BYTES = 512 * 1024
 Transport = Callable[[Request, float], bytes]
 
 
+def _object_schema(properties: dict) -> dict:
+    return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+
+_TEXT = {"type": "string"}
+_OPTIONAL_TEXT = {"type": ["string", "null"]}
+_WORKFLOW_SCHEMA = _object_schema({
+    "tasks": {"type": "array", "items": _object_schema({
+        "id": _TEXT, "tool": _TEXT, "title": _TEXT,
+        "inputs": {"type": "array", "items": _TEXT},
+        "arguments": _OPTIONAL_TEXT, "filename": _OPTIONAL_TEXT,
+    })},
+    "unsupported": {"type": "array", "items": _TEXT},
+    "reply": {"anyOf": [_object_schema({"kind": {"type": "string", "enum": ["answer", "clarification"]},
+                                        "text": _TEXT}), {"type": "null"}]},
+})
+
+
 class HostedErrorCode(StrEnum):
     AUTHENTICATION = "provider_authentication"
     ACCESS_DENIED = "provider_access_denied"
@@ -151,6 +169,14 @@ class HostedPlannerModel:
             "openai/gpt-oss-20b", "openai/gpt-oss-120b"
         }:
             payload["reasoning_effort"] = "low"
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "workspace_plan", "strict": True, "schema": _WORKFLOW_SCHEMA}}
+            payload["messages"][0]["content"] += (
+                ' Use the supplied JSON schema as the final wire format. In a workflow, reply is null. '
+                'For a question or clarification, put kind and text in reply and return empty tasks and unsupported arrays. '
+                'Encode any structured tool arguments as a JSON object serialized inside the arguments string. '
+                'Use null for unused filename and arguments and an empty array for unused inputs.'
+            )
         body = json.dumps(payload).encode("utf-8")
         request = Request(self._endpoint, data=body, headers={
             "Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",

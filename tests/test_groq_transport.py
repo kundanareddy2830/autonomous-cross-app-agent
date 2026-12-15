@@ -57,6 +57,9 @@ def test_long_workflow_transport_keeps_bounded_reasoning_and_reports_truncation(
     def handle(transport, request):
         payload = json.loads(request.content)
         assert payload["max_completion_tokens"] == 8192 and payload["reasoning_effort"] == "low"
+        contract = payload["response_format"]["json_schema"]
+        assert contract["strict"] and contract["schema"]["additionalProperties"] is False
+        assert set(contract["schema"]["required"]) == {"tasks", "unsupported", "reply"}
         return httpx.Response(200, json={"choices": [{"finish_reason": "length", "message": {"content": "partial"}}],
                                          "usage": {"total_tokens": 8192}})
 
