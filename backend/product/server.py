@@ -23,7 +23,7 @@ from .atomic_local import AtomicLocalWorkspace
 from .assistant import Assistant
 from .desktop_apps import DesktopApps
 from .dynamic import DynamicRuntime, PlanValidationError
-from .google_live import GoogleAccessDenied, GoogleProvider, GoogleTarget
+from .google_live import GoogleAccessDenied, GoogleProvider, GoogleReadFailure, GoogleTarget
 from .google_runtime import GoogleRuntime
 from .horizon_catalog import seed
 from .horizon_runtime import HorizonRuntime
@@ -420,6 +420,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             except GoogleAccessDenied as error:
                 self.result({"error": str(error), "category": "google_access_denied",
                              "upstream_status": error.status, "reasons": error.reasons}, 403)
+            except GoogleReadFailure as error:
+                self.result({"error": str(error), "category": "google_read_failed", "upstream_status": error.status}, 503)
             except PermissionError:
                 self.result({"error": "Action blocked. Check the connection, approved targets and original recovery profile."}, 403)
             except (KeyError, ValueError, TypeError):

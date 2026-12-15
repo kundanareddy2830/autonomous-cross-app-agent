@@ -37,8 +37,9 @@ def search_mail(google, query):
     if (not google.enable_gmail or not isinstance(query, str) or len(query) > 100
             or any(ord(c) < 32 for c in query)):
         raise ValueError("Enable Gmail and use a short search query")
-    response = google._request("/gmail/v1/users/me/messages?" + urlencode({
-        "q": query, "maxResults": 25, "fields": "nextPageToken,messages(id,threadId)"}))
+    # The list endpoint returns message/thread IDs and a count. Keep the count in
+    # the upstream response so a zero-match search is representable as well.
+    response = google._request("/gmail/v1/users/me/messages?" + urlencode({"q": query, "maxResults": 25}))
     return {"messages": [{key: item.get(key) for key in ("id", "threadId")}
                          for item in response.get("messages", [])], "more": bool(response.get("nextPageToken"))}
 

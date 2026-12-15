@@ -15,6 +15,24 @@ from backend.product.research_web import WebResearch, fetch
 from backend.product import research_web, workspace_creates, workspace_reads
 
 
+def test_gmail_search_keeps_empty_result_metadata_and_projects_only_ids():
+    from urllib.parse import parse_qs, urlsplit
+
+    replies = iter(({"resultSizeEstimate": 0}, {"resultSizeEstimate": 1, "messages": [
+        {"id": "message-1", "threadId": "thread-1", "snippet": "never exposed"}], "nextPageToken": "private"}))
+
+    def request(path):
+        parsed = urlsplit(path)
+        assert parsed.path == "/gmail/v1/users/me/messages"
+        assert parse_qs(parsed.query) == {"q": ["subject:fixture"], "maxResults": ["25"]}
+        return next(replies)
+
+    google = SimpleNamespace(enable_gmail=True, _request=request)
+    assert workspace_reads.search_mail(google, "subject:fixture") == {"messages": [], "more": False}
+    assert workspace_reads.search_mail(google, "subject:fixture") == {
+        "messages": [{"id": "message-1", "threadId": "thread-1"}], "more": True}
+
+
 def test_web_result_enters_durable_graph_only_after_explicit_approval(tmp_path):
     (tmp_path / "inputs").mkdir()
     requests = []

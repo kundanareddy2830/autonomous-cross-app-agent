@@ -100,6 +100,21 @@ def test_google_denial_keeps_only_allowlisted_categories():
     assert "private" not in str(denied)
 
 
+def test_gmail_read_failure_preserves_http_status_without_provider_payload():
+    from io import BytesIO
+    from backend.product.google_live import GoogleReadFailure
+
+    def reject(request, timeout):
+        assert request.method == "GET"
+        raise HTTPError(request.full_url, 400, "private provider message", {}, BytesIO(b"private payload"))
+
+    google = GoogleProvider(CONFIG, b"x" * 32, sender=reject, enable_gmail=True)
+    google._token = "test-token"
+    with pytest.raises(GoogleReadFailure) as error:
+        google._request("/gmail/v1/users/me/messages?q=fixture")
+    assert error.value.status == 400 and "private" not in str(error.value)
+
+
 def test_selected_sheet_recovers_lost_ack_without_replay(tmp_path):
     from backend.llm.planning_model import MockPlannerModel
     from backend.product.dynamic import DynamicRuntime

@@ -40,6 +40,14 @@ class GoogleAccessDenied(PermissionError):
             error.close()
 
 
+class GoogleReadFailure(ConnectionError):
+    """A failed read with a safe upstream status and no provider payload."""
+
+    def __init__(self, status: int):
+        super().__init__("Google could not complete the read.")
+        self.status = status
+
+
 @dataclass(frozen=True)
 class GoogleTarget:
     subject: str
@@ -158,6 +166,9 @@ class GoogleProvider:
                 raise GoogleAccessDenied(exc) from None
             if exc.code == 404:
                 raise FileNotFoundError("Configured Google object was not found") from None
+            if body is None:
+                exc.close()
+                raise GoogleReadFailure(exc.code) from None
             raise ConnectionError("Google request outcome could not be established") from None
         except (URLError, TimeoutError):
             raise ConnectionError("Google request outcome could not be established") from None
