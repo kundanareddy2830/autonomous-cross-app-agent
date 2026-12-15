@@ -18,7 +18,7 @@ from .runtime import encode
 
 class MessageReply(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: str = Field(pattern="^(answer|workflow)$")
+    kind: str = Field(pattern="^(answer|clarification|workflow)$")
     text: str = Field(min_length=1, max_length=3500)
     objective: str = Field(default="", max_length=500)
 
@@ -117,8 +117,9 @@ class Assistant:
             raise ValueError("Start a new conversation after twenty exchanges")
         data = {"message": text, "context": messages[-6:]}
         value = MessageReply.model_validate(self._generate(
-            'Return JSON {kind:"answer" or "workflow",text:string,objective?:string}. Answer ordinary questions, '
-            'explanations and summaries of text given in the conversation. Use workflow only when application '
+            'Return JSON {kind:"answer", "clarification", or "workflow",text:string,objective?:string}. '
+            'Answer greetings, questions, explanations and reasoning naturally using the recent conversation if relevant. '
+            'Ask one specific clarification if a necessary target or source is missing. Use workflow only when application '
             'or tool action is needed. Give a bounded objective and do not claim any action was taken. '
             'Preserve the requested application, destination, filenames and constraints exactly. The managed '
             'workspace is local, even when Google is connected. Add previous context only for a follow-up that needs it. '
@@ -129,6 +130,13 @@ class Assistant:
             request = text.strip()
             contextual = request + "\nUse prior context only where needed: " + value.objective
             value.objective = contextual if messages and len(contextual) <= 500 and value.objective != request else request
+        return self.record_reply(text, identity, value, messages)
+
+    def record_reply(self, text, identity, value, messages=None):
+        if messages is None:
+            messages = self.messages(identity) if identity else []
+        if len(messages) >= 40:
+            raise ValueError("Start a new conversation after twenty exchanges")
         identity = identity or uuid4().hex
         messages.extend(({"role": "user", "text": text}, {"role": "assistant", **value.model_dump()}))
         with self.runtime._db() as db:
@@ -154,12 +162,16 @@ class Assistant:
         original = {}
         for step in run["steps"]:
             inputs = []
+            filename = None
             for field, (origin, key) in sorted(step["bindings"].items()):
                 if field.startswith("input_"):
                     inputs.append(f"{'input:' + origin[6:] if origin.startswith('drive:') else 'task:' + origin}.{key}")
                     if origin.startswith("drive:plan-"):
                         sources[origin[6:]] = ["text"]
-            original[step["id"]] = PlanNode(id=step["id"], tool=step["app"], title=step["label"], inputs=inputs)
+                elif field == "filename" and origin.startswith("drive:plan-"):
+                    filename = f"input:{origin[6:]}.{key}"
+                    sources[origin[6:]] = ["text"]
+            original[step["id"]] = PlanNode(id=step["id"], tool=step["app"], title=step["label"], inputs=inputs, filename=filename)
         attempted = {step["id"] for step in run["steps"] if step.get("dispatched")}
         locked = {step["id"] for step in run["steps"] if step.get("dispatched") and step["status"] != "verified"}
         # Uncertain operations stay in their original graph. Do not ask the model to replace them.

@@ -40,6 +40,11 @@ class Fixture:
             plan = {"tasks":objective["tasks"],"unsupported":[]}
         elif "gmail" in objective["objective"].lower():
             plan = {"tasks":[],"unsupported":["Gmail is not connected in this workspace."]}
+        elif "original native fixture" in objective["objective"].lower():
+            plan = {"tasks":[{"id":"native-fixture", "tool":"write-docx", "title":"A Native Fixture",
+                "inputs":[], "arguments":"Verified content from the model fixture.", "filename":"Native_Fixture.docx"}], "unsupported":[]}
+        elif "what is a fixture" in objective["objective"].lower():
+            plan = {"kind":"answer", "text":"A fixture is a test input."}
         else:
             plan = {"tasks":[{"id":"notes","tool":"write-txt","title":"Save the selected notes",
                 "inputs":["input:sample-notes.txt.text"]}], "unsupported":[]}
@@ -117,7 +122,8 @@ def check_ui(page, url, capture):
     page.get_by_text("I approve the displayed tool actions and destinations.").click()
     approve.click()
     expect(page.get_by_text("1 of 1 tasks verified")).to_be_visible()
-    page.get_by_role("button", name="View result").click()
+    expect(page.get_by_role("link", name="Download", exact=True)).to_be_hidden()
+    page.get_by_role("button", name="View receipt").click()
     expect(page.get_by_role("dialog")).to_contain_text("test-folder")
     page.get_by_role("button", name="Close dialog").click()
 
@@ -128,7 +134,7 @@ def check_ui(page, url, capture):
     page.get_by_role("button", name="Review file action").click()
     page.get_by_text("I approve the displayed tool actions and destinations.").click()
     approve.click()
-    page.get_by_role("button", name="View result").click()
+    page.get_by_role("button", name="View receipt").click()
     expect(page.get_by_role("dialog")).to_contain_text("Synthetic workspace brief")
     page.get_by_label("New relative path").fill("test-folder/brief-copy.txt")
     page.get_by_role("button", name="Review file change").click()
@@ -178,6 +184,29 @@ def check_ui(page, url, capture):
     expect(page.get_by_role("button", name="Approve and run")).to_be_hidden()
     expect(page.get_by_text("In progress", exact=True)).to_be_hidden()
     screenshot(page, capture, "workspace-unsupported.png")
+    page.get_by_role("button", name="Evaluation", exact=True).click()
+    expect(page.get_by_role("dialog")).to_contain_text("32 developer-authored workflows")
+    expect(page.get_by_role("dialog")).to_contain_text("17/32 (53.1%)")
+    expect(page.get_by_role("dialog").locator("meter")).to_have_count(20)
+    page.get_by_role("button", name="Close dialog").click()
+    page.get_by_role("textbox", name="Message or objective").fill("Create the original native fixture")
+    page.get_by_role("button", name="Review plan request").click()
+    page.get_by_role("button", name="Prepare plan").click()
+    expect(page.locator("#approval-actions")).to_contain_text("Verified content from the model fixture.")
+    page.get_by_role("button", name="Approve and run").click()
+    page.get_by_role("button", name="Preview text").click()
+    expect(page.get_by_role("dialog")).to_contain_text("A Native Fixture")
+    expect(page.get_by_role("dialog")).to_contain_text("Verified content from the model fixture.")
+    page.get_by_role("button", name="Close dialog").click()
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download", exact=True).click()
+    assert download.value.suggested_filename == "Native_Fixture.docx"
+    assert Path(download.value.path()).read_bytes().startswith(b"PK")
+    page.get_by_role("textbox", name="Message or objective").fill("What is a fixture?")
+    page.get_by_role("button", name="Review plan request").click()
+    page.get_by_role("button", name="Prepare plan").click()
+    expect(page.locator("#messages")).to_contain_text("A fixture is a test input.")
+    expect(page.locator("#run")).to_be_hidden()
     assert not errors, errors
     assert not offsite, offsite
 

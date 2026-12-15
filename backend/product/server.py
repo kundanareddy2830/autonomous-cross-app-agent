@@ -20,7 +20,7 @@ from .accounts import AccountError, Accounts, SESSION_AGE, csrf_for
 from .account_integrations import account_integrations
 from .voice import Transcriber
 from .atomic_local import AtomicLocalWorkspace
-from .assistant import Assistant
+from .assistant import Assistant, MessageReply
 from .desktop_apps import DesktopApps
 from .dynamic import DynamicRuntime, PlanValidationError
 from .google_live import GoogleAccessDenied, GoogleProvider, GoogleReadFailure, GoogleTarget
@@ -28,6 +28,7 @@ from .google_runtime import GoogleRuntime
 from .horizon_catalog import seed
 from .horizon_runtime import HorizonRuntime
 from .local_artifacts import LocalArtifacts, checked
+from .office import FORMATS, extract_document
 from .plans import catalog_proposer
 from .planner_config import RecordedPlanner, hosted_planner
 from .runtime import Runtime
@@ -40,7 +41,8 @@ STATIC = {"/": ("product.html", "text/html"), "/product.js": ("product.js", "tex
           "/product.css": ("product.css", "text/css"),
           "/account.js": ("account.js", "text/javascript"),
           "/dictation.js": ("dictation.js", "text/javascript"),
-          "/recorder.js": ("recorder.js", "text/javascript")}
+          "/recorder.js": ("recorder.js", "text/javascript"),
+          "/evaluation.json": ("evaluation.json", "application/json")}
 
 TIMELINE = {
     "charged", "provider-acknowledgment", "verified", "needs-intervention", "simulated-interruption",
@@ -121,6 +123,8 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
         raise ValueError("Mock demo requires an injected provider with no OAuth client")
     # Keep the HTML and scripts paired with the running backend until restart.
     assets = {url: (mime, (FRONTEND / name).read_bytes()) for url, (name, mime) in STATIC.items()}
+    protocol = Path(__file__).resolve().parents[2] / "docs" / "HORIZON_DEVELOPER_STUDY.md"
+    assets["/evaluation-protocol.md"] = ("text/plain", protocol.read_bytes())
 
     def build(path, provider, browser_adapter, writes):
         path.mkdir(parents=True, exist_ok=True)
@@ -169,9 +173,18 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             # Request paths, OAuth material and provider exceptions are never console diagnostics.
             pass
 
-        def reply(self, status: int, mime: str, body: bytes) -> None:
+        def reply(self, status: int, mime: str, body: bytes, *, attachment: str | None = None) -> None:
+            try:
+                self.write_response(status, mime, body, attachment)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                self.close_connection = True
+
+        def write_response(self, status: int, mime: str, body: bytes, attachment: str | None) -> None:
             self.send_response(status)
-            self.send_header("Content-Type", f"{mime}; charset=utf-8")
+            self.send_header("Content-Type", mime if attachment else f"{mime}; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            if attachment:
+                self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
             self.send_header("Cache-Control", "no-store")
             if getattr(self, "session_cookie", None):
                 self.send_header("Set-Cookie", self.session_cookie)
@@ -261,17 +274,16 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                                          for alias, recipe in dynamic.artifacts.connected_selections.items()]})
             elif path.startswith("/api/artifact/") and dynamic:
                 try:
-                    _, _, _, run_id, task = path.split("/")
+                    _, _, _, run_id, task, *mode = path.split("/")
                     download, content = dynamic.download(run_id, task)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/octet-stream")
-                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-                    self.send_header("Content-Disposition", f'attachment; filename="{download}"')
-                    self.send_header("Content-Length", str(len(content)))
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.end_headers()
-                    self.wfile.write(content)
+                    if mode == ["text"] and Path(download).suffix in FORMATS:
+                        self.result({"text": extract_document(content, Path(download).suffix)})
+                    elif mode == ["receipt"] and download.endswith(".txt"):
+                        self.result(json.loads(content))
+                    elif not mode:
+                        self.reply(200, "application/octet-stream", content, attachment=download)
+                    else:
+                        raise ValueError("Preview is unavailable")
                 except (KeyError, ValueError, OSError):
                     self.result({"error": "Verified deliverable unavailable."}, 404)
             elif path.startswith("/api/run/"):
@@ -387,7 +399,10 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                         if not isinstance(goal, str):
                             raise ValueError("Enter a workflow objective.")
                         record = dynamic.preview(goal, selected=data.get("files")) if dynamic else runtime.preview(goal)
-                        result = public_run(record, dynamic)
+                        if assistant and "reply" in record:
+                            result = assistant.record_reply(goal, data.get("id"), MessageReply.model_validate(record["reply"]))
+                        else:
+                            result = public_run(record, dynamic)
                     case "/api/approve":
                         record = (dynamic.approve_digest(data["id"], data["digest"],
                                                          authorize_google=data.get("authorize_google") is True,

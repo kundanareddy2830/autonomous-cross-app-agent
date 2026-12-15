@@ -625,6 +625,8 @@ async function api(path, body) {
     headers: {"Content-Type": "application/json", "X-Workspace-Auth": "1", ...accountHeaders()},
     body: JSON.stringify(body),
   });
+  const mime = response.headers.get("Content-Type") || "";
+  if (!mime.startsWith("application/json")) throw new Error("The workspace returned an unexpected response format.");
   const result = await response.json();
   if (response.status === 401 && accountSession.profile && !["/api/login", "/api/register"].includes(path)) {
     location.reload();
@@ -909,7 +911,18 @@ function openRun(id, separate = false) {
 function reviewPlan(goal, fromComposer = false) {
   if (!goal || goal.length > 500) return notice("Enter a task objective of up to 500 characters.");
   const send = async () => {
-    const saved = await api("/api/preview", {goal, ...(isDynamic() ? {files: Array.from(state.selected)} : {})});
+    const saved = await api("/api/preview", {goal, ...(isDynamic() ? {files: Array.from(state.selected), id: state.active} : {})});
+    if (saved.reply) {
+      state.run = null;
+      rememberConversation(saved);
+      el("goal").value = "";
+      autoResizeComposer();
+      updateCharHint();
+      renderRun();
+      renderChat();
+      mode("chat");
+      return;
+    }
     if (fromComposer) {
       state.extra.push({role: "user", text: goal});
       el("goal").value = "";
@@ -920,7 +933,7 @@ function reviewPlan(goal, fromComposer = false) {
     await handleRun(saved);
   };
   const description = state.caps.planning === "configured-model" ?
-    "The configured model receives this objective and selected source names. File contents are shared only by a separate approval when required." :
+    "The configured model receives this objective and selected source names. It can make one correction request for an invalid plan. Sharing file contents requires separate approval." :
     "Prepare a plan with the current workspace settings. Review any actions before they run.";
   const preview = node("div");
   preview.append(node("p", goal, "preserve"));
@@ -1074,7 +1087,8 @@ function pendingActions(run) {
     }
     for (const write of run.writes || []) {
       if (write.google_action || hasOperatorTool(run, write) || disclosures.some((item) => item.task === write.task)) continue;
-      actions.push(actionCard(write.title || "Create a local file", {file: write.path?.split("/").pop()}, {
+      actions.push(actionCard(write.title || "Create a local file", {file: write.path?.split("/").pop(),
+        ...(write.draft ? {generated_content: write.draft} : {})}, {
         icon: appIconName(write.tool),
         consequence: "Local workspace",
       }));
@@ -1279,15 +1293,16 @@ function artifactRow(run, artifact) {
   const row = node("div", "", "artifact");
   const icon = node("span", "", "tile-icon" + (styleMeta.cls ? " " + styleMeta.cls : ""));
   icon.setAttribute("aria-hidden", "true");
-  icon.append(svgIcon(fileIconName(filename), 17));
+  icon.append(svgIcon(artifact.kind === "folder" ? "folder" : fileIconName(filename), 17));
   row.append(icon);
 
   const info = node("div", "", "artifact-info");
   info.append(node("strong", filename, "artifact-name"));
   const meta = node("div", "", "artifact-meta");
   meta.append(
-    node("span", styleMeta.badge, "artifact-badge" + (styleMeta.cls ? " " + styleMeta.cls : "")),
-    node("span", fileTypeLabel(filename, task?.app)),
+    node("span", artifact.kind === "folder" ? "FOLDER" : artifact.kind === "receipt" ? "RECEIPT" : styleMeta.badge,
+      "artifact-badge" + (styleMeta.cls ? " " + styleMeta.cls : "")),
+    node("span", artifact.kind === "folder" ? artifact.path : artifact.kind === "receipt" ? "Execution receipt" : fileTypeLabel(filename, task?.app)),
     node("span", "·"),
     node("span", "Verified")
   );
@@ -1295,9 +1310,18 @@ function artifactRow(run, artifact) {
   row.append(info);
 
   const actions = node("div", "", "artifact-actions");
-  if (task?.app === "managed-file") {
-    const viewBtn = button("View result", () => showManaged(link));
+  if (artifact.kind === "folder" || artifact.kind === "receipt") {
+    const viewBtn = button("View receipt", () => showManaged(link));
     viewBtn.prepend(svgIcon("eye", 14));
+    actions.append(viewBtn);
+  } else if (/\.(docx|xlsx|pptx|pdf)$/i.test(filename)) {
+    const viewBtn = button("Preview text", () => perform("Opening verified document…", async () => {
+      const {text} = await api(link + "/text");
+      const download = node("a", "Download file", "artifact-download");
+      download.href = link;
+      download.download = filename;
+      dialog(filename, node("pre", text, "preserve"), download);
+    }));
     actions.append(viewBtn);
   } else if (isTextPreviewable(filename, task?.app)) {
     const prevBtn = button("Preview", () => previewTextArtifact(link, filename));
@@ -1309,11 +1333,13 @@ function artifactRow(run, artifact) {
     nextBtn.prepend(svgIcon("replan", 14));
     actions.append(nextBtn);
   }
-  const anchor = node("a", "Download", "artifact-download");
-  anchor.href = link;
-  anchor.download = "";
-  anchor.prepend(svgIcon("download", 14));
-  actions.append(anchor);
+  if (artifact.kind !== "folder" && artifact.kind !== "receipt") {
+    const anchor = node("a", "Download", "artifact-download");
+    anchor.href = link;
+    anchor.download = "";
+    anchor.prepend(svgIcon("download", 14));
+    actions.append(anchor);
+  }
   row.append(actions);
   return row;
 }
@@ -1618,6 +1644,9 @@ function renderRun() {
 
   const metrics = node("p", "Remaining calls: " + run.remaining + " · Workflow ID: " + run.id +
     (run.graph ? ` · Graph depth: ${run.graph.depth}` : ""), "adv-metrics");
+  const charges = (run.events || []).filter((event) => event.event === "charged");
+  metrics.append(document.createTextNode(` · Verification reads: ${charges.filter((event) => event.role === "verification").length}` +
+    ` · Dispatches: ${charges.filter((event) => event.role === "mutation").length} · Preserved tasks: ${steps.filter((step) => step.preserved).length}`));
   const list = node("ul", "", "adv-list");
   for (const step of steps) {
     if (step.needs?.length) list.append(node("li", (step.label || step.app) + " follows " + step.needs.map((task) => taskLabel(task, run)).join(", ")));
@@ -1805,7 +1834,7 @@ function managedRead(path) {
 
 function showManaged(link) {
   return perform("Opening verified file result…", async () => {
-    const result = await api(link);
+    const result = await api(link + "/receipt");
     const content = node("div");
     if (Array.isArray(result.entries)) {
       const list = node("nav");
@@ -2119,7 +2148,7 @@ function attachGoogle(kind, id, title = "") {
         await showApps(true);
       });
     });
-  form.elements.alias.pattern = "[a-zA-Z][a-zA-Z0-9-]{0,30}";
+  form.elements.alias.pattern = "[a-zA-Z][a-zA-Z0-9\\-]{0,30}";
   if (kind === "sheet-target") {
     const check = node("input");
     check.type = "checkbox";
@@ -2247,6 +2276,59 @@ el("close-sidebar").addEventListener("click", () => toggleSidebar(false));
 el("new-chat").addEventListener("click", newChat);
 el("export-chat").addEventListener("click", exportChat);
 el("help-btn").addEventListener("click", showHelp);
+el("results-btn").addEventListener("click", () => perform("Loading archived evaluation…", async () => {
+  const report = await api("/evaluation.json");
+  const body = node("div");
+  body.append(node("p", "Controlled offline evaluation of 32 developer-authored workflows across four comparison arms. These results are separate from your live runs. The assignments were purposive and the comparisons do not establish a general superiority claim."));
+  const fraction = (n, d) => d ? `${n}/${d} (${(100 * n / d).toFixed(1)}%)` : "Unavailable";
+  for (const row of report.rows.filter((item) => item.dimension === "overall")) {
+    const section = node("section");
+    const bar = node("meter");
+    bar.max = row.available;
+    bar.value = row.complete;
+    bar.setAttribute("aria-label", `${row.arm} verified workflow completion`);
+    section.append(node("h3", row.arm), bar, describe({
+      workflow_completion: fraction(row.complete, row.available),
+      task_completion: fraction(row.verified_tasks, row.planned_task_nodes),
+      fault_recovery: fraction(row.recovered, row.fired_runs),
+      progress_preserved: fraction(row.retained, row.retention_opportunities),
+      intervention_required: fraction(row.intervention_required, row.available),
+      duplicate_dispatches: row.duplicate_dispatches, duplicate_commits: row.duplicate_commits,
+      unsafe_attempts: row.unsafe_attempts, unsafe_effects: row.unsafe_effects,
+      verification_calls: row.verification_calls, tool_calls: row.total_calls,
+      execution_seconds: row.elapsed_seconds.toFixed(2),
+    }));
+    body.append(section);
+  }
+  const sizes = node("details");
+  sizes.append(node("summary", "Workflow size comparison"));
+  for (const size of ["3", "6", "12", "20"]) {
+    sizes.append(node("h3", `${size} tasks`));
+    for (const row of report.rows.filter((item) => item.dimension === "size" && item.level === size)) {
+      const meter = node("meter");
+      meter.max = row.available;
+      meter.value = row.complete;
+      const label = `${row.arm}: ${fraction(row.complete, row.available)}`;
+      meter.setAttribute("aria-label", label);
+      const line = node("p", label + " ");
+      line.append(meter);
+      sizes.append(line);
+    }
+  }
+  const evidence = node("a", "Download sanitized metrics", "artifact-download");
+  evidence.href = "/evaluation.json";
+  evidence.download = "workspace-agent-evaluation.json";
+  const protocol = node("a", "Read the study protocol", "artifact-download");
+  protocol.href = "/evaluation-protocol.md";
+  protocol.target = "_blank";
+  protocol.rel = "noopener";
+  const provenance = node("details");
+  provenance.append(node("summary", "Source and provenance"), node("p", report.source + " · " + report.revision),
+    node("p", "Aggregate SHA-256 " + report.aggregate_sha256), node("p", "Package SHA-256 " + report.package_sha256),
+    evidence, protocol);
+  body.append(sizes, provenance);
+  dialog("Research evaluation", body);
+}));
 el("jump-bottom").addEventListener("click", scrollEnd);
 el("scroll-area").addEventListener("scroll", updateJumpButton);
 el("app-rail").addEventListener("click", () => { toggleSidebar(false); showApps(); });

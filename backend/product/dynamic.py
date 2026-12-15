@@ -4,6 +4,7 @@ from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 from typing import Annotated
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderErro
 from .horizon_catalog import Task
 from .connected_effects import REMOTE
 from .horizon_runtime import HorizonRuntime
-from .local_artifacts import ArtifactObservation, LocalArtifacts, RESERVED, checked
+from .local_artifacts import ArtifactObservation, LocalArtifacts, NAMED_OUTPUTS, RESERVED, checked, output_filename
 from .office import FORMATS
 from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS
 from .research_web import public_url
@@ -34,12 +35,19 @@ class PlanNode(BaseModel):
     title: Title
     inputs: list[Annotated[str, StringConstraints(min_length=3, max_length=90)]] = Field(max_length=4)
     arguments: str | dict | None = None
+    filename: str | None = Field(default=None, max_length=90)
 
 
 class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     tasks: list[PlanNode] = Field(max_length=12)
     unsupported: list[Title] = Field(max_length=6)
+
+
+class PlanningReply(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    kind: str = Field(pattern="^(answer|clarification)$")
+    text: str = Field(min_length=1, max_length=3500)
 
 
 class PlanValidationError(ValueError):
@@ -92,9 +100,12 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                  "arguments": {"action": "write-document", "path": "Briefings/overview.docx",
                                "text": "A short draft for the requested topic."}},
             ])
-        if name in {"write-txt", "write-docx", "write-pdf", "write-pptx"}:
+        if name in NAMED_OUTPUTS:
             contract["minimum_inputs"] = 0
-            contract["inline_arguments"] = "Optional draft text written when the user asks for original prose; never substitute for required source data."
+            contract["inline_arguments"] = ("Generate the actual document content as one string when original writing is requested. "
+                                            "Use literal CSV with a header for a workbook. Never replace required sources with invented data.")
+            contract["title"] = "The document heading, not a task instruction. Respect the requested title."
+            contract["filename"] = f"Optional exact flat output filename ending in {tool.suffix}."
         if name in CONNECTED_READS:
             source, _ = CONNECTED_READS[name]
             if source not in sources:
@@ -171,11 +182,17 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
                 csv_input = producer is not None and producer.suffix in {".csv", ".xlsx"}
             else:
                 raise PlanValidationError(f"{location}.inputs.{index-1} must reference an available source field or task result")
-            if node.tool in {"profile-csv", "export-csv", "write-xlsx"} and not csv_input:
+            if node.tool in {"profile-csv", "export-csv", "write-xlsx"} and not (csv_input or
+                    node.tool == "write-xlsx" and namespace == "input" and owner.startswith("plan-")):
                 raise PlanValidationError("CSV tools require an appropriate source or producer")
             bindings[f"input_{index}"] = (origin, field)
             if namespace == "input" and Path(owner).suffix in FORMATS and field == "text":
                 bindings[f"provenance_{index}"] = (origin, "sha256")
+        if node.filename:
+            match = re.fullmatch(r"input:(plan-[a-f0-9]{64})\.text", node.filename)
+            if node.tool not in NAMED_OUTPUTS or not match or sources.get(match[1]) != ["text"]:
+                raise PlanValidationError(f"{location}.filename must be an approved document filename")
+            bindings["filename"] = ("drive:" + match[1], "text")
         tasks[node.id] = Task(node.id, node.tool, node.title, bindings)
     ordered = []
     while tasks:
@@ -279,15 +296,20 @@ class DynamicRuntime(HorizonRuntime):
                                   operator_tools=self.artifacts.operator_catalog())
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
-            '"title":"short title","inputs":["input:filename.field","task:task-id.result"],"arguments":null}],"unsupported":[]}. '
+            '"title":"document heading or action label","inputs":["input:filename.field","task:task-id.result"],"arguments":null,"filename":null}],"unsupported":[]}. '
+            'For a question or greeting instead return {"kind":"answer","text":"natural response"}. '
+            'When a necessary target or source is missing, return {"kind":"clarification","text":"one specific question"}. '
+            "Never claim an action was executed or verified. "
             "Use 1 to 12 tasks, or no tasks if no supported work exists. "
             "Task dependencies come from input references; keep independent work independent. "
             "Each inputs entry is exactly one reference string. Use input:<source alias>.<field> or task:<task id>.result. "
-            "Keep the full filename, including its extension, in a file source alias. Do not invent fields or use literal values. "
+            "Keep the full filename, including its extension, in a file source alias. Do not invent fields or put literal values in inputs. "
             "Use optional arguments only where the tool catalog explicitly permits it. For local folders and files inside the managed workspace, "
             "use managed-file with workspace-relative paths. Google Drive is a separate destination and must only be used when requested. "
             "To create a folder and a new Word document inside it, use the two managed-file contracts shown in the catalog. "
-            "Put the actual requested prose in the Word recipe and leave verification to the tool's independent read-back. "
+            "Put the actual requested prose in the Word recipe, give it the requested document heading, and leave verification to the tool's independent read-back. "
+            "For original prose, do the writing now and put the full drafted content in the writer arguments, with inputs empty when no source is requested. "
+            "An original writing request does not require a connected source. Use the actual requested topic or title as the document heading and preserve the requested filename. "
             "If a tool has exact_inputs_in_order, copy that complete array verbatim, including order. "
             "Examples demonstrate syntax only. Include only steps needed by the natural-language objective. "
             "Bind individual Google fields directly when a tool takes scalar inputs. A connected read task result is CSV, "
@@ -304,22 +326,31 @@ class DynamicRuntime(HorizonRuntime):
         csv_sources = self._csv_sources().intersection(sources)
         if csv_sources:
             prompt_data["connected_csv_sources"] = sorted(csv_sources)
-        reply = self.model.generate(PlannerPrompt(instruction, encode(prompt_data), 1), timeout=45)
-        if len(reply.content) > 16_000:
-            raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
-        try:
-            proposal = Proposal.model_validate_json(reply.content)
-        except ValidationError as exc:
-            issue = exc.errors(include_input=False, include_context=False, include_url=False)[0]
-            known = {"tasks", "unsupported", "inputs", "arguments", "tool", "title", "id"}
-            path = ".".join(str(part) if type(part) is int or part in known else "unknown_field"
-                            for part in issue["loc"]) or "plan"
-            raise PlanValidationError(f"Invalid proposal at {path} ({issue['type']}).") from None
-        if not google_connected and any(node.tool in REMOTE for node in proposal.tasks):
-            raise PlanValidationError("Connect Google in Apps before planning a Google change.")
-        return self.preview_proposal(proposal, budget=budget, model=self.model.name,
-                                     usage=reply.usage.model_dump() if reply.usage else None,
-                                     goal=goal, sources=sources)
+        for attempt in (1, 2):
+            reply = self.model.generate(PlannerPrompt(instruction, encode(prompt_data), attempt), timeout=45)
+            if len(reply.content) > 16_000:
+                raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
+            try:
+                value = json.loads(reply.content)
+                if isinstance(value, dict) and "kind" in value:
+                    return {"reply": PlanningReply.model_validate(value).model_dump()}
+                proposal = Proposal.model_validate(value)
+                if not google_connected and any(node.tool in REMOTE for node in proposal.tasks):
+                    raise PlanValidationError("Connect Google in Apps before planning a Google change.")
+                return self.preview_proposal(proposal, budget=budget, model=self.model.name,
+                                             usage=reply.usage.model_dump() if reply.usage else None,
+                                             goal=goal, sources=sources)
+            except PlanValidationError as error:
+                guidance = str(error)
+            except ValidationError as exc:
+                known = {"tasks", "unsupported", "inputs", "arguments", "tool", "title", "id", "filename", "kind", "text"}
+                location = ".".join(str(part) if type(part) is int or part in known else "unknown_field"
+                                    for part in exc.errors(include_input=False)[0]["loc"])
+                guidance = "Check the response fields at " + (location or "the top level") + "."
+            except json.JSONDecodeError:
+                guidance = "Use one of the exact response formats and include every required field."
+            prompt_data["previous_validation_error"] = guidance
+        raise PlanValidationError("The model could not prepare a valid response. " + guidance)
 
     def preview_proposal(self, proposal: Proposal, *, budget: int = 400, model: str,
                          usage: dict | None = None, original_run: str | None = None,
@@ -362,6 +393,15 @@ class DynamicRuntime(HorizonRuntime):
         operators = self.artifacts.operator_catalog()
         normalized = []
         for index, node in enumerate(proposal.tasks):
+            bound_name = node.filename and node.filename.removeprefix("input:").removesuffix(".text")
+            if node.filename and not (node.filename.startswith("input:plan-") and bound_name in sources):
+                try:
+                    value = output_filename(node.filename, node.tool)
+                except ValueError as error:
+                    raise PlanValidationError(str(error)) from None
+                name = self.artifacts.store_plan_input(value)
+                sources[name] = ["text"]
+                node = node.model_copy(update={"filename": f"input:{name}.text"})
             if node.tool == "managed-file" and node.arguments is not None and node.tool in operators:
                 try:
                     args = json.loads(node.arguments) if isinstance(node.arguments, str) else node.arguments
@@ -418,7 +458,7 @@ class DynamicRuntime(HorizonRuntime):
                             f"tasks.{index}.inputs must reference the managed folder for this document destination."
                         ) from exc
                     raise PlanValidationError(f"tasks.{index}.arguments do not match the tool's action contract.") from exc
-            elif node.tool not in {"write-txt", "write-docx", "write-pdf", "write-pptx"} or not isinstance(node.arguments, str):
+            elif node.tool not in NAMED_OUTPUTS or not isinstance(node.arguments, str):
                 raise PlanValidationError("This tool requires verified source references")
             name = self.artifacts.store_plan_input(value)
             sources[name] = ["text"]
@@ -589,12 +629,19 @@ class DynamicRuntime(HorizonRuntime):
             raise ValueError("Unknown verified artifact")
         return self.artifacts.download(step["target"], f"{run_id}/{task}")
 
-    def _public_artifact_path(self, step: dict, record: dict) -> str:
+    def _public_artifact(self, step: dict, record: dict) -> dict:
+        fields = record["approved"][step["target"]]
+        artifact = {"task": step["id"], "kind": "file",
+                    "download": f'/api/artifact/{record["id"]}/{step["id"]}'}
         if step["app"] == "managed-file":
-            recipe = json.loads(record["approved"][step["target"]]["input_1"])
+            recipe = self.artifacts.managed.validate(fields["input_1"]) if self.artifacts.managed else json.loads(fields["input_1"])
             if recipe["action"] == "write-document":
-                return "managed/" + recipe["path"]
-        return self.artifacts.artifact_path(step["target"]).relative_to(self.artifacts.root).as_posix()
+                return {**artifact, "path": "managed/" + recipe["path"]}
+            if recipe["action"] == "mkdir":
+                return {**artifact, "kind": "folder", "path": "managed/" + recipe["path"]}
+            artifact["kind"] = "receipt"
+        path = self.artifacts.artifact_path(step["target"], fields)
+        return {**artifact, "path": path.relative_to(self.artifacts.root).as_posix()}
 
     def public_details(self, record: dict) -> dict:
         actions = self.remote_preview(record)
@@ -607,15 +654,16 @@ class DynamicRuntime(HorizonRuntime):
             "operator_actions": operator,
             "approval_digest": self._stage_digest(record, actions, disclosures, operator) if record["steps"] else None,
             "artifacts": [
-                {"task": step["id"], "download": f'/api/artifact/{record["id"]}/{step["id"]}',
-                 "path": self._public_artifact_path(step, record)}
+                self._public_artifact(step, record)
                 for step in record["steps"] if step["status"] == "verified" and step["app"] not in REMOTE
             ],
             "writes": [
-                {"task": step["id"], "title": payload["label"], "tool": step["app"],
+            {"task": step["id"], "title": payload["label"], "tool": step["app"],
                  **({"google_action": actions[step["target"]]} if step["app"] in REMOTE else
-                    {"path": self.artifacts.artifact_path(step["target"]).relative_to(self.artifacts.root).as_posix()}),
+                    {"path": self.artifacts.artifact_path(step["target"], payload).relative_to(self.artifacts.root).as_posix()}),
                  "input_references": step["bindings"],
+                 **({"draft": payload["input_1"]} if step["app"] in NAMED_OUTPUTS and
+                    step["bindings"].get("input_1", [""])[0].startswith("drive:plan-") else {}),
                  "source_file_sha256": {field: value for field, value in payload.items()
                                         if field.startswith("provenance_")},
                  "input_sha256": {field: sha256(encode(value).encode()).hexdigest()

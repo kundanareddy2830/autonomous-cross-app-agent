@@ -42,6 +42,7 @@ if ($SingleOperator) {
     if ($GoogleDirectory) { $EnableGmail = $true }
     if ($EnableGmailSend -and !$EnableGoogleWrites) { throw 'Gmail sending requires Google writes to be enabled explicitly.' }
     if (!$PSBoundParameters.ContainsKey('PlanLimit')) { $PlanLimit = 7 }
+    if (!$PSBoundParameters.ContainsKey('SynthesisLimit')) { $SynthesisLimit = 3 }
 }
 $python = Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
 Push-Location $PSScriptRoot

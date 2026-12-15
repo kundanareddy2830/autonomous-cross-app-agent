@@ -26,6 +26,16 @@ TARGET = re.compile(r"([a-z-]+):([a-f0-9]{32})/([a-z][a-z0-9-]{0,31})")
 MAX_BYTES = FIELDS_LIMIT * 4
 RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
             *(f"lpt{i}" for i in range(1, 10))}
+NAMED_OUTPUTS = {"write-txt", "write-docx", "write-pdf", "write-xlsx", "write-pptx", "write-report", "write-outline", "write-checklist"}
+
+
+def output_filename(name: str, tool: str) -> str:
+    if (tool not in NAMED_OUTPUTS or not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}\.[A-Za-z0-9]{2,4}", name)
+            or name.split(".", 1)[0].rstrip().lower() in RESERVED
+            or Path(name).suffix != TOOLS[tool].suffix):
+        raise ValueError("Use a workspace filename with the selected document format")
+    return name
 
 
 def checked(path: Path, *, regular: bool = False) -> None:
@@ -283,30 +293,36 @@ class LocalArtifacts:
         except (OSError, ValueError, RecursionError):
             return None
 
-    def artifact_path(self, target: str) -> Path:
+    def artifact_path(self, target: str, fields: dict | None = None) -> Path:
         match = TARGET.fullmatch(target)
         if match is None or match[1] not in TOOLS:
             raise ValueError("Unsupported local destination")
         tool, run, task = match.groups()
         if task in RESERVED:
             raise ValueError("Reserved artifact name")
-        return self.outputs / run / (task + TOOLS[tool].suffix)
+        name = (fields or {}).get("filename")
+        return self.outputs / run / (output_filename(name, tool) if name else task + TOOLS[tool].suffix)
 
     def download(self, target: str, operation: str) -> tuple[str, bytes]:
-        path = self.artifact_path(target)
-        raw = read_bytes(path)
         with closing(sqlite3.connect(self.database)) as db:
-            receipt = db.execute("SELECT digest FROM receipts WHERE target=? AND operation=?",
+            receipt = db.execute("SELECT payload, digest FROM receipts WHERE target=? AND operation=?",
                                  (target, operation)).fetchone()
-        if receipt != (sha256(raw).hexdigest(),):
+        if receipt is None:
+            raise ValueError("Verified receipt is unavailable")
+        fields = json.loads(receipt[0])
+        path = self.artifact_path(target, fields)
+        raw = read_bytes(path)
+        if receipt[1] != sha256(raw).hexdigest():
             raise ValueError("File no longer matches its verified receipt")
-        if target.startswith("managed-file:") and self.managed and (record := json.loads(raw)).get("action") == "write-document":
-            with closing(sqlite3.connect(self.database)) as db:
-                payload, = db.execute("SELECT payload FROM receipts WHERE target=?", (target,)).fetchone()
-            document = self.managed.document_bytes(json.loads(payload)["input_1"])
-            if sha256(document).hexdigest() != record["sha256"]:
-                raise ValueError("Document no longer matches its verified receipt")
-            return Path(record["path"]).name, document
+        if target.startswith("managed-file:") and self.managed:
+            record = json.loads(raw)
+            if record.get("action") == "write-document":
+                document = self.managed.document_bytes(fields["input_1"])
+                if sha256(document).hexdigest() != record["sha256"]:
+                    raise ValueError("Document no longer matches its verified receipt")
+                return Path(record["path"]).name, document
+            if "directory" in record and not self.managed.confirms(fields["input_1"], record):
+                raise ValueError("Verified folder no longer exists")
         return path.name, raw
 
     def store_plan_input(self, value: str) -> str:
@@ -327,17 +343,17 @@ class LocalArtifacts:
                 fields, operation, result = evidence
                 return ArtifactObservation(target, 1, fields, operation, result=result)
             return None
-        path = self.artifact_path(target)
         with closing(sqlite3.connect(self.database)) as db:
             receipt = db.execute("SELECT operation, payload, digest FROM receipts WHERE target=?", (target,)).fetchone()
         if receipt is None:
             return None
         operation, payload, digest = receipt
         try:
+            fields = json.loads(payload)
+            path = self.artifact_path(target, fields)
             raw = read_bytes(path)
             if sha256(raw).hexdigest() != digest:
                 return None
-            fields = json.loads(payload)
             if path.suffix in FORMATS:
                 try:
                     result = extract_document(raw, path.suffix)
@@ -369,7 +385,7 @@ class LocalArtifacts:
             except (OSError, ValueError, sqlite3.Error) as exc:
                 raise ConnectionError("Remote operation requires read-back") from exc
             return
-        path = self.artifact_path(target)
+        path = self.artifact_path(target, fields)
         tool = TOOLS[target.split(":", 1)[0]]
         try:
             values = [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]

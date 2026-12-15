@@ -1,5 +1,11 @@
 # Progress
 
+## Review frontend fixes
+
+Confirmed that the existing managed `PPAE_Review` directory and its Word document are physically present. The older `AI_Review_Demo.docx` retained its original heading and bytes. New authoring plans accept original prose and an exact local filename, preserve the document heading, and show drafted content before approval. The separate source-synthesis tool retains disclosure approval. Plan mode accepts conversational answers and targeted clarification and allows one correction after invalid plan output.
+
+The frontend separates folders and receipts from downloadable files, previews extracted text from independently verified Office and PDF bytes, and handles client disconnects without a second write. The Evaluation view publishes 20 sanitized rows from the archived developer-authored study, with aggregate and package hashes. The 51 focused tests and Chrome frontend regression passed, and the frozen package digests matched. Live acceptance of this revision still needs the local credentialed app to restart.
+
 ## December 15, 2026 — Single-operator integration consolidation
 
 The live managed Word workflow remains intact. Its file hash still matches the original acceptance, and the earlier Google effects, Gmail draft and Windows receipts were reused. An older app process was serving live checkout assets against its older API and could not open the conversation UI. The backend now loads one frontend bundle at startup, and Windows launch checks for an occupied port before prompting for a key. The Apps panel reports enabled writes, Gmail sending and dictation separately from Google connection status. An existing process-scoped Groq key can be reused without a repeated prompt.

@@ -36,6 +36,38 @@ def status(record):
     return {step["id"]: step["status"] for step in record["steps"]}
 
 
+def test_malformed_planning_reply_can_be_corrected_to_a_conversational_answer(tmp_path):
+    (tmp_path / "inputs").mkdir()
+    model = MockPlannerModel(('{"text":"wrong response shape"}', '{"kind":"answer","text":"The Moon reflects sunlight."}'))
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), model)
+    assert runtime.preview("Why does the Moon shine?") == {
+        "reply": {"kind": "answer", "text": "The Moon reflects sunlight."}}
+    assert runtime.history() == []
+
+
+@pytest.mark.parametrize("tool,filename,text,expected", [
+    ("write-docx", "Artificial_Intelligence.docx", "AI systems learn from examples.", "Artificial Intelligence\nAI systems"),
+    ("write-xlsx", "Artificial_Intelligence.xlsx", "Area,Use\nMedicine,Screening", "Medicine,Screening"),
+])
+def test_original_content_uses_exact_named_output_and_needs_no_source(tmp_path, tool, filename, text, expected):
+    from backend.product.office import extract_document
+
+    (tmp_path / "inputs").mkdir()
+    task = {"id": "report", "tool": tool, "title": "Artificial Intelligence", "inputs": [],
+            "arguments": text, "filename": filename}
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()),
+                             MockPlannerModel((json.dumps({"tasks": [task], "unsupported": []}),)))
+    preview = runtime.preview("Create an original document", selected=[])
+    detail = runtime.public_details(preview)
+    assert detail["writes"][0]["draft"] == text
+    runtime.approve_digest(preview["id"], detail["approval_digest"])
+    final = runtime.advance(preview["id"])
+    assert status(final)=={"report":"verified"}
+    name, raw = runtime.download(preview["id"], "report")
+    assert name == filename and (tmp_path / "outputs" / preview["id"] / filename).read_bytes() == raw
+    assert expected in extract_document(raw, filename[filename.rindex("."):])
+
+
 @pytest.mark.parametrize("read,write,references,write_inputs", [
     ("read-google-sheet", "write-google-sheet", ["input:google-sheet.period", "input:google-sheet.revenue"],
      ["input:google-drive.period", "input:google-drive.revenue"]),
