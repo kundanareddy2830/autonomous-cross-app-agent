@@ -8,6 +8,8 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.util import find_spec
 import json
+import logging
+import traceback
 import os
 import re
 from pathlib import Path
@@ -446,8 +448,13 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
                 self.result({"error": "Action rejected. Check the goal, exact write preview and connection settings."}, 400)
             except (ConnectionError, FileNotFoundError):
                 self.result({"error": "Provider evidence unavailable. Resume to check the saved state."}, 503)
-            except Exception:
-                self.result({"error": "Execution interrupted. Inspect the saved run before resuming."}, 500)
+            except Exception as error:
+                frames = traceback.extract_tb(error.__traceback__)
+                location = frames[-1] if frames else None
+                logging.error("Product request failed: %s at %s:%s", type(error).__name__,
+                              location.name if location else "unknown", location.lineno if location else 0)
+                self.result({"error": "Execution interrupted. Inspect the saved run before resuming.",
+                             "category": "internal_error"}, 500)
 
     lock = directory.absolute() / "dynamic-session.sqlite"
     if dynamic_workspace and (lock.exists() or lock.is_symlink()):

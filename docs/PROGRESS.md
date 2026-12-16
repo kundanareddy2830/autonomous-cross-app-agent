@@ -297,4 +297,12 @@ The owner reported successful standalone JSON generation using Groq SDK 1.7.0. T
 The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequent authorized outcomes. The warehouse graph completed three verified local operations. Follow-up work adds checked checklist and CSV content, sanitized proposal diagnostics and composable Google source fields. The mixed runtime uses the existing profile-bound Google reader and local Enhanced PPAE executor. It has been tested against mocked provider responses.
 # Backend product expansion
 
+### Final planner error hardening
+
+Malformed CSV now produces a bounded, repairable plan validation error. Unexpected
+request errors log only the exception class and code location. The prior live
+HTTP 500 cannot be attributed to this defect without its original exception.
+The sequential Windows suite passed with 537 tests and 2 skips. Phase 1 live
+acceptance remains open pending fresh authorized hosted requests.
+
 The dynamic workspace now exposes file upload and selection, saved runs, staged hosted synthesis consent, and operator-selected Google sources. The existing PPAE runtime executes local artifacts and approved create-only Google effects. See [the backend API contract](BACKEND_API.md) for startup, scope and the live acceptance gate.

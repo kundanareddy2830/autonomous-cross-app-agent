@@ -369,3 +369,15 @@ def test_public_read_permission_clarification_is_corrected_once(tmp_path):
     assert plan["steps"][0]["app"] == "extract-website"
     assert len(calls) == 2
     assert "No Google connection" in json.loads(calls[1].user)["previous_validation_error"]
+
+
+def test_malformed_csv_is_a_repairable_plan_error(tmp_path):
+    (tmp_path / "inputs").mkdir()
+    def proposal(content):
+        task = {**node("table", "write-xlsx"), "arguments": content, "filename": "table.xlsx"}
+        return json.dumps({"tasks": [task], "unsupported": [], "reply": None})
+
+    model = MockPlannerModel((proposal('item,count\n"unterminated'), proposal('item,count\nValve,18')))
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), model)
+    record = runtime.preview("Create a local workbook named table.xlsx")
+    assert record["steps"][0]["app"] == "write-xlsx"

@@ -17,7 +17,10 @@ def extract(values: list[str]) -> str:
 
 
 def csv_rows(value: str) -> list[list[str]]:
-    rows = list(csv.reader(StringIO(value), strict=True))
+    try:
+        rows = list(csv.reader(StringIO(value), strict=True))
+    except csv.Error:
+        raise ValueError("Expected well-formed rectangular CSV") from None
     if (not rows or not rows[0] or len(rows[0]) > 40 or len(rows) > 501
             or any(len(row) != len(rows[0]) for row in rows)):
         raise ValueError("Expected a rectangular CSV with at most 500 data rows and 40 columns")
