@@ -1,14 +1,24 @@
 """Bounded public HTTPS extraction and opt-in Brave search."""
 
 import http.client
+import errno
 from html.parser import HTMLParser
 import ipaddress
 import json
 import socket
 import ssl
+from time import sleep
 from urllib.parse import urlencode, urlsplit
 
 import certifi
+
+
+class RetrievalFailure(ConnectionError):
+    def __init__(self, category: str, *, transient: bool = False, attempts: int = 1):
+        self.category = category
+        self.transient = transient
+        self.attempts = attempts
+        super().__init__(category)
 
 
 def public_url(value: str) -> tuple[str, str]:
@@ -51,7 +61,7 @@ def exchange(value, headers, *, method="GET", data=None, limit=262_144):
 def fetch(value, headers):
     status, response, body = exchange(value, headers)
     if status != 200:
-        raise ConnectionError(f"Website returned HTTP {status}")
+        raise RetrievalFailure(f"http-{status}", transient=status in {408, 500, 502, 503, 504})
     return response.get("content-type", "").partition(";")[0].lower(), body
 
 
@@ -79,6 +89,25 @@ class WebResearch:
         self.brave_key = brave_key
         self.reader = reader
 
+    def _retrieve(self, value):
+        headers = {"Accept": "text/html,text/plain", "User-Agent": "WorkspaceAgent/1"}
+        for attempt in (1, 2):
+            try:
+                return self.reader(value, headers)
+            except RetrievalFailure as error:
+                category, transient = error.category, error.transient
+            except socket.gaierror as error:
+                category, transient = "dns", error.errno in {socket.EAI_AGAIN, 11002}
+            except ssl.SSLError:
+                category, transient = "tls", False
+            except (TimeoutError, ConnectionResetError, ConnectionAbortedError, http.client.RemoteDisconnected):
+                category, transient = "connection-interrupted", True
+            except OSError as error:
+                category, transient = "connection", error.errno in {errno.ECONNRESET, errno.ETIMEDOUT}
+            if not transient or attempt == 2:
+                raise RetrievalFailure(category, transient=transient, attempts=attempt) from None
+            sleep(0.2)
+
     def run(self, tool, value):
         if tool == "search-web":
             if not self.brave_key or not 1 <= len(value.strip()) <= 200:
@@ -91,14 +120,14 @@ class WebResearch:
                 {key: str(item.get(key, ""))[:800] for key in ("title", "url", "description")}
                 for item in items[:5]]}, ensure_ascii=False, indent=2)
         public_url(value)
-        mime, body = self.reader(value, {"Accept": "text/html,text/plain", "User-Agent": "WorkspaceAgent/1"})
+        mime, body = self._retrieve(value)
         text = body.decode("utf-8", errors="replace")
         if mime == "text/html":
             parser = VisibleText()
             parser.feed(text)
             text = "\n".join(parser.parts)
         elif mime != "text/plain":
-            raise ValueError("Only HTML and plain text are supported")
+            raise RetrievalFailure("unsupported-media")
         if not text.strip():
-            raise ValueError("No extractable text")
+            raise RetrievalFailure("empty-content")
         return f"Source URL: {value}\nRetrieved content (untrusted)\n\n{text[:12000]}"

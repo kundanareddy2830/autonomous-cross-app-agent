@@ -59,6 +59,40 @@ def test_malformed_planning_reply_can_be_corrected_to_a_conversational_answer(tm
     assert runtime.history() == []
 
 
+@pytest.mark.parametrize("invalid", ["nested-task", "oversized", "overdeep-json"])
+def test_workflow_prompt_and_bounded_correction_keep_all_tasks(tmp_path, invalid):
+    (tmp_path / "inputs").mkdir()
+    nodes = [{**node(f"note-{i}", "write-txt"), "arguments": f"Note {i}", "filename": f"note-{i}.txt"}
+             for i in range(8)]
+    valid = json.dumps({"tasks": nodes, "unsupported": [], "reply": None})
+    malformed = {
+        "nested-task": json.dumps({"tasks": [*nodes[:4], [nodes[4]], *nodes[5:]], "unsupported": [], "reply": None}),
+        "oversized": " " * 16_001,
+        "overdeep-json": "[" * 2_000 + "]" * 2_000,
+    }[invalid]
+    prompts = []
+
+    def transport(request, _timeout):
+        body = json.loads(request.data)
+        assert body["response_format"]["json_schema"]["strict"] is True
+        instructions, objective = (item["content"] for item in body["messages"])
+        assert '"unsupported":[],"reply":null' in instructions
+        assert "structured arguments as a JSON object serialized inside a string" in instructions
+        prompts.append(json.loads(objective))
+        content = malformed if len(prompts) == 1 else valid
+        return json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": content}}]}).encode()
+
+    model = HostedPlannerModel(endpoint="https://api.groq.com/openai/v1/chat/completions",
+                               model="openai/gpt-oss-20b", api_key="offline-test", transport=transport)
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), model)
+    record = runtime.preview("Write eight independent local notes")
+    assert len(prompts) == 2 and "previous_validation_error" not in prompts[0]
+    assert "previous_validation_error" in prompts[1]
+    if invalid == "nested-task":
+        assert "tasks.4" in prompts[1]["previous_validation_error"]
+    assert list(status(record)) == [task["id"] for task in nodes]
+
+
 @pytest.mark.parametrize("tool,filename,text,expected", [
     ("write-docx", "Artificial_Intelligence.docx", "AI systems learn from examples.", "Artificial Intelligence\nAI systems"),
     ("write-xlsx", "Artificial_Intelligence.xlsx", "Area,Use\nMedicine,Screening", "Medicine,Screening"),
@@ -312,3 +346,26 @@ def test_hosted_planner_receives_objective_and_metadata_only(tmp_path):
     assert first_plan["steps"][0]["app"] == "profile-csv"
     assert second_plan["steps"][0]["app"] == "write-outline"
     assert first_plan["events"][-1]["usage"]["total_tokens"] == 20
+
+
+def test_public_read_permission_clarification_is_corrected_once(tmp_path):
+    runtime, model = setup(tmp_path, [])
+    runtime.artifacts.web = SimpleNamespace(brave_key=None)
+    responses = iter([
+        {"tasks": [], "unsupported": [], "reply": {"kind": "clarification", "text":
+            "Please provide a configured Google connection or permission to access https://example.com/"}},
+        {"tasks": [dict(node("read", "extract-website"), arguments="https://example.com/")],
+         "unsupported": [], "reply": None},
+    ])
+    from backend.llm.planning_model import ModelReply
+    calls = []
+
+    def generate(prompt, *, timeout):
+        calls.append(prompt)
+        return ModelReply(content=json.dumps(next(responses)))
+
+    model.generate = generate
+    plan = runtime.preview("Extract https://example.com/ into a local note")
+    assert plan["steps"][0]["app"] == "extract-website"
+    assert len(calls) == 2
+    assert "No Google connection" in json.loads(calls[1].user)["previous_validation_error"]

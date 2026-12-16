@@ -17,11 +17,12 @@ from .horizon_catalog import Task
 from .connected_effects import REMOTE
 from .horizon_runtime import HorizonRuntime
 from .local_artifacts import ArtifactObservation, LocalArtifacts, NAMED_OUTPUTS, RESERVED, checked, output_filename
-from .office import FORMATS
+from .office import FORMATS, extract_document
 from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS
 from .research_web import public_url
 from .local_tools import CONNECTED_READS, TOOLS
 from .managed_files import ACTION_FIELDS
+from .deliverable_checks import check_draft, objective_plan_issues, required_text, requires_one_page
 from .provider import Fields
 from .runtime import encode
 
@@ -99,6 +100,9 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
                 "windows-application": "approved JSON recipe with configured app alias and action",
             }[name]]
             contract["inline_arguments"] = "Use arguments for the approved text or JSON object; inputs lists only dependent references."
+            if name == "extract-website":
+                contract["example"] = {"id": "read-page", "tool": name, "title": "Read public page",
+                                       "inputs": [], "arguments": "https://www.iana.org/", "filename": None}
         if name == "managed-file":
             contract.update(maximum_inputs=2, argument_fields={
                 action: ["action", "path", *fields]
@@ -118,7 +122,9 @@ def planner_catalog(sources: dict[str, list[str]], *, google_writes: bool, synth
         if name in NAMED_OUTPUTS:
             contract["minimum_inputs"] = 0
             contract["inline_arguments"] = ("Generate the actual document content as one string when original writing is requested. "
-                                            "Use literal CSV with a header for a workbook. Never replace required sources with invented data.")
+                                            "Use rectangular literal CSV with distinct headers and real data rows for a workbook. "
+                                            "Draft actionable content and never use prose describing what to write as the content. "
+                                            "Never replace required sources with invented data.")
             contract["title"] = "The document heading, not a task instruction. Respect the requested title."
             contract["filename"] = f"Optional exact flat output filename ending in {tool.suffix}."
         if name in CONNECTED_READS:
@@ -318,17 +324,28 @@ class DynamicRuntime(HorizonRuntime):
                                   operator_tools=self.artifacts.operator_catalog())
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
-            '"title":"document heading or action label","inputs":["input:filename.field","task:task-id.result"],"arguments":null,"filename":null}],"unsupported":[]}. '
-            'For a question or greeting instead return {"kind":"answer","text":"natural response"}. '
-            'When a necessary target or source is missing, return {"kind":"clarification","text":"one specific question"}. '
+            '"title":"document heading or action label","inputs":["input:filename.field","task:task-id.result"],'
+            '"arguments":null,"filename":null}],"unsupported":[],"reply":null}. '
+            'For a question or greeting, return empty tasks and unsupported arrays and set reply to '
+            '{"kind":"answer","text":"natural response"}. '
+            'When a necessary target or source is missing, use reply {"kind":"clarification","text":"one specific question"} '
+            'with the same empty arrays. '
             "Never claim an action was executed or verified. "
             f"Use 1 to {MAX_PLAN_TASKS} tasks. Include every supported requested deliverable and keep independent work independent. "
             "When a missing prerequisite blocks all requested work, ask for it using the clarification format. "
+            "The listed tools are enabled. Propose their reviewable actions without asking for authorization in the plan. "
+            "The application separately requests approval before executing an action. "
+            "A user-supplied public URL and a listed public extraction tool are sufficient to propose a read. "
+            "Document writers save local downloads. Use them without an account unless the user specifically requests cloud storage. "
             "When only part can be planned, name every unplanned part in unsupported and preserve the supported work. "
             "Task dependencies come from input references; keep independent work independent. "
             "Each inputs entry is exactly one reference string. Use input:<source alias>.<field> or task:<task id>.result. "
             "Keep the full filename, including its extension, in a file source alias. Do not invent fields or put literal values in inputs. "
-            "Use optional arguments only where the tool catalog explicitly permits it. For local folders and files inside the managed workspace, "
+            "Use arguments only where the tool catalog explicitly permits it. Pass text arguments as plain strings and "
+            "structured arguments as a JSON object serialized inside a string. Use null for unused arguments and filename. "
+            "Only local document writers accept filename, which is a flat basename with the tool's listed extension. "
+            "For a task that reads or extracts information, use filename null; a downstream local writer can name the output. "
+            "For local folders and files inside the managed workspace, "
             "use managed-file with workspace-relative paths. Google Drive is a separate destination and must only be used when requested. "
             "To create a folder and a new Word document inside it, use the two managed-file contracts shown in the catalog. "
             "Put the actual requested prose in the Word recipe, give it the requested document heading, and leave verification to the tool's independent read-back. "
@@ -354,13 +371,13 @@ class DynamicRuntime(HorizonRuntime):
         for attempt in (1, 2):
             try:
                 reply = generate(PlannerPrompt(instruction, encode(prompt_data), attempt), timeout=45)
+                if len(reply.content) > 16_000:
+                    raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             except ProviderError as error:
                 if attempt == 2 or error.code not in {ProviderErrorCode.INVALID_RESPONSE, HostedErrorCode.OUTPUT_LIMIT}:
                     raise
                 prompt_data["previous_validation_error"] = "The previous completion was unusable. Keep every requested step but use concise arguments and return only the required JSON."
                 continue
-            if len(reply.content) > 16_000:
-                raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             try:
                 value = json.loads(reply.content)
                 if isinstance(value, dict) and "reply" in value:
@@ -368,9 +385,13 @@ class DynamicRuntime(HorizonRuntime):
                     if structured_reply is not None:
                         if value != {"tasks": [], "unsupported": []}:
                             raise PlanValidationError("Return a clarification or a plan, not both.")
-                        return {"reply": PlanningReply.model_validate(structured_reply).model_dump()}
+                        parsed_reply = PlanningReply.model_validate(structured_reply)
+                        self._check_public_read_clarification(goal, catalog, parsed_reply)
+                        return {"reply": parsed_reply.model_dump()}
                 if isinstance(value, dict) and "kind" in value:
-                    return {"reply": PlanningReply.model_validate(value).model_dump()}
+                    parsed_reply = PlanningReply.model_validate(value)
+                    self._check_public_read_clarification(goal, catalog, parsed_reply)
+                    return {"reply": parsed_reply.model_dump()}
                 proposal = Proposal.model_validate(value)
                 if not google_connected and any(node.tool in REMOTE for node in proposal.tasks):
                     raise PlanValidationError("Connect Google in Apps before planning a Google change.")
@@ -384,10 +405,25 @@ class DynamicRuntime(HorizonRuntime):
                 location = ".".join(str(part) if type(part) is int or part in known else "unknown_field"
                                     for part in exc.errors(include_input=False)[0]["loc"])
                 guidance = "Check the response fields at " + (location or "the top level") + "."
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, RecursionError):
                 guidance = "Use one of the exact response formats and include every required field."
             prompt_data["previous_validation_error"] = guidance
         raise PlanValidationError("The model could not prepare a valid response. " + guidance)
+
+    @staticmethod
+    def _check_public_read_clarification(goal: str, catalog: dict, reply: PlanningReply) -> None:
+        # Approval is collected by the application after planning. A public URL
+        # supplied by the user does not require a Google connection to propose a read.
+        if reply.kind != "clarification" or "extract-website" not in catalog:
+            return
+        import re
+        urls = re.findall(r"https://[^\s<>\"']+", goal)
+        text = reply.text.lower()
+        if urls and any(word in text for word in ("permission to access", "permission to extract",
+                                                  "google connection", "connect google")) and any(
+                url.rstrip(".,;)").lower() in text for url in urls):
+            raise PlanValidationError("A supplied public HTTPS URL can be proposed with extract-website. "
+                                      "No Google connection is needed; the application requests approval later.")
 
     def preview_proposal(self, proposal: Proposal, *, budget: int = 400, model: str,
                          usage: dict | None = None, original_run: str | None = None,
@@ -395,6 +431,16 @@ class DynamicRuntime(HorizonRuntime):
         sources = self._source_schema() if sources is None else sources
         original = proposal
         proposal, sources = self.bind_arguments(proposal, sources, goal=goal)
+        if proposal.tasks:
+            names = {node.filename for node in original.tasks if node.filename}
+            for node in original.tasks:
+                if node.tool == "managed-file" and node.arguments is not None:
+                    recipe = json.loads(node.arguments) if isinstance(node.arguments, str) else node.arguments
+                    if recipe["action"] == "write-document":
+                        names.add(Path(recipe["path"]).name)
+            issues = objective_plan_issues(goal, names, set(sources))
+            if issues:
+                raise PlanValidationError(" ".join(issues))
         google_writes = self.artifacts.effects is not None
         synthesis = self.artifacts.synthesis is not None
         csv_sources = self._csv_sources()
@@ -435,7 +481,8 @@ class DynamicRuntime(HorizonRuntime):
                 try:
                     value = output_filename(node.filename, node.tool)
                 except ValueError as error:
-                    raise PlanValidationError(str(error)) from None
+                    raise PlanValidationError(f"tasks.{index}.filename {str(error).lower()}. "
+                                              "Use null for an observation and a flat name with the writer's listed extension.") from None
                 name = self.artifacts.store_plan_input(value)
                 sources[name] = ["text"]
                 node = node.model_copy(update={"filename": f"input:{name}.text"})
@@ -445,6 +492,8 @@ class DynamicRuntime(HorizonRuntime):
                     if isinstance(args, dict) and args.get("action") == "write-document" and "title" not in args:
                         args = {**args, "title": node.title}
                     args = self.artifacts.managed.validate(encode(args))
+                    if args.get("action") == "write-document":
+                        check_draft("write-docx", args["text"], authored=True)
                 except (ValueError, TypeError, RecursionError) as exc:
                     raise PlanValidationError(
                         f"tasks.{index}.arguments must match the managed-file action fields, path and content limits."
@@ -511,6 +560,11 @@ class DynamicRuntime(HorizonRuntime):
                     raise PlanValidationError(f"tasks.{index}.arguments do not match the tool's action contract.") from exc
             elif node.tool not in NAMED_OUTPUTS or not isinstance(node.arguments, str):
                 raise PlanValidationError("This tool requires verified source references")
+            else:
+                try:
+                    check_draft(node.tool, value, authored=True)
+                except ValueError as error:
+                    raise PlanValidationError(f"tasks.{index}.arguments: {error}") from None
             name = self.artifacts.store_plan_input(value)
             sources[name] = ["text"]
             bound.append(node.model_copy(update={"arguments": None, "inputs": [f"input:{name}.text", *node.inputs]}))
@@ -720,15 +774,64 @@ class DynamicRuntime(HorizonRuntime):
         path = self.artifacts.artifact_path(step["target"], fields)
         return {**artifact, "path": path.relative_to(self.artifacts.root).as_posix()}
 
+    def _goal_checks(self, record: dict) -> list[str]:
+        from io import BytesIO
+
+        goal = record.get("goal", "")
+        phrases, sections = required_text(goal)
+        page = requires_one_page(goal)
+        if not (page or phrases or sections) or not record["steps"] or any(
+                step["status"] != "verified" for step in record["steps"]):
+            return []
+        checked_pdfs, text, headings, issues = [], [], set(), []
+        for step in record["steps"]:
+            if step["app"] not in NAMED_OUTPUTS | {"managed-file"}:
+                continue
+            name, raw = self.download(record["id"], step["id"])
+            suffix = Path(name).suffix
+            if page and suffix == ".pdf":
+                from pypdf import PdfReader
+
+                checked_pdfs.append(len(PdfReader(BytesIO(raw)).pages))
+            if phrases:
+                text.append(extract_document(raw, suffix) if suffix in FORMATS else raw.decode("utf-8"))
+            if sections and suffix == ".docx":
+                from docx import Document
+
+                headings.update(p.text for p in Document(BytesIO(raw)).paragraphs
+                                if p.style.name.startswith("Heading "))
+            if sections and suffix == ".pptx":
+                from pptx import Presentation
+
+                headings.update(slide.shapes.title.text for slide in Presentation(BytesIO(raw)).slides
+                                if slide.shapes.title is not None)
+            if sections and suffix in {".txt", ".md"}:
+                headings.update(re.findall(r"^#{1,6}\s+(.+)$", raw.decode("utf-8"), re.M))
+        if page and checked_pdfs != [1]:
+            issues.append("The requested one-page PDF could not be confirmed.")
+        normalized = [" ".join(item.split()) for item in text]
+        if any(not any(" ".join(phrase.split()) in item for item in normalized) for phrase in phrases):
+            issues.append("The exact text requested in the objective is missing.")
+        if set(sections) - headings:
+            issues.append("A heading or section explicitly requested in the objective is missing.")
+        return issues
+
     def public_details(self, record: dict) -> dict:
         actions = self.remote_preview(record)
         disclosures = self._disclosures(record)
         operator = self._operator_preview(record)
+        failures = self.artifacts.retrieval_failures(record["id"])
+        try:
+            goal_issues = self._goal_checks(record)
+        except (OSError, ValueError):
+            goal_issues = ["The requested deliverables could not be independently checked."]
         return {
             "unsupported": record["unsupported"],
             "external_actions": actions,
             "content_disclosures": list(disclosures.values()),
             "operator_actions": operator,
+            "retrieval_failures": failures,
+            "goal_checks": goal_issues,
             "approval_digest": self._stage_digest(record, actions, disclosures, operator) if record["steps"] else None,
             "artifacts": [
                 self._public_artifact(step, record)

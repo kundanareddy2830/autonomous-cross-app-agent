@@ -82,14 +82,17 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
         if item.get("reason") in INTERVENTION:
             entry["reason"] = item["reason"]
         events.append(entry)
+    details = dynamic.public_details(record) if dynamic else {}
+    failures = details.get("retrieval_failures", {})
     return {
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
         "planner": record["planner"], "approved": record["approved"] is not None,
         "paused": bool(record.get("paused")),
         "proposed": proposed,
-        **(dynamic.public_details(record) if dynamic else {}),
+        **details,
         **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
-        "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"], "status": s["status"],
+        "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"],
+                   "status": "retrieval-failed" if s.get("id") in failures and s["status"] == "uncertain" else s["status"],
                    "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered")),
                    **({"id": s["id"], "label": s["label"], "preserved": s.get("preserved", False)} if horizon else {})}
                   for s in record["steps"]],

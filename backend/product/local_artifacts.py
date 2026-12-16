@@ -14,10 +14,12 @@ import stat
 from .local_tools import FIELDS_LIMIT, TOOLS, content_valid
 from .google_live import GoogleProvider
 from .connected_effects import ConnectedEffects, REMOTE
+from .deliverable_checks import verify_document
 from .office import FILE_LIMIT, FORMATS, extract_document, write_document
 from .provider import Fields, LOCAL_ACCOUNT, Observation
 from .workspace_reads import ALIAS, a1, read_source, scope, selected_sheet
 from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS, WEB
+from .research_web import RetrievalFailure
 from backend.llm.planning_model import PlannerModel, PlannerPrompt, ProviderError
 
 INPUT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}\.(?:txt|md|csv|json|docx|pdf|xlsx|pptx)")
@@ -104,6 +106,8 @@ class LocalArtifacts:
                        "(target TEXT PRIMARY KEY, operation TEXT UNIQUE, payload TEXT, digest TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS uploaded_inputs (name TEXT PRIMARY KEY)")
             db.execute("CREATE TABLE IF NOT EXISTS plan_inputs (name TEXT PRIMARY KEY, text TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS retrieval_failures "
+                       "(operation TEXT PRIMARY KEY, category TEXT NOT NULL, attempts INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS browser_submissions (effect TEXT PRIMARY KEY, operation TEXT UNIQUE)")
             self.allowed |= frozenset(name for name, in db.execute("SELECT name FROM uploaded_inputs"))
             db.execute("CREATE TABLE IF NOT EXISTS connected_inputs (alias TEXT PRIMARY KEY, binding TEXT, recipe TEXT)")
@@ -331,6 +335,12 @@ class LocalArtifacts:
             db.execute("INSERT OR IGNORE INTO plan_inputs VALUES (?, ?)", (name, value))
         return name
 
+    def retrieval_failures(self, run: str) -> dict:
+        with closing(sqlite3.connect(self.database)) as db:
+            return {operation.rsplit("/", 1)[1]: {"category": category, "attempts": attempts}
+                    for operation, category, attempts in db.execute(
+                        "SELECT operation,category,attempts FROM retrieval_failures WHERE operation LIKE ?", (run + "/%",))}
+
     def read(self, target: str) -> Observation | None:
         if target.startswith("drive:"):
             return self.source(target.removeprefix("drive:"))
@@ -369,8 +379,11 @@ class LocalArtifacts:
                     return None
                 if "text" in record:
                     result = record["text"]
-            if not content_valid(target.partition(":")[0], result,
-                                 [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]):
+            name = target.partition(":")[0]
+            values = [str(fields[key]) for key in sorted(fields) if key.startswith("input_")]
+            if not content_valid(name, result, values):
+                return None
+            if name in NAMED_OUTPUTS and not verify_document(name, raw, result, str(fields["label"]), values):
                 return None
             return ArtifactObservation(target, 1, fields, operation, result=result)
         except (OSError, ValueError, csv.Error):
@@ -412,7 +425,13 @@ class LocalArtifacts:
                 if name not in self.operator_catalog():
                     raise PermissionError("Tool unavailable")
                 if name in WEB:
-                    rendered = self.web.run(name, values[0])
+                    try:
+                        rendered = self.web.run(name, values[0])
+                    except RetrievalFailure as error:
+                        with closing(sqlite3.connect(self.database)) as db, db:
+                            db.execute("INSERT OR IGNORE INTO retrieval_failures VALUES (?,?,?)",
+                                       (operation, error.category, error.attempts))
+                        raise
                 elif name in {"managed-file", "windows-application"}:
                     adapter = self.managed if name == "managed-file" else self.apps
                     rendered = adapter.run(name, values[0], self.binary_bytes)
@@ -429,7 +448,9 @@ class LocalArtifacts:
                 result = rendered
             elif path.suffix in FORMATS:
                 result = write_document(path.suffix, str(fields["label"]), rendered)
-                extract_document(result, path.suffix)
+                projected = extract_document(result, path.suffix)
+                if name in NAMED_OUTPUTS and not verify_document(name, result, projected, str(fields["label"]), values):
+                    raise ValueError("Native artifact does not match its approved input and format.")
             else:
                 result = rendered.encode("utf-8")
             checked(self.outputs)

@@ -1,0 +1,37 @@
+# Final project checkpoint
+
+## Status
+
+Phase 1 remains **open**. The latest hosted frontend attempts did not produce a verified complete eight-task workflow or a successful generalization workflow. No completion or independent-study claim is made. PR #28 remains unmerged.
+
+## Product and architecture
+
+The loopback application uses a hosted Groq planner to propose typed task graphs, validates tool arguments and dependencies, previews actions for approval, and executes through the durable Enhanced PPAE runtime. SQLite records intents, budgets, task states and verification receipts. Field-scoped revalidation preserves independent verified work. Local artifact checks compare actual file bytes and content with approved inputs; supported Google Sheets mutations use an operation-bound witness. Ambiguous external effects are not blindly retried. The application includes local document and file tools, scoped browser/desktop tools, selected Google operations, web retrieval and conversational APIs. Availability depends on the configured provider, permissions and local platform. See [backend API](docs/BACKEND_API.md) and [product guide](docs/DYNAMIC_LOCAL_PRODUCT.md).
+
+The selected research mechanism and frozen baselines, manifests and historical results remain unchanged. Product-only validation checks now reject placeholder content, inspect document structure and literal spreadsheet data, and check explicit objective constraints where deterministic checks are available. They cannot establish arbitrary semantic correctness. Public read failures have separate diagnostics and bounded transient retries. A bounded planner correction handles a model incorrectly asking for Google access to a supplied public URL.
+
+## Phase 1 evidence
+
+- The Windows host and application transport could not resolve `example.com` (11001). DNS-only lookup timed out. The same application transport retrieved `https://www.iana.org/domains/reserved` successfully. The specific resolver failure cause remains unknown.
+- Fresh hosted original preview returned a clarification asking for Google connection or permission for the public URL. No plan executed. The new correction is covered offline and was added after that server started.
+- Separate stock generalization preview returned upstream HTTP 429. No workflow executed.
+- The separately labelled IANA equivalent returned HTTP 500 during preview. No saved run was found in the isolated ledger. The precise exception was not captured, so the cause remains unverified. No Google writes were requested. The running server did not include the last clarification correction.
+- Full sequential Windows regression: **536 passed, 2 skipped** in 206.27 seconds. Skips require an external pinned LIMBO checkout and Windows symlink permission. `git diff --check` passed. The earlier archived partial run remains intact.
+
+Evidence is local and ignored by Git under `results/phase1-stabilization-v2/`, including `live-original.json`, `live-generalization.json`, `live-equivalent.json`, `pytest-final-check.txt`, `dns-diagnostic.json` and `archived-placeholder-audit.json`. Original failed outputs remain under `results/phase1-live-acceptance/`. The existing application ledger is under `results/phase1-live-acceptance-v2/`; keep it private. The source and prior evidence checksum inventories in the stabilization directory precede the final clarification correction and are not a checksum of this final report.
+
+## Phase 2
+
+Previously recorded live acceptance includes Drive JSON reads, reserved Sheets and Calendar effects, and a separately approved unsent Gmail draft with MIME read-back. See [live acceptance](docs/FINAL_LIVE_ACCEPTANCE.md), [Gmail acceptance](docs/BACKEND_LIVE_ACCEPTANCE.md), and [integrated release](docs/PRODUCT_RELEASE.md). These are historical scoped checks. The current isolated Phase 1 server has no Google connection. No new Google mutations, mail sends, browser submissions, audio disclosures or fresh OAuth consent were performed. Further live writes need exact destinations, payloads and separate approval. Account-specific read access requires a connected authorized session.
+
+## Phase 3 and research readiness
+
+The frozen developer-authored horizon study already has 128/128 captured arms across 32 assignments. Its [report](results/horizon-developer-frozen-v1/REPORT.md), [raw evidence](results/horizon-developer-frozen-v1/), and [protocol](docs/HORIZON_DEVELOPER_STUDY.md) remain separate from independent evaluation. PPAE and the field-aware reference each completed 17/32; whole-artifact completed 14/32 and ordinary read-back 15/32 available runs. On matched exposure, PPAE versus ordinary read-back was +28 percentage points over 25 pairs, with seven PPAE-only wins. The equivalent field-aware reference tied. These are purposive simulated development results, with exposure exclusions and no independent authorship. Do not pool them with live Google results or infer population superiority.
+
+The [reviewer handoff](results/horizon-reviewer-handoff/START_HERE.md) provides the freeze, custody and authorization procedure for a separately authored independent study. No independent roster was created, inspected or executed here. Independent reviewer custody and owner authorization remain necessary. Frozen package and archived checksum checks passed locally, including 519 horizon evidence files, 10 live pilot files, 7 product Google files and 7 prior Phase 1 files.
+
+## Review and remaining blockers
+
+PR #28 is a draft. The previous pushed head `96dac702a1d0e87788199f4a58978d3fe8870503` passed [CI](https://github.com/kundanareddy2830/autonomous-cross-app-agent/actions/runs/49559055742). The new revision requires its own CI result after push. Do not merge before review.
+
+Phase 1 requires a restart on the new code, sufficient Groq quota and a fresh verified hosted execution of the original or separately labelled accessible-source equivalent plus the generalization objective. Investigate the HTTP 500 with a sanitized exception diagnostic if it recurs. Retain failed evidence. Independent study execution and any new live mutation require the separate authorizations described above. Publication readiness is limited to a qualified mechanism-level contribution and descriptive results; the comparator parity and evidence-capability differences must be disclosed.

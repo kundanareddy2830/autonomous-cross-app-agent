@@ -171,12 +171,6 @@ class HostedPlannerModel:
             payload["reasoning_effort"] = "low"
             payload["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "workspace_plan", "strict": True, "schema": _WORKFLOW_SCHEMA}}
-            payload["messages"][0]["content"] += (
-                ' Use the supplied JSON schema as the final wire format. In a workflow, reply is null. '
-                'For a question or clarification, put kind and text in reply and return empty tasks and unsupported arrays. '
-                'Encode any structured tool arguments as a JSON object serialized inside the arguments string. '
-                'Use null for unused filename and arguments and an empty array for unused inputs.'
-            )
         body = json.dumps(payload).encode("utf-8")
         request = Request(self._endpoint, data=body, headers={
             "Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",

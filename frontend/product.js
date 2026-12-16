@@ -149,6 +149,7 @@ const statuses = {
   blocked: "Waiting for earlier work",
   "approval-stale": "Approval expired",
   "source-unverified": "Couldn’t verify the source",
+  "retrieval-failed": "Couldn’t retrieve the source",
   "budget-blocked": "Execution limit reached",
   "needs-approval": "Needs approval",
 };
@@ -1354,6 +1355,7 @@ function stepExplanation(step) {
   if (step.status === "blocked") return "Waiting for required upstream tasks to be verified first.";
   if (step.status === "approval-stale") return "Input or source changed since approval; requires fresh review.";
   if (step.status === "source-unverified") return "Required source could not be verified before execution.";
+  if (step.status === "retrieval-failed") return "The read-only source request failed. Dependent work is waiting for a verified source.";
   if (step.status === "budget-blocked") return "Stopped because the workflow call limit was reached.";
   return "Ready in queue.";
 }
@@ -1361,7 +1363,9 @@ function stepExplanation(step) {
 function getStageInfo(run, pending, allDone, uncertain) {
   if (!run.steps?.length) return {status: "No actions available", pillClass: "is-warning", icon: "alert", stage: "Nothing was run"};
   if (run.paused) return {status: "Paused", pillClass: "is-paused", icon: "pause", stage: "Paused — ready to resume"};
+  if (run.goal_checks?.length) return {status: "Goal check failed", pillClass: "is-warning", icon: "alert", stage: run.goal_checks.join(" ")};
   if (allDone && run.unsupported?.length) return {status: "Partially complete", pillClass: "is-warning", icon: "alert", stage: "Planned actions verified; other work remains unresolved"};
+  if (allDone && run.planner === "dynamic-local") return {status: "Plan verified", pillClass: "is-complete", icon: "check", stage: "Review the deliverables against your objective."};
   if (allDone) return {status: "Complete", pillClass: "is-complete", icon: "check", stage: "Task completed"};
   if (uncertain) return {status: "Needs attention", pillClass: "is-warning", icon: "alert", stage: "Action requires attention"};
   if (pending) return {status: "Needs approval", pillClass: "is-warning", icon: "shield", stage: "Waiting for your approval"};
@@ -1512,7 +1516,7 @@ function renderRun() {
   const steps = run.steps || [];
   const finished = steps.filter((step) => step.status === "verified").length;
   const allDone = Boolean(steps.length && finished === steps.length);
-  const uncertain = steps.some((step) => ["uncertain", "approval-stale", "source-unverified", "budget-blocked"].includes(step.status));
+  const uncertain = steps.some((step) => ["uncertain", "approval-stale", "source-unverified", "retrieval-failed", "budget-blocked"].includes(step.status));
   const simulated = (run.mode === "simulated" && !isDynamic()) || state.caps.mock_demo;
   const info = getStageInfo(run, pending, allDone, uncertain);
 
