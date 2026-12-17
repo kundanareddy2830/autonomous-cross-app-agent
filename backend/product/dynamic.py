@@ -1,6 +1,6 @@
 """Validated model-generated local DAGs on the existing Enhanced PPAE runtime."""
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -29,6 +29,13 @@ from .runtime import encode
 TaskID = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
 Title = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")]
 MAX_PLAN_TASKS = 20
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspacePlannerPrompt(PlannerPrompt):
+    """Product-only schema constraint for explicitly requested public reads."""
+
+    require_plan: bool = False
 REMOTE_TEXT_ARGUMENTS = {
     "create-gmail-draft": ("recipient", "subject", "body"),
     "send-gmail-draft": (None, "recipient", "subject", "body"),
@@ -384,8 +391,8 @@ class DynamicRuntime(HorizonRuntime):
         generate = getattr(self.model, "generate_workflow", self.model.generate)
         for attempt in (1, 2):
             try:
-                reply = generate(PlannerPrompt(instruction, encode(prompt_data), attempt,
-                                               require_plan=bool(requested_urls)), timeout=45)
+                reply = generate(WorkspacePlannerPrompt(instruction, encode(prompt_data), attempt,
+                                                        require_plan=bool(requested_urls)), timeout=45)
                 if len(reply.content) > 16_000:
                     raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             except ProviderError as error:

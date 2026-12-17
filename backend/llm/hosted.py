@@ -170,7 +170,7 @@ class HostedPlannerModel:
         }:
             payload["reasoning_effort"] = "low"
             schema = _WORKFLOW_SCHEMA
-            if prompt.require_plan:
+            if getattr(prompt, "require_plan", False):
                 schema = {**schema, "properties": {**schema["properties"], "reply": {"type": "null"}}}
             payload["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "workspace_plan", "strict": True, "schema": schema}}
