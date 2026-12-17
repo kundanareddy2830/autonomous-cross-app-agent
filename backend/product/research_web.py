@@ -66,22 +66,31 @@ def fetch(value, headers):
 
 
 class VisibleText(HTMLParser):
+    ignored = {"script", "style", "noscript", "template", "nav", "footer", "aside", "head"}
+    blocks = {"p", "div", "section", "article", "main", "li", "tr", "br", "h1", "h2", "h3", "h4"}
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
-        self.hidden = 0
+        self.hidden = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in {"script", "style", "noscript", "template"}:
-            self.hidden += 1
+        if tag in self.ignored:
+            self.hidden.append(tag)
+        elif not self.hidden and tag in self.blocks:
+            self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if tag in {"script", "style", "noscript", "template"} and self.hidden:
-            self.hidden -= 1
+        if self.hidden and self.hidden[-1] == tag:
+            self.hidden.pop()
+        elif not self.hidden and tag in self.blocks:
+            self.parts.append("\n")
+        elif not self.hidden and tag in {"td", "th"}:
+            self.parts.append(" | ")
 
     def handle_data(self, data):
-        if not self.hidden and data.strip():
-            self.parts.append(" ".join(data.split()))
+        if not self.hidden:
+            self.parts.append(" ".join(data.split()) if data == data.strip() else " " + " ".join(data.split()) + " ")
 
 
 class WebResearch:
@@ -125,7 +134,8 @@ class WebResearch:
         if mime == "text/html":
             parser = VisibleText()
             parser.feed(text)
-            text = "\n".join(parser.parts)
+            text = "\n".join(line for raw in "".join(parser.parts).splitlines()
+                             if (line := " ".join(raw.split()).removesuffix(" |")))
         elif mime != "text/plain":
             raise RetrievalFailure("unsupported-media")
         if not text.strip():

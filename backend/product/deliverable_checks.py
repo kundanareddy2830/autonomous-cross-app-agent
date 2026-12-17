@@ -49,6 +49,33 @@ def _normalized(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", " ".join(_body(value))).split())
 
 
+def validate_synthesis(kind: str, value: str, sources: list[str]) -> None:
+    if kind == "table":
+        check_draft("write-xlsx", value, authored=True)
+        if value.lstrip().startswith("```"):
+            raise ValueError("Expected literal CSV without Markdown fences")
+        return
+    titles, bodies = [], []
+    for line in filter(None, map(str.strip, value.splitlines())):
+        if heading := re.fullmatch(r"#{1,6}\s+(.+)", line):
+            titles.append(heading[1].casefold())
+            bodies.append([])
+        elif bodies:
+            bodies[-1].append(line)
+        else:
+            raise ValueError("Start the draft with a section heading")
+    if not titles or len(titles) != len(set(titles)) or any(not body for body in bodies):
+        raise ValueError("Expected unique sections with content")
+    for body in bodies:
+        material = "\n".join(body)
+        citations = re.findall(r"\[([0-9]+)\]", material)
+        if not citations or any(not 1 <= int(reference) <= len(sources) for reference in citations):
+            raise ValueError("Every section needs a valid source citation")
+        check_draft("write-docx", re.sub(r"\[[0-9]+\]", "", material), authored=True)
+        if kind == "slides" and (len(body) > 5 or any(not line.startswith("- ") or len(line) > 120 for line in body)):
+            raise ValueError("Each slide needs at most five concise bullets")
+
+
 def _same_cell(header: str, observed: str, expected: str) -> bool:
     if observed == expected:
         return True

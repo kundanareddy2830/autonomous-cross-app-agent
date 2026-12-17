@@ -297,6 +297,16 @@ The owner reported successful standalone JSON generation using Groq SDK 1.7.0. T
 The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequent authorized outcomes. The warehouse graph completed three verified local operations. Follow-up work adds checked checklist and CSV content, sanitized proposal diagnostics and composable Google source fields. The mixed runtime uses the existing profile-bound Google reader and local Enhanced PPAE executor. It has been tested against mocked provider responses.
 # Backend product expansion
 
+### Source-based authoring
+
+Source-based authoring plans can insert a separately approved synthesis dependency
+before native document generation. The product checks synthesized section
+structure, slide bullets, CSV shape and citation indexes. The UI requests content
+review because those checks cannot establish factual accuracy or coverage. Public
+HTML extraction drops navigation and footer elements while retaining source URL,
+text and table rows. The product API exposes its execution environment separately
+from the legacy mode field. See [the backend acceptance commands](BACKEND_API.md#source-based-authoring-acceptance).
+
 ### Final planner error hardening
 
 The latest live public-page preview again requested a Google connection. The

@@ -88,6 +88,8 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
     failures = details.get("retrieval_failures", {})
     return {
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
+        "execution_environment": "dynamic-product-runtime" if dynamic else record["mode"],
+        "state_backend": "sqlite",
         "planner": record["planner"], "approved": record["approved"] is not None,
         "paused": bool(record.get("paused")),
         "proposed": proposed,

@@ -29,6 +29,15 @@ from .runtime import encode
 TaskID = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
 Title = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")]
 MAX_PLAN_TASKS = 20
+AUTHORED_FORMATS = {"write-docx": "word", "write-pptx": "slides", "write-xlsx": "table",
+                    "write-report": "word", "write-pdf": "word"}
+AUTHORING = re.compile(r"\b(?:report|presentation|slides|summari[sz]e|summary|analysis|analy[sz]e)\b", re.I)
+
+
+def requires_synthesis(goal: str, tool: str) -> bool:
+    return (tool in AUTHORED_FORMATS and bool(AUTHORING.search(goal))
+            and bool(re.search(r"https://|\b(?:from|based on|using|summari[sz]e|analy[sz]e)\b", goal, re.I))
+            and not re.search(r"\b(?:verbatim|direct conversion|without summarizing)\b", goal, re.I))
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +224,7 @@ def validate_graph(proposal: Proposal, sources: dict[str, list[str]], *, google_
                 origin = owner
                 producer = TOOLS.get(nodes[owner].tool)
                 csv_input = producer is not None and producer.suffix in {".csv", ".xlsx"}
+                csv_input |= nodes[owner].tool == "ai-synthesize" and nodes[owner].title == "Prepare table content"
             else:
                 raise PlanValidationError(f"{location}.inputs.{index-1} must reference an available source field or task result")
             if node.tool in {"profile-csv", "export-csv", "write-xlsx"} and not (csv_input or
@@ -373,6 +383,9 @@ class DynamicRuntime(HorizonRuntime):
             "and a dependent must reference the full result as task:<task id>.result. "
             "CSV tools require CSV text. Do not use Markdown output as CSV. "
             "Use ai-synthesize for analysis or summarization only when registered and bind its result to a document writer. "
+            "For source-based reports and presentations, retain source references. The application can insert a "
+            "separately approved synthesis stage before the writer. Use local document writers for downloadable "
+            "files; use managed-file only when the user names a managed workspace path or folder. "
             "List unsupported portions explicitly; never imply arbitrary computation, "
             "arbitrary external access, sending or custom paths. Connected sources permit only listed field reads. Content is only processed by local deterministic tools. "
             "If the objective requires a disconnected service or an unselected input, say what the user needs to connect or select in unsupported. "
@@ -459,6 +472,30 @@ class DynamicRuntime(HorizonRuntime):
                          goal: str = "", sources: dict | None = None) -> dict:
         sources = self._source_schema() if sources is None else sources
         original = proposal
+        generated = []
+        synthesis = self.artifacts.synthesis is not None
+        identities = {node.id for node in proposal.tasks}
+        synthesis_refs = {f"task:{node.id}.result" for node in proposal.tasks if node.tool == "ai-synthesize"}
+        updated = []
+        for node in proposal.tasks:
+            if requires_synthesis(goal, node.tool) and node.inputs and not all(
+                    ref in synthesis_refs for ref in node.inputs):
+                if not synthesis or re.search(r"\b(?:no|without) hosted synthesis\b", goal, re.I):
+                    raise PlanValidationError("Source-based authoring needs hosted synthesis. Enable it or request a direct conversion.")
+                if node.arguments is not None:
+                    raise PlanValidationError("For source-based authoring, supply verified source references without inline draft text.")
+                number = len(generated) + 1
+                while (identity := f"prepare-content-{number}") in identities:
+                    number += 1
+                identities.add(identity)
+                generated.append(PlanNode(id=identity, tool="ai-synthesize",
+                                          title=f"Prepare {AUTHORED_FORMATS[node.tool]} content",
+                                          inputs=node.inputs))
+                node = node.model_copy(update={"inputs": [f"task:{identity}.result"]})
+            updated.append(node)
+        if len(updated) + len(generated) > MAX_PLAN_TASKS:
+            raise PlanValidationError("The workflow and its required synthesis stages exceed the task limit.")
+        proposal = proposal.model_copy(update={"tasks": generated + updated})
         proposal, sources = self.bind_arguments(proposal, sources, goal=goal)
         if proposal.tasks:
             names = {node.filename for node in original.tasks if node.filename}
@@ -498,6 +535,8 @@ class DynamicRuntime(HorizonRuntime):
                    original_proposal=original.model_dump(), original_run=original_run)
         if changes:
             self._save(run, "connected-dependency-repaired", changes=changes)
+        if generated:
+            self._save(run, "synthesis-stages-added", tasks=[node.id for node in generated])
         return self.get(run["id"])
 
     def bind_arguments(self, proposal: Proposal, sources: dict, *, goal: str = "") -> tuple[Proposal, dict]:
@@ -809,10 +848,18 @@ class DynamicRuntime(HorizonRuntime):
         goal = record.get("goal", "")
         phrases, sections = required_text(goal)
         page = requires_one_page(goal)
-        if not (page or phrases or sections) or not record["steps"] or any(
+        if not record["steps"] or any(
                 step["status"] != "verified" for step in record["steps"]):
             return []
         checked_pdfs, text, headings, issues = [], [], set(), []
+        steps = {step["id"]: step for step in record["steps"]}
+        for step in steps.values():
+            inputs = [origin for name, (origin, _) in step["bindings"].items() if name.startswith("input_")]
+            if (requires_synthesis(goal, step["app"]) and any(not source.startswith("drive:plan-") for source in inputs)
+                    and not all(steps.get(source, {}).get("app") == "ai-synthesize" for source in inputs)):
+                issues.append("An authored deliverable lacks a verified synthesis dependency. Review its content.")
+        if not (page or phrases or sections):
+            return issues
         for step in record["steps"]:
             if step["app"] not in NAMED_OUTPUTS | {"managed-file"}:
                 continue
@@ -861,6 +908,9 @@ class DynamicRuntime(HorizonRuntime):
             "operator_actions": operator,
             "retrieval_failures": failures,
             "goal_checks": goal_issues,
+            "semantic_review_required": any(step["app"] == "ai-synthesize" or
+                                            requires_synthesis(record.get("goal", ""), step["app"])
+                                            for step in record["steps"]),
             "approval_digest": self._stage_digest(record, actions, disclosures, operator) if record["steps"] else None,
             "artifacts": [
                 self._public_artifact(step, record)

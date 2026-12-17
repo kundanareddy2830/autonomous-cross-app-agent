@@ -14,6 +14,52 @@ To connect Google, add `-GoogleDirectory` with the directory containing the appr
 
 The server listens only on loopback. Use the same origin for API calls. POST requests use JSON and the exact browser `Origin`. In account mode, registration and login require `X-Workspace-Auth: 1`; subsequent POST requests require the cookie and `X-Workspace-CSRF` from the session response. Account identity is selected by the server. See [Local accounts](LOCAL_ACCOUNTS.md) for consent and isolation details.
 
+## Source-based authoring acceptance
+
+Use a fresh workspace and a synthetic native Google Doc already granted to the dedicated account. Start the app in one PowerShell window. Supply the Groq key locally at the masked prompt.
+
+```powershell
+.\start.ps1 -SingleOperator -EnableWeb -Port 8776 -Workspace results/authoring-acceptance -PlanLimit 2 -SynthesisLimit 4
+```
+
+In another PowerShell window, connect Google and complete the system-browser consent if required. The workflow itself uses only the backend API.
+
+```powershell
+$base = 'http://127.0.0.1:8776'
+function Send-WorkspaceRequest($path, $payload) {
+    Invoke-RestMethod -Uri "$base$path" -Method Post -Headers @{Origin=$base} `
+        -ContentType 'application/json' -Body ($payload | ConvertTo-Json -Depth 10)
+}
+Send-WorkspaceRequest '/api/google/connect' @{}
+$doc = Read-Host 'Granted synthetic native Google Doc ID'
+Send-WorkspaceRequest '/api/google/sources' @{alias='google-selected-brief'; selection=@{kind='docs'; id=$doc}}
+$goal = 'Extract https://www.iana.org/domains/reserved and use it with the selected Google Doc to prepare a structured Word report and a concise PowerPoint presentation. Cite both sources and distinguish what each establishes.'
+$run = Send-WorkspaceRequest '/api/preview' @{goal=$goal; files=@()}
+$run.steps | Format-Table id, app, needs, status
+```
+
+Review the exact action and disclosure information before approving each stage. Run this block once per displayed stage. Enter `APPROVE` only if the stage matches the intended local outputs, public retrieval and authorized synthetic source disclosure.
+
+```powershell
+$run | Select-Object writes, operator_actions, content_disclosures, external_actions | ConvertTo-Json -Depth 12
+if (!$run.approval_digest -or @($run.external_actions.PSObject.Properties).Count -gt 0) { throw 'No eligible local stage' }
+if ((Read-Host 'Review this stage and type APPROVE to execute it') -cne 'APPROVE') { throw 'Stage declined' }
+Send-WorkspaceRequest '/api/approve' @{id=$run.id; digest=$run.approval_digest; authorize_operator=$true; authorize_content=$true} | Out-Null
+$run = Send-WorkspaceRequest '/api/advance' @{id=$run.id}
+$run.steps | Format-Table id, app, needs, status
+$run | Select-Object execution_environment, state_backend, goal_checks, semantic_review_required
+```
+
+Inspect the downloaded Word and PowerPoint files alongside both sources. Check factual claims, attribution, section coverage and slide coherence. A verified task receipt and a valid citation index alone establish neither factual accuracy nor goal fulfillment.
+
+```powershell
+foreach ($item in $run.artifacts | Where-Object { $_.path -match '\.(docx|pptx)$' }) {
+    $destination = Join-Path 'results/authoring-acceptance' ([IO.Path]::GetFileName($item.path))
+    Invoke-WebRequest "$base$($item.download)" -OutFile $destination
+    Get-FileHash -Algorithm SHA256 $destination
+}
+```
+
 | Method and path | Request and result |
 |---|---|
 | GET `/api/capabilities` | Workspace mode, connection status, hosted synthesis capability and enabled web, browser and desktop tools |

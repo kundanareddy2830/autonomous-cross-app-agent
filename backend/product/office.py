@@ -128,7 +128,10 @@ def write_document(suffix: str, title: str, text: str) -> bytes:
             if heading:
                 sections.append((heading[1], []))
             else:
-                sections[-1][1].extend(wrap(line.removeprefix("- "), 70))
+                if line.startswith("- ") and sections[-1][0] != title:
+                    sections[-1][1].append(line.removeprefix("- "))
+                else:
+                    sections[-1][1].extend(wrap(line.removeprefix("- "), 70))
         for heading, bullets in sections:
             for i in range(0, len(bullets), 5):
                 slide = deck.slides.add_slide(deck.slide_layouts[1])

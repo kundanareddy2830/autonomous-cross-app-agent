@@ -1364,6 +1364,7 @@ function getStageInfo(run, pending, allDone, uncertain) {
   if (!run.steps?.length) return {status: "No actions available", pillClass: "is-warning", icon: "alert", stage: "Nothing was run"};
   if (run.paused) return {status: "Paused", pillClass: "is-paused", icon: "pause", stage: "Paused — ready to resume"};
   if (run.goal_checks?.length) return {status: "Goal check failed", pillClass: "is-warning", icon: "alert", stage: run.goal_checks.join(" ")};
+  if (allDone && run.semantic_review_required) return {status: "Content review needed", pillClass: "is-warning", icon: "alert", stage: "Review factual accuracy and coverage against the approved sources."};
   if (allDone && run.unsupported?.length) return {status: "Partially complete", pillClass: "is-warning", icon: "alert", stage: "Planned actions verified; other work remains unresolved"};
   if (allDone && run.planner === "dynamic-local") return {status: "Plan verified", pillClass: "is-complete", icon: "check", stage: "Review the deliverables against your objective."};
   if (allDone) return {status: "Complete", pillClass: "is-complete", icon: "check", stage: "Task completed"};
