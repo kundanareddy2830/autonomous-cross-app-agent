@@ -1,5 +1,85 @@
 # Progress
 
+## Phase 1 — retrieval and deliverable validation
+
+The normal Windows Python process reproduced resolver error 11001 for `example.com` and `www.example.com` outside Codex sandboxing. Windows DNS-only lookup timed out for `example.com`. In the same host environment, the production HTTPS extractor fetched the public IANA reserved-domain page and returned 2,904 characters. This isolates the observed failure to resolution of the requested name on the host network. The available evidence does not distinguish an upstream resolver outage from a filtering policy. No DNS settings or public-host restrictions were changed.
+
+The product extractor retries transient read-only transport failures once. Persistent DNS, certificate, unsuitable content and policy failures can stop earlier. It records a terminal read failure separately from uncertain mutation outcomes. The original failed workflow remains untouched. New dynamic plans describe enabled capabilities without asking for authorization during planning, and the application still obtains approval before the read.
+
+Product checks reject placeholder drafts, check workbook headers and data rows, verify native document structure, and compare artifact read-back with the approved data. The final view checks supported explicit filename, PDF page, phrase and heading requirements. Arbitrary semantic requirements still need human acceptance. The workbook writer preserves literal values and rejects explicit formula-authoring requests because it does not provide a safe formula contract. The research executor, evaluation contracts and archived evidence remain unchanged.
+
+The focused suite passed 79 tests and the native Windows full suite passed 535 with two documented skips. The first full run identified a managed Word filename regression that the final run covers. Chrome passed the loopback frontend smoke with fixture providers. Rechecking the four archived acceptance drafts rejected all four placeholders without editing the original run. Both fresh hosted workflows still require the updated credentialed application. The original objective also requires routine Windows DNS to resolve its exact public hostname.
+
+## Phase 1 stabilization — structured planning
+
+The credentialed frontend run `18e89d63a9b648ddb8dff402625e6e2e` validated an eight-task Groq plan with 2,847 reported tokens. The approved public read became uncertain. The runtime blocked its three dependent tasks while verifying four independent files. The runtime contains five unique intents and 34 verification charges. The four UI download responses matched the saved bytes. Content inspection found placeholder text, including a workbook containing only `CSV rows for schedule`, so file verification does not satisfy the final objective. A separate transport probe returned Windows name-resolution error 11001 for `example.com`. The original adapter failure is recorded as outcome unknown. No planned operation was redispatched. Phase 1 remains open pending a reachable public source and substantive deliverable content.
+
+The archived website handoff stopped at `tasks.4` before approval or dispatch. The rejection record does not include the model response. The product prompt now uses the same workflow or reply envelope as strict Groq structured output and distinguishes plain text tool arguments from serialized JSON object arguments. Oversized or over-nested replies are handled within the existing two-attempt limit. The planner regressions cover a malformed fifth task, oversized content and over-nested JSON. The executor, verification policy, baselines and pinned experiment packages were left intact.
+
+The focused planner, runtime, Google-adapter and recovery suite passed 114 tests. The full suite passed 516 tests with two skips on the native Windows host using a short temporary path. The skips were the unavailable external LIMBO checkout and unavailable symlink privileges. The sandbox-only run failed on a 270-character account fixture path and denied hardlink creation. Both tests passed on the host. The Chrome frontend smoke passed through the loopback API using fixture providers. Read-only checks matched the pinned package fingerprints, 519 horizon-study inventory entries, 32 original held-out inventory entries, 40 replacement pair captures and both archived Google inventories. The previous integrated workflow and live revision remain historical evidence. A fresh credentialed run of the website handoff is required for live acceptance of the current planner changes.
+
+## Final delivery acceptance
+
+Live chat and follow-up passed in the review frontend, and a model-authored Word document was previewed and downloaded with its requested filename, heading, and physical bytes verified. A separate live folder workflow created both the directory and document but omitted the document heading in the recipe. The planner now binds an explicit heading from the request when there is one document, preserving the historical deliverable. The longer live handoff plan stopped at Groq's generic invalid-response boundary before execution. Workflow requests now have a separate bounded completion limit and one correction for invalid or truncated output. A 20-task chain was verified within the existing durable call budget in regression tests. Gmail and Calendar can bind typed text from the objective while retaining exact stage approvals. A partially supported run now displays the unresolved scope before approval and after execution.
+
+## Review frontend fixes
+
+Confirmed that the existing managed `PPAE_Review` directory and its Word document are physically present. The older `AI_Review_Demo.docx` retained its original heading and bytes. New authoring plans accept original prose and an exact local filename, preserve the document heading, and show drafted content before approval. The separate source-synthesis tool retains disclosure approval. Plan mode accepts conversational answers and targeted clarification and allows one correction after invalid plan output.
+
+The frontend separates folders and receipts from downloadable files, previews extracted text from independently verified Office and PDF bytes, and handles client disconnects without a second write. The Evaluation view publishes 20 sanitized rows from the archived developer-authored study, with aggregate and package hashes. The 51 focused tests and Chrome frontend regression passed, and the frozen package digests matched. Live acceptance of this revision still needs the local credentialed app to restart.
+
+## December 15, 2026 — Single-operator integration consolidation
+
+The live managed Word workflow remains intact. Its file hash still matches the original acceptance, and the earlier Google effects, Gmail draft and Windows receipts were reused. An older app process was serving live checkout assets against its older API and could not open the conversation UI. The backend now loads one frontend bundle at startup, and Windows launch checks for an occupied port before prompting for a key. The Apps panel reports enabled writes, Gmail sending and dictation separately from Google connection status. An existing process-scoped Groq key can be reused without a repeated prompt.
+
+On port 8767, the live model revised an unfinished Markdown deliverable to Word with a new approval and preserved the independently verified Drive snapshot without redispatch. A separate frontend workflow read the selected Sheet range and Calendar window and verified the generated Word document. The Gmail search returned the known synthetic draft, but no-match searches repeatedly surfaced a generic 503. Gmail search now retains the upstream count and projects only IDs to the app. HTTP errors on Google reads expose the status without provider content. Live recheck requires restarting the local app. No Google mutations were made.
+
+## December 15, 2026 — Managed workspace planning and capability visibility
+
+The hosted planner now accepts bounded arguments for existing operator tools under their normal validation and approval checks. Conversation routing retains the original request. The local managed-file adapter reuses the Word writer and can stage a new document after independently verifying its parent folder. The download checks the saved document against its receipt. The Connected Apps panel lists local, browser, desktop and web availability even when Google is connected.
+
+The authorized Chrome and Groq run reproduced the reported HTTP 400. The model set the Word step's task title and omitted the duplicate `arguments.title`, while preserving the intended managed path and dependency. The planner now publishes the action-specific field contracts from the same definitions as validation and uses the existing task title only when the recipe omits it. It reports the failing argument or dependency location and retains exact approval and read-back. The originally rejected response replayed unchanged offline.
+
+A fresh hosted conversation and plan completed the exact request through the frontend. Both tasks verified. The run paused after creating the folder, restarted the application and resumed with the same ledger and one folder intent. The 36,868-byte Word file downloaded and matched the local destination byte for byte. The ledger recorded two mutation intents, nine verification reads and no unknown outcomes. The diagnostic, routing and accepted preview used 2,192, 900 and 1,794 provider-reported tokens respectively. The evidence remains in the ignored `results/managed-word-live-acceptance` directory. The acceptance touched only the requested local folder and document.
+
+The 43 focused regressions passed. The full run recorded 504 passed, two skipped and one Windows loopback connection abort in the account-isolation test. That test passed on an isolated rerun. All five frozen package digests matched.
+
+## December 15, 2026 — Primary single-operator application
+
+Added `./start.ps1 -SingleOperator` for the real local agent with conversation management, voice review, managed files and configured Google reads. Existing account mode and offline launch remain available. The planner omits disconnected Google sources and actions. A plan with no supported tasks now shows that nothing ran and cannot be approved. See the [acceptance runbook](FINAL_LIVE_ACCEPTANCE.md#primary-single-operator-startup) for setup and remaining live checks.
+
+The dynamic and assistant regression files passed all 30 tests. The single-operator Chrome smoke verified the empty-plan message, no approval control, and the existing approved local artifact workflow through the loopback API with fixture model responses. All five frozen package digests matched. Live account and provider actions still require the local setup and exact approvals in the runbook.
+
+## December 14, 2026 — Final live acceptance preparation
+
+Verified the exact PR #28 application checkpoint and previous CI. Confirmed the private Google configuration and synthetic PDF fixture are available. Published the [live acceptance matrix and setup sequence](FINAL_LIVE_ACCEPTANCE.md) with separate approval boundaries. The outstanding live checks require local provider configuration, selected synthetic resources and a controlled HTTPS site. Previous live and frozen research evidence remains in place.
+
+## December 14, 2026 — Local accounts and dictation
+
+Preserved the Antigravity redesign at `435d85f`. Added loopback-only account sessions, individually scoped workspaces and connected-app grants, profile preferences and password changes, persistent conversation titles, explicit chat deletion that preserves run journals, and opt-in Groq dictation. The signed-in browser sees only its own account’s files and execution state. Physical desktop control remains in the approved single-operator mode. See [Local accounts](LOCAL_ACCOUNTS.md) for startup, non-destructive migration and the separate live acceptance gate.
+
+## December 12, 2026 — Conversational product frontend
+
+Replaced the form-first interface with a responsive chat workspace. The frontend uses the existing conversation, planning, revision, connection, managed-file, operator observation, staged approval and deliverable APIs. Exact approval content is displayed without raw JSON dumps. Advanced execution details are collapsed by default. Added a loopback Edge smoke test with local provider fixtures. No research or live external mutation was needed.
+
+## December 12, 2026 — Bounded assistant backend
+
+Preserved the prior Edge and Notepad smoke fixes at `d83cf17`. Added persisted conversation routing, a capability contract API, exact disclosure and action previews for model-selected browser or desktop continuations, approved managed-file operations, and bounded in-place replanning of unfinished work. The existing product runtime and durable intents remain in use. Research sources and three frozen packages were checked read-only.
+
+Real managed-file and website extraction evidence is in `results/assistant-tool-smoke-3b0b98a22e`. Microsoft Edge verified a public demo navigation and guarded synthetic form fill without submission in `results/assistant-browser-interaction-006580b6d6`. Windows Version launch, inspect and close used the generalized application adapter. Character Map edit and restoration were verified in `results/assistant-character-map-45b4030399`. Earlier uncertain observations were retained. The consolidated provider acceptance remains gated on live credentials, selected synthetic sources and separate exact write approvals. See [Assistant backend](ASSISTANT_BACKEND.md).
+
+Real Edge upload and download behavior passed through the durable runtime using an in-process site fixture. Upload evidence is in `results/assistant-edge-transfer-fixture-bb4572e1ee`; the original download attempt there was canceled by the egress guard. The corrected restricted same-origin download verified the fixture bytes in `results/assistant-edge-download-fixture-0e63d427bd`. No external upload or submission took place. The real loopback API smoke is in `results/assistant-api-smoke-5f4917b99e`.
+
+## December 12, 2026 — Live Windows operator smoke
+
+Verified real Edge navigation and page inspection plus Notepad launch, synthetic text entry, independent UI Automation read-back, clear and close without saving. All six operator actions were verified through Enhanced PPAE following staged approval. The smoke fixed Windows TLS trust by adding the pinned CA bundle while retaining certificate and hostname verification. It also fixed Store Notepad process handoff, validated the isolated blank window and checked the native window handle after close. Existing tabs were excluded from editing. Local traces are retained under `results/operator-smoke-edge-136e43efb5` and `results/operator-smoke-notepad-480037acac`. See [frontend handoff](TOOL_EXPANSION.md#one-graph-and-api).
+
+Focused regression result for `tests/test_product_tool_expansion.py` and `tests/test_product_dynamic.py` was 29 passed. No hosted planner, Google mutation, dependency installation or research run was needed.
+
+## December 12, 2026 — Product tool expansion
+
+Extended the dynamic product on PR #28 after the accepted `4181fee` checkpoint. Added binary Drive uploads, native Docs import/export and Gmail attachment import plus exact draft send approval. Added optional Brave search, public HTTPS text extraction, an origin-restricted Playwright recipe adapter and process-scoped Notepad access. Operator actions appear in the staged approval and use the existing durable intent and result receipts. The full local suite returned 485 passed and one skipped before the final browser duplicate-claim test was added. The frozen experimental packages passed read-only digest verification. No new live actions or research trials were performed. See [Tool expansion](TOOL_EXPANSION.md) for configuration, offline coverage and limits. Host-level Playwright and Notepad conformance remains pending the optional dependency installation.
+
 ## December 1, 2026 — Module 1
 
 Initialized local Git on main and created .venv using Python 3.13.2. Installed the pinned Pydantic, NetworkX and pytest stack and recorded exact resolved versions in requirements.lock. Added package scaffolding, environment and pytest configuration, validated contracts and unit tests. Original academic references were left untouched.
@@ -207,3 +287,68 @@ The [long-horizon product checkpoint](LONG_HORIZON_PRODUCT.md) adds staged exact
 ### Horizon-scaling evaluator review candidate
 
 The [evaluator protocol](HORIZON_EVALUATOR_PROTOCOL.md) defines the development-only integrity package, matched arms, observation boundaries, independent scoring and reviewer custody. The public diagnostics contain no independent assignments. No final launcher or permission to execute an independent study is included.
+
+### Dynamic local product
+
+The [dynamic workspace guide](DYNAMIC_LOCAL_PRODUCT.md) documents model-generated DAGs, six deterministic local tools, stage approval and real Markdown and CSV deliverables. The mode inherits the accepted long-horizon runtime. The localhost demonstration used two recorded model replies and verified all nine files. The first run resumed after process interruption without repeating its completed file operation. Hosted planning is configured separately and was tested with an injected transport. It still needs a live connection test with authorized model access.
+
+The owner reported successful standalone JSON generation using Groq SDK 1.7.0. The application now uses that SDK for the canonical Groq endpoint with redirects and automatic retries disabled. Offline HTTP transport tests exercise routing, budget consumption, timeout handling, usage and sanitized failures. Live integrated demonstrations await separate authorization.
+
+The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequent authorized outcomes. The warehouse graph completed three verified local operations. Follow-up work adds checked checklist and CSV content, sanitized proposal diagnostics and composable Google source fields. The mixed runtime uses the existing profile-bound Google reader and local Enhanced PPAE executor. It has been tested against mocked provider responses.
+# Backend product expansion
+
+### Source-based authoring
+
+Run `60bee78a10eb464bb3990478498edfb7` retained six durable intents and
+four local receipts. Replaying the two writer payloads in memory reproduced
+negative verification before either writer reached the file open. The writers
+retained checkbox markers that the comparison removed from the expected text.
+PowerPoint also expected a slide for a parent heading with no body. The original
+exception text was unavailable. The historical run and its uncertain intents
+remain preserved because current revision rules lock dispatched uncertain work.
+
+New authoring plans specialize shared report and deck synthesis by format.
+Future native pre-commit validation failures receive a durable adapter record
+bound to the exact operation and target. Existing reconciliation rules still
+require a matching receipt and independent read-back. The acceptance script
+requires evidence of the post-dispatch interruption and recovery of that same task.
+
+Run `02384465906841bcbeeb43da203d86cc` retained five dispatch intents and three
+receipts. The two synthesis failures preceded any writer dispatch. Neither
+historical exception was retained, so the specific rejection cannot be inferred.
+New synthesis attempts are journaled separately from the logical intent. A
+new approval authorizes at most two attempts for the same inputs, provider and
+objective. The corrective attempt receives a validation rule rather than a raw
+provider error or previous model draft. Existing grants retain a one-attempt
+limit. Timeouts can consume provider resources even when no local artifact exists.
+
+Public reads already have bounded transport retry. Local format and render
+validation failures can prove the path was never opened. An error during file
+write or receipt persistence still requires reconciliation. Browser submissions,
+desktop actions and Google writes retain their existing verification contracts.
+An unresolved effect is held for intervention. The product does not infer
+retry safety from the absence of a destination file.
+
+Source-based authoring plans can insert a separately approved synthesis dependency
+before native document generation. The product checks synthesized section
+structure, slide bullets, CSV shape and citation indexes. The UI requests content
+review because those checks cannot establish factual accuracy or coverage. Public
+HTML extraction drops navigation and footer elements while retaining source URL,
+text and table rows. The product API exposes its execution environment separately
+from the legacy mode field. See [the backend acceptance commands](BACKEND_API.md#source-based-authoring-acceptance).
+
+### Final planner error hardening
+
+The latest live public-page preview again requested a Google connection. The
+product planner now constrains explicit public-read requests to a plan and
+checks the requested URL binding. Targeted offline tests passed; hosted
+acceptance of this correction remains open. The earlier stock workflow passed
+live with verified Word and Excel deliverables.
+
+Malformed CSV now produces a bounded, repairable plan validation error. Unexpected
+request errors log only the exception class and code location. The prior live
+HTTP 500 cannot be attributed to this defect without its original exception.
+The sequential Windows suite passed with 537 tests and 2 skips. Phase 1 live
+acceptance remains open pending fresh authorized hosted requests.
+
+The dynamic workspace now exposes file upload and selection, saved runs, staged hosted synthesis consent, and operator-selected Google sources. The existing PPAE runtime executes local artifacts and approved create-only Google effects. See [the backend API contract](BACKEND_API.md) for startup, scope and the live acceptance gate.

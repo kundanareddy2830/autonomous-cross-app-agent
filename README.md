@@ -1,16 +1,23 @@
 # Autonomous Cross-Application Agents for Reliable Long-Horizon Task Execution
 
-This project builds an autonomous cross-application agent that plans, executes, and verifies multi-step workflows. Progress-Preserving Adaptive Execution (PPAE) is the agent's proposed reliability mechanism for preserving valid work and adapting when conditions change. Module 1 supplies validated interfaces and tests. See the [master specification](docs/MASTER_PROJECT_SPECIFICATION.md) and [progress log](docs/PROGRESS.md).
+Workspace Agent runs staged workflows from a local browser. It checks task dependencies, records approved operations, and verifies outputs before releasing dependent work. The [product release guide](docs/PRODUCT_RELEASE.md) covers the core application. The [tool guide](docs/TOOL_EXPANSION.md) covers optional Google, research, browser and Windows automation setup and limits.
 
 ## Windows setup
 
-From the repository root in PowerShell:
+From the repository root in PowerShell, start the primary single-operator app:
 
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.lock
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pytest
+.\start.ps1 -SingleOperator
 ```
 
-The project targets Python 3.13 and was scaffolded with 3.13.2. Virtual environment activation is optional. If frontend tooling is added later, invoke `npm.cmd` in PowerShell.
+Enter the Groq key at the local prompt and open `http://127.0.0.1:8765`. No registration is needed. The app reuses an existing private Google profile when available. See the [single-operator runbook](docs/FINAL_LIVE_ACCEPTANCE.md#primary-single-operator-startup) for connected apps and exact action approvals.
+
+For a first installation with Python 3.13, install the pinned product dependencies:
+
+```powershell
+.\start.ps1 -Install
+```
+
+Running `.\start.ps1` without flags opens the separate offline demonstration. It needs neither a Google account nor a model key.
+
+For separate signed-in workspaces and optional Groq dictation, run `.\start.ps1 -Dynamic -Accounts -Voice -EnableManagedFiles`. See the [local accounts guide](docs/LOCAL_ACCOUNTS.md) for ownership boundaries and migration from a single-operator workspace.

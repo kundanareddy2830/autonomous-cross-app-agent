@@ -16,6 +16,36 @@ from .google_transport import _send, google_url
 from .provider import Observation
 
 SCOPES = ("openid", EMAIL, DRIVE, "https://www.googleapis.com/auth/calendar.events.owned")
+GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL_DRAFT = "https://www.googleapis.com/auth/gmail.compose"
+
+
+class GoogleAccessDenied(PermissionError):
+    """Recognized denial categories only. Provider text and details stay private."""
+
+    def __init__(self, error: HTTPError):
+        super().__init__("Google denied access to the configured resource")
+        self.status = error.code
+        known = {"SERVICE_DISABLED", "accessNotConfigured", "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+                 "insufficientPermissions", "forbidden", "domainPolicy", "PERMISSION_DENIED"}
+        try:
+            failure = json.loads(error.read(16_384)).get("error", {})
+            reasons = [failure.get("status")]
+            for key in ("errors", "details"):
+                reasons.extend(item.get("reason") for item in failure.get(key, []) if isinstance(item, dict))
+            self.reasons = sorted({reason for reason in reasons if isinstance(reason, str) and reason in known})
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+            self.reasons = []
+        finally:
+            error.close()
+
+
+class GoogleReadFailure(ConnectionError):
+    """A failed read with a safe upstream status and no provider payload."""
+
+    def __init__(self, status: int):
+        super().__init__("Google could not complete the read.")
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -53,11 +83,14 @@ class GoogleTarget:
 class GoogleProvider:
     mode = "google"
 
-    def __init__(self, config: GoogleTarget, key: bytes, client_path: Path | None = None, *, sender=_send):
+    def __init__(self, config: GoogleTarget, key: bytes, client_path: Path | None = None, *, sender=_send,
+                 enable_gmail: bool = False, enable_gmail_send: bool = False):
         if len(key) < 32:
             raise ValueError("Provide a persistent private witness key of at least 32 bytes")
         self.config, self.account_id, self.client_path = config, config.subject, client_path
         self._key, self._sender, self._token = key, sender, None
+        self.enable_gmail = enable_gmail
+        self.enable_gmail_send = enable_gmail and enable_gmail_send
         self.binding = sha256(json.dumps(asdict(config), sort_keys=True).encode() + sha256(key).digest()).hexdigest()
         self.sheet_target = f"sheets:{config.spreadsheet_id}:{config.sheet_id}:{config.row}"
         self.calendar_target = f"calendar:{config.calendar_id}:{config.event_id}"
@@ -77,8 +110,12 @@ class GoogleProvider:
             client = json.loads(self.client_path.read_bytes())["installed"]
             if client["project_id"] != self.config.project_id:
                 raise ValueError("OAuth project mismatch")
-            token = consent(client, self.config.email, SCOPES)
+            scopes = (*SCOPES, GMAIL_READ, GMAIL_DRAFT) if self.enable_gmail else SCOPES
+            token = consent(client, self.config.email, scopes)
             self.accept_token(token)
+        except GoogleAccessDenied:
+            self.disconnect()
+            raise
         except (OSError, KeyError, ValueError):
             self.disconnect()
             raise ValueError("Google connection failed. Check consent, account and existing Picker grants.") from None
@@ -104,29 +141,42 @@ class GoogleProvider:
             self.disconnect()
             raise
 
-    def _request(self, path, body=None):
+    def _request(self, path, body=None, *, content_type="application/json", raw_response=False):
         if not self.connected:
             raise PermissionError("Connect the approved Google account first")
+        if path.startswith("/gmail/") and not self.enable_gmail:
+            raise PermissionError("Gmail consent is unavailable")
+        if (path.startswith("/gmail/") and body is not None and path != "/gmail/v1/users/me/drafts"
+                and not (self.enable_gmail_send and path == "/gmail/v1/users/me/drafts/send")):
+            raise PermissionError("This Gmail mutation is not enabled")
         request = Request(google_url(path), method="POST" if body is not None else "GET",
-                          data=json.dumps(body).encode() if body is not None else None,
-                          headers={"Authorization": "Bearer " + self._token, "Content-Type": "application/json",
+                          data=body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None,
+                          headers={"Authorization": "Bearer " + self._token, "Content-Type": content_type,
                                    "Cache-Control": "no-cache"})
         try:
-            raw = self._sender(request, 10)
+            if raw_response and self._sender is _send:
+                raw = _send(request, 10, limit=2_000_000)
+            else:
+                raw = self._sender(request, 10)
         except HTTPError as exc:
             if exc.code == 401:
                 self.disconnect()
                 raise PermissionError("Google authorization expired. Reconnect before resuming.") from None
             if exc.code == 403:
-                raise PermissionError("Google denied access to the configured resource") from None
+                raise GoogleAccessDenied(exc) from None
             if exc.code == 404:
                 raise FileNotFoundError("Configured Google object was not found") from None
+            if body is None:
+                exc.close()
+                raise GoogleReadFailure(exc.code) from None
             raise ConnectionError("Google request outcome could not be established") from None
         except (URLError, TimeoutError):
             raise ConnectionError("Google request outcome could not be established") from None
         try:
-            if len(raw) > 131072:
+            if len(raw) > (2_000_000 if raw_response else 131072):
                 raise ValueError
+            if raw_response:
+                return raw
             value = json.loads(raw)
             if not isinstance(value, dict):
                 raise ValueError

@@ -86,6 +86,324 @@ def states(run):
     return [step["status"] for step in run["steps"]]
 
 
+def test_google_denial_keeps_only_allowlisted_categories():
+    from io import BytesIO
+    from backend.product.google_live import GoogleAccessDenied
+
+    response = {"error": {"status": "PERMISSION_DENIED", "message": "private-account",
+                          "details": [{"reason": "SERVICE_DISABLED", "metadata": {"consumer": "private-project"}},
+                                      {"reason": "private-provider-string"}]}}
+    error = HTTPError("https://gmail.googleapis.com/gmail/v1/users/me/profile", 403, "Denied", {},
+                      BytesIO(json.dumps(response).encode()))
+    denied = GoogleAccessDenied(error)
+    assert denied.status == 403 and denied.reasons == ["PERMISSION_DENIED", "SERVICE_DISABLED"]
+    assert "private" not in str(denied)
+
+
+def test_gmail_read_failure_preserves_http_status_without_provider_payload():
+    from io import BytesIO
+    from backend.product.google_live import GoogleReadFailure
+
+    def reject(request, timeout):
+        assert request.method == "GET"
+        raise HTTPError(request.full_url, 400, "private provider message", {}, BytesIO(b"private payload"))
+
+    google = GoogleProvider(CONFIG, b"x" * 32, sender=reject, enable_gmail=True)
+    google._token = "test-token"
+    with pytest.raises(GoogleReadFailure) as error:
+        google._request("/gmail/v1/users/me/messages?q=fixture")
+    assert error.value.status == 400 and "private" not in str(error.value)
+
+
+def test_selected_sheet_recovers_lost_ack_without_replay(tmp_path):
+    from backend.llm.planning_model import MockPlannerModel
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    cells = []
+    writes = []
+
+    def send(request, timeout):
+        path = unquote(urlsplit(request.full_url).path)
+        if path == "/drive/v3/files/chosen":
+            return b'{"id":"chosen","mimeType":"application/vnd.google-apps.spreadsheet","ownedByMe":true,"trashed":false}'
+        if path == "/v4/spreadsheets/chosen":
+            return b'{"sheets":[{"properties":{"sheetId":4,"title":"Selected"}}]}'
+        if path.endswith("/values/'Selected'!A20:C20"):
+            return json.dumps({"values": [cells]} if cells else {}).encode()
+        if path == "/v4/spreadsheets/chosen:batchUpdate":
+            update = json.loads(request.data)["requests"][0]["updateCells"]
+            assert update["start"] == {"sheetId": 4, "rowIndex": 19, "columnIndex": 0}
+            cells.extend(next(iter(x["userEnteredValue"].values())) for x in update["rows"][0]["values"])
+            writes.append(path)
+            raise TimeoutError
+        return world.send(request, timeout)
+
+    (tmp_path / "inputs").mkdir()
+    google = GoogleProvider(CONFIG, b"x" * 32, sender=send)
+    google.accept_token("mock-token")
+    artifacts = LocalArtifacts(tmp_path, (), google=google, google_writes=True)
+    artifacts.upload("values.json", b'{"label":"December","value":96}')
+    artifacts.attach("google-selected-row", {"kind": "sheet-target", "id": "chosen",
+                     "range": "Selected!A20:C20", "exclusive_writer": True})
+    proposal = {"tasks": [{"id": "record", "tool": "write-selected-sheet", "title": "Record",
+                 "inputs": ["input:google-selected-row.destination", "input:values.json.label",
+                            "input:values.json.value"]}], "unsupported": []}
+    model = MockPlannerModel((json.dumps(proposal),))
+    runtime = DynamicRuntime(tmp_path, artifacts, model)
+    record = runtime.preview("Record December revenue in my selected row")
+    preview = runtime.public_details(record)
+    assert next(iter(preview["external_actions"].values()))["range"] == "Selected!A20:C20"
+    runtime.approve_digest(record["id"], preview["approval_digest"], authorize_google=True)
+    assert states(runtime.advance(record["id"])) == ["uncertain"]
+    reopened = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, (), google=google, google_writes=True), model)
+    assert states(reopened.advance(record["id"])) == ["verified"]
+    assert len(writes) == 1 and cells[:2] == ["December", 96]
+
+
+@pytest.mark.parametrize("tool,args", [
+    ("upload-drive-text", ("Review.txt", "Verified figures")),
+    ("create-calendar-event", ("Review", "2030-12-16T10:00:00+05:30", "2030-12-16T10:15:00+05:30")),
+])
+def test_new_google_creates_require_matching_readback(tmp_path, tool, args):
+    from backend.product.connected_effects import ConnectedEffects
+
+    world = Workspace()
+    posts = []
+    event = {}
+
+    def send(request, timeout):
+        url = urlsplit(request.full_url)
+        if url.path == "/upload/drive/v3/files":
+            posts.append(url.path)
+            assert b"Verified figures" in request.data
+            assert request.headers["Content-type"].startswith("multipart/related; boundary=")
+            return b'{"id":"new-file"}'
+        if url.path == "/drive/v3/files/new-file":
+            return (b"Verified figures" if url.query == "alt=media" else
+                    b'{"id":"new-file","name":"Review.txt","mimeType":"text/plain","trashed":false}')
+        if url.query.startswith("timeMin="):
+            return b'{"items":[]}'
+        if request.method == "POST" and url.path.endswith("/events"):
+            posts.append(url.path)
+            event.update(json.loads(request.data), status="confirmed")
+            assert url.query == "sendUpdates=none"
+            return json.dumps({"id": event["id"]}).encode()
+        if event and url.path.endswith("/" + event["id"]):
+            return json.dumps(event).encode()
+        return world.send(request, timeout)
+
+    google = GoogleProvider(CONFIG, b"x" * 32, sender=send)
+    google.accept_token("mock-token")
+    adapter = ConnectedEffects(tmp_path / "effects.sqlite", google)
+    recipe = {"label": "test", **{f"input_{i}": value for i, value in enumerate(args, 1)}}
+    target = f"{tool}:run/task"
+    adapter.create(target, "run/task", recipe)
+    assert adapter.read(target)[1] == "run/task" and len(posts) == 1
+    if event:
+        event["summary"] = "Changed"
+        assert adapter.read(target) is None
+
+
+@pytest.mark.parametrize("lost_ack", [False, True])
+def test_selected_google_data_and_consented_synthesis_create_verified_draft(tmp_path, lost_ack):
+    from backend.llm.planning_model import MockPlannerModel, ModelReply
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    drafts = []
+
+    def send(request, timeout):
+        path = unquote(urlsplit(request.full_url).path)
+        if "/values/" in path and "'Finance'!A1:B3" in path:
+            return b'{"values":[["region","revenue"],["North",41],["South",39]]}'
+        if path == "/gmail/v1/users/me/drafts" and request.method == "POST":
+            drafts.append(json.loads(request.data)["message"]["raw"])
+            if lost_ack:
+                raise TimeoutError
+            return b'{"id":"draft-1"}'
+        if path == "/gmail/v1/users/me/drafts/draft-1":
+            return json.dumps({"id": "draft-1", "message": {"raw": drafts[-1]}}).encode()
+        return world.send(request, timeout)
+
+    class Analysis:
+        name = "fixture"
+        disclosure_destination = "https://fixture.invalid/analysis"
+        calls = []
+
+        def generate(self, prompt, *, timeout):
+            self.calls.append(json.loads(prompt.user))
+            return ModelReply(json.dumps({"markdown": "## Finding\nRevenue was 80 across both regions [source 2]."}))
+
+    (tmp_path / "inputs").mkdir()
+    google = GoogleProvider(CONFIG, b"x" * 32, sender=send, enable_gmail=True)
+    google.accept_token("mock-token")
+    analysis = Analysis()
+    artifacts = LocalArtifacts(tmp_path, (), google=google, google_writes=True, synthesis=analysis)
+    artifacts.upload("brief.txt", b"Check regional revenue.")
+    artifacts.upload("draft.json", b'{"recipient":"test@example.com","subject":"Review"}')
+    artifacts.attach("google-selected-finance", {"kind": "sheets", "id": "chosen", "range": "Finance!A1:B3"})
+    proposed = [
+        {"id": "analysis", "tool": "ai-synthesize", "title": "Analyze", "inputs":
+         ["input:brief.txt.text", "input:google-selected-finance.text"]},
+        {"id": "report", "tool": "write-docx", "title": "Report", "inputs": ["task:analysis.result"]},
+        {"id": "draft", "tool": "create-gmail-draft", "title": "Draft", "inputs":
+         ["input:draft.json.recipient", "input:draft.json.subject", "task:analysis.result"]},
+    ]
+    if lost_ack:
+        proposed[-1].update(inputs=["task:analysis.result"], arguments='{"recipient":"test@example.com","subject":"Review"}')
+    planner = MockPlannerModel((json.dumps({"tasks": proposed, "unsupported": []}),))
+    run = DynamicRuntime(tmp_path, artifacts, planner)
+    record = run.preview("Analyze both regions and prepare a draft", selected=["brief.txt", "draft.json"])
+    run_id = record["id"]
+    details = run.public_details(record)
+    assert details["content_disclosures"][0]["destination"] == Analysis.disclosure_destination
+    assert not analysis.calls
+    with pytest.raises(PermissionError):
+        run.approve_digest(run_id, details["approval_digest"])
+    run.approve_digest(run_id, details["approval_digest"], authorize_content=True)
+    run.set_paused(run_id, True)
+    with pytest.raises(PermissionError):
+        run.advance(run_id)
+    assert not analysis.calls
+    run.set_paused(run_id, False)
+    record = run.advance(run_id)
+    assert len(analysis.calls) == 1 and "North,41" in analysis.calls[0]["sources"]["source 2"]
+    details = run.public_details(record)
+    assert len(details["external_actions"]) == 1 and not drafts
+    action, = details["external_actions"].values()
+    assert action["payload"]["to"] == "test@example.com" and action["payload"]["subject"] == "Review"
+    run.approve_digest(run_id, details["approval_digest"], authorize_google=True)
+    record = run.advance(run_id)
+    assert states(record) == ["verified", "verified", "uncertain" if lost_ack else "verified"]
+    reopened = LocalArtifacts(tmp_path, (), google=google, google_writes=True, synthesis=analysis)
+    record = DynamicRuntime(tmp_path, reopened, planner).advance(run_id)
+    assert states(record)[-1] == ("uncertain" if lost_ack else "verified")
+    assert len(drafts) == len(analysis.calls) == 1 and len(reopened.allowed) == 2
+    assert not world.posts
+
+
+@pytest.mark.parametrize("lost", ["sheet", "calendar"])
+def test_office_and_connected_mutations_in_one_dynamic_graph(tmp_path, lost):
+    from backend.llm.planning_model import MockPlannerModel
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+    from backend.product.office import write_document
+
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    (incoming / "brief.docx").write_bytes(write_document(".docx", "Brief", "Check invoices and reconcile totals."))
+    (incoming / "sales.xlsx").write_bytes(write_document(".xlsx", "", "region,revenue\nNorth,21\nSouth,21\n"))
+    tasks = [
+        ("data", "profile-csv", ["input:sales.xlsx.text"]),
+        ("report", "write-pdf", ["input:brief.docx.text", "task:data.result"]),
+        ("table", "write-xlsx", ["task:data.result"]),
+        ("sheet", "write-google-sheet", ["input:google-drive.period", "input:google-drive.revenue"]),
+        ("followup", "write-pptx", ["task:report.result", "task:sheet.result"]),
+        ("event", "insert-google-event", ["input:google-drive.period"]),
+        ("decision", "write-docx", ["task:event.result"]),
+    ]
+    model = MockPlannerModel((json.dumps({"unsupported": [], "tasks": [
+        {"id": task, "tool": tool, "title": task.title(), "inputs": inputs}
+        for task, tool, inputs in tasks]}),))
+    world = Workspace()
+    world.lost = lost
+
+    def reopen():
+        return DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("brief.docx", "sales.xlsx"),
+                              google=world.provider(), google_writes=True), model)
+
+    runtime = reopen()
+    record = runtime.preview("Profile sales and report findings, record the figures and schedule the review")
+    run_id = record["id"]
+    with pytest.raises(PermissionError):
+        runtime.approve_digest(run_id, runtime.public_details(record)["approval_digest"])
+    with pytest.raises(ValueError):
+        runtime.approve_digest(run_id, "0" * 64, authorize_google=True)
+    assert world.posts == []
+    for _ in range(8):
+        if record["proposed"]:
+            details = runtime.public_details(record)
+            runtime.approve_digest(run_id, details["approval_digest"], authorize_google=True)
+        runtime = reopen()
+        record = runtime.advance(run_id)
+        if not record["proposed"] and all(s["status"] in ("verified", "uncertain", "blocked") for s in record["steps"]):
+            # A second pass reconciles an acknowledgment lost during this pass.
+            record = runtime.advance(run_id)
+            if not record["proposed"]:
+                break
+    assert len(world.posts) == 2
+    statuses = {step["id"]: step["status"] for step in record["steps"]}
+    assert all(statuses[name] == "verified" for name in ("data", "report", "table", "sheet", "followup"))
+    assert statuses["event"] == ("uncertain" if lost == "calendar" else "verified")
+    assert statuses["decision"] == ("blocked" if lost == "calendar" else "verified")
+    assert runtime.download(run_id, "report")[1].startswith(b"%PDF")
+    assert runtime.download(run_id, "table")[0].endswith(".xlsx")
+    assert runtime.download(run_id, "followup")[0].endswith(".pptx")
+    if lost == "sheet":
+        assert runtime.download(run_id, "decision")[0].endswith(".docx")
+
+
+def test_dynamic_mixed_graph_revalidates_bound_google_fields(tmp_path):
+    from backend.llm.planning_model import MockPlannerModel
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    incoming = tmp_path / "inputs"
+    incoming.mkdir()
+    (incoming / "note.md").write_text("Check invoices")
+    proposal = {"tasks": [
+        {"id": "data", "tool": "read-google-drive", "title": "Figures",
+         "inputs": ["input:google-drive.period", "input:google-drive.revenue"]},
+        {"id": "brief", "tool": "write-report", "title": "Review",
+         "inputs": ["task:data.result", "input:note.md.text"]},
+        {"id": "slides", "tool": "write-outline", "title": "Outline", "inputs": ["task:brief.result"]},
+        {"id": "check", "tool": "write-checklist", "title": "Check", "inputs": ["input:note.md.text"]},
+    ], "unsupported": []}
+    model = MockPlannerModel((json.dumps(proposal),))
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("note.md",), google=world.provider()), model)
+    plan = runtime.preview("Use connected revenue and local notes for my review")
+    run = plan["id"]
+    runtime.approve(run, plan["proposed"])
+    stage = runtime.advance(run)
+    runtime.approve(run, stage["proposed"])
+    world.source["note"] = "unrelated correction"
+    stage = runtime.advance(run)
+    runtime.approve(run, stage["proposed"])
+    assert states(runtime.advance(run)) == ["verified"] * 4
+    assert "42" in (tmp_path / "outputs" / run / "brief.md").read_text()
+    world.source["revenue"] = 45
+    resumed = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ("note.md",), google=world.provider()), model)
+    assert states(resumed.advance(run)) == ["approval-stale", "blocked", "blocked", "verified"]
+    assert not world.posts
+    with pytest.raises(PermissionError, match="profile"):
+        LocalArtifacts(tmp_path, ("note.md",), google=world.provider(key=b"z"*32))
+
+
+def test_connected_sheet_and_calendar_evidence_and_disconnect(tmp_path):
+    from backend.product.local_artifacts import LocalArtifacts
+
+    world = Workspace()
+    provider = world.provider()
+    (tmp_path / "inputs").mkdir()
+    sources = LocalArtifacts(tmp_path, ("note.md",), google=provider)
+    assert sources.source("google-sheet") is None
+    provider.create(provider.sheet_target, "fixture-operation", {"period": "Q1", "revenue": 18})
+    assert sources.source("google-sheet").fields == {"period": "Q1", "revenue": 18}
+    world.cells[1] = 19
+    assert sources.source("google-sheet") is None
+    provider.create(provider.calendar_target, "fixture-event", {"summary": "Review",
+                    "start": CONFIG.start, "end": CONFIG.end})
+    assert sources.source("google-calendar").fields["summary"] == "Review"
+    world.event["id"] = "other-resource"
+    assert sources.source("google-calendar") is None
+    provider.disconnect()
+    assert sources.source("google-drive") is None
+
+
 @pytest.mark.parametrize("lost", ["sheet", "restart"])
 def test_witness_recovers_after_lost_ack_or_restart(tmp_path, lost):
     world = Workspace()
@@ -209,7 +527,7 @@ def test_google_browser_api_flow_uses_mock_workspace(tmp_path, monkeypatch):
             return response.read()
 
     try:
-        assert b"Connect Google" in call("/")
+        assert b"Connected apps" in call("/")
         assert json.loads(call("/api/capabilities"))["google_connected"]
         preview = json.loads(call("/api/preview", {"goal": GOAL}))
         assert "account_id" not in preview and "provider_binding" not in preview

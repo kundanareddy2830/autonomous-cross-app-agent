@@ -20,7 +20,11 @@ def google_url(path: str) -> str:
     """Map fixed service routes to their documented HTTPS origins."""
     if path.startswith("/v4/spreadsheets/"):
         return "https://sheets.googleapis.com" + path
-    if path.startswith(("/drive/v3/files/", "/calendar/v3/calendars/")):
+    if path == "/upload/drive/v3/files?uploadType=multipart&fields=id":
+        return "https://www.googleapis.com" + path
+    if path.startswith("/gmail/v1/users/me/"):
+        return "https://gmail.googleapis.com" + path
+    if path.startswith(("/drive/v3/files/", "/drive/v3/files?", "/calendar/v3/calendars/")):
         return "https://www.googleapis.com" + path
     if path == "/v1/userinfo":
         return "https://openidconnect.googleapis.com" + path
@@ -40,9 +44,9 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _send(request: Request, timeout: float) -> bytes:
+def _send(request: Request, timeout: float, *, limit: int = MAX_RESPONSE) -> bytes:
     with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
-        return response.read(MAX_RESPONSE + 1)
+        return response.read(limit + 1)
 
 
 class GoogleReadTransport:

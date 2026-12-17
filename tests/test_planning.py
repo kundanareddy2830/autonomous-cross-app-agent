@@ -8,7 +8,7 @@ import pytest
 from backend.agent.planning import AttemptStatus, PlanningError, WorkflowPlanner
 from backend.environments.simulated.catalog import simulator_registry
 from backend.environments.simulated.runtime import SimulatorRuntime
-from backend.llm.hosted import HostedPlannerModel
+from backend.llm.hosted import HostedErrorCode, HostedPlannerModel
 from backend.llm.planning_model import (
     MockPlannerModel, ModelReply, ProviderErrorCode, TokenUsage,
 )
@@ -212,7 +212,7 @@ def test_hosted_adapter_uses_json_mode_and_records_provider_usage():
 
 @pytest.mark.parametrize("kind,expected", [
     ("timeout", ProviderErrorCode.TIMEOUT),
-    ("unavailable", ProviderErrorCode.UNAVAILABLE),
+    ("unavailable", HostedErrorCode.CONNECTIVITY),
     ("incomplete", ProviderErrorCode.UNAVAILABLE),
     ("invalid_envelope", ProviderErrorCode.INVALID_RESPONSE),
     ("refusal", ProviderErrorCode.INVALID_RESPONSE),
