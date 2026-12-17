@@ -500,8 +500,11 @@ class DynamicRuntime(HorizonRuntime):
             if requires_synthesis(goal, node.tool) and node.inputs:
                 if not synthesis or re.search(r"\b(?:no|without) hosted synthesis\b", goal, re.I):
                     raise PlanValidationError("Source-based authoring needs hosted synthesis. Enable it or request a direct conversion.")
+                # Source-based document content must be synthesized from verified sources.
+                # Planner-supplied drafts are untrusted and must not be used or persisted.
+                # Ignore the redundant draft while retaining the independently bound sources.
                 if node.arguments is not None:
-                    raise PlanValidationError("For source-based authoring, supply verified source references without inline draft text.")
+                    node = node.model_copy(update={"arguments": None})
                 number = len(generated) + 1
                 while (identity := f"prepare-content-{number}") in identities:
                     number += 1
