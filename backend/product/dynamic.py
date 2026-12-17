@@ -322,6 +322,15 @@ class DynamicRuntime(HorizonRuntime):
                                   gmail=bool(self.artifacts.google and self.artifacts.google.enable_gmail),
                                   gmail_send=bool(self.artifacts.google and self.artifacts.google.enable_gmail_send),
                                   operator_tools=self.artifacts.operator_catalog())
+        requested_urls = []
+        if "extract-website" in catalog:
+            for match in re.finditer(r"\b(?:extract|fetch|retrieve|read|inspect)\s+(https://[^\s<>\"']+)", goal, re.I):
+                url = match[1].rstrip(".,;)")
+                try:
+                    public_url(url)
+                except ValueError:
+                    continue
+                requested_urls.append(url)
         instruction = (
             'Return only JSON {"tasks":[{"id":"lowercase-slug","tool":"registered-tool",'
             '"title":"document heading or action label","inputs":["input:filename.field","task:task-id.result"],'
@@ -364,13 +373,19 @@ class DynamicRuntime(HorizonRuntime):
         )
         prompt_data = {"objective": goal, "sources": sources, "tools": catalog,
                        "google_connection": "connected" if google_connected else "disconnected" if google else "not configured"}
+        if requested_urls:
+            prompt_data["required_public_reads"] = requested_urls
+            instruction += (" The user explicitly requested the listed public HTTPS reads. Include an extract-website "
+                            "task for each URL using that URL as its arguments. Return a plan; report genuinely "
+                            "unsupported portions in unsupported. Do not ask for a Google connection for these reads.")
         csv_sources = self._csv_sources().intersection(sources)
         if csv_sources:
             prompt_data["connected_csv_sources"] = sorted(csv_sources)
         generate = getattr(self.model, "generate_workflow", self.model.generate)
         for attempt in (1, 2):
             try:
-                reply = generate(PlannerPrompt(instruction, encode(prompt_data), attempt), timeout=45)
+                reply = generate(PlannerPrompt(instruction, encode(prompt_data), attempt,
+                                               require_plan=bool(requested_urls)), timeout=45)
                 if len(reply.content) > 16_000:
                     raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             except ProviderError as error:
@@ -387,12 +402,19 @@ class DynamicRuntime(HorizonRuntime):
                             raise PlanValidationError("Return a clarification or a plan, not both.")
                         parsed_reply = PlanningReply.model_validate(structured_reply)
                         self._check_public_read_clarification(goal, catalog, parsed_reply)
+                        if requested_urls:
+                            raise PlanValidationError("Return a plan for the explicitly requested public reads.")
                         return {"reply": parsed_reply.model_dump()}
                 if isinstance(value, dict) and "kind" in value:
                     parsed_reply = PlanningReply.model_validate(value)
                     self._check_public_read_clarification(goal, catalog, parsed_reply)
+                    if requested_urls:
+                        raise PlanValidationError("Return a plan for the explicitly requested public reads.")
                     return {"reply": parsed_reply.model_dump()}
                 proposal = Proposal.model_validate(value)
+                if requested_urls and any(not any(node.tool == "extract-website" and node.arguments == url
+                                                   for node in proposal.tasks) for url in requested_urls):
+                    raise PlanValidationError("Include the requested public URL using extract-website with its exact URL.")
                 if not google_connected and any(node.tool in REMOTE for node in proposal.tasks):
                     raise PlanValidationError("Connect Google in Apps before planning a Google change.")
                 return self.preview_proposal(proposal, budget=budget, model=self.model.name,

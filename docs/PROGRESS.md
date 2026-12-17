@@ -299,6 +299,12 @@ The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequen
 
 ### Final planner error hardening
 
+The latest live public-page preview again requested a Google connection. The
+product planner now constrains explicit public-read requests to a plan and
+checks the requested URL binding. Targeted offline tests passed; hosted
+acceptance of this correction remains open. The earlier stock workflow passed
+live with verified Word and Excel deliverables.
+
 Malformed CSV now produces a bounded, repairable plan validation error. Unexpected
 request errors log only the exception class and code location. The prior live
 HTTP 500 cannot be attributed to this defect without its original exception.

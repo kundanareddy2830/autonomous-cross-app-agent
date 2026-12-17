@@ -384,3 +384,26 @@ def test_malformed_csv_is_a_repairable_plan_error(tmp_path):
     runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), model)
     record = runtime.preview("Create a local workbook named table.xlsx")
     assert record["steps"][0]["app"] == "write-xlsx"
+
+
+def test_explicit_public_read_constrains_hosted_schema(tmp_path):
+    (tmp_path / "inputs").mkdir()
+    captured = []
+
+    def transport(request, timeout):
+        body = json.loads(request.data)
+        captured.append(body)
+        content = {"tasks": [{**node("read", "extract-website"), "arguments": "https://www.iana.org/"}],
+                   "unsupported": [], "reply": None}
+        return json.dumps({"choices": [{"finish_reason": "stop", "message": {
+            "content": json.dumps(content)}}]}).encode()
+
+    model = HostedPlannerModel(endpoint="https://api.groq.com/openai/v1/chat/completions",
+                               model="openai/gpt-oss-20b", api_key="offline-test", transport=transport)
+    artifacts = LocalArtifacts(tmp_path, (), web=SimpleNamespace(brave_key=None))
+    runtime = DynamicRuntime(tmp_path, artifacts, model)
+    plan = runtime.preview("Extract https://www.iana.org/ into a local note")
+    assert plan["steps"][0]["app"] == "extract-website"
+    schema = captured[0]["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["reply"] == {"type": "null"}
+    assert json.loads(captured[0]["messages"][1]["content"])["required_public_reads"] == ["https://www.iana.org/"]

@@ -12,6 +12,7 @@ class PlannerPrompt:
     system: str
     user: str
     attempt: int
+    require_plan: bool = False
 
 
 class TokenUsage(Schema):

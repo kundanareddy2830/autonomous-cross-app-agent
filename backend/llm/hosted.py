@@ -169,8 +169,11 @@ class HostedPlannerModel:
             "openai/gpt-oss-20b", "openai/gpt-oss-120b"
         }:
             payload["reasoning_effort"] = "low"
+            schema = _WORKFLOW_SCHEMA
+            if prompt.require_plan:
+                schema = {**schema, "properties": {**schema["properties"], "reply": {"type": "null"}}}
             payload["response_format"] = {"type": "json_schema", "json_schema": {
-                "name": "workspace_plan", "strict": True, "schema": _WORKFLOW_SCHEMA}}
+                "name": "workspace_plan", "strict": True, "schema": schema}}
         body = json.dumps(payload).encode("utf-8")
         request = Request(self._endpoint, data=body, headers={
             "Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json",
