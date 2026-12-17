@@ -376,8 +376,26 @@ class LocalArtifacts:
         kind = {"Prepare word content": "word", "Prepare slides content": "slides",
                 "Prepare table content": "table"}.get(label)
         format_instruction = {
-            "word": " Start directly with a Markdown section heading. Use prose paragraphs and citations such as [1] in every section.",
-            "slides": " Start directly with a Markdown slide heading. Give each slide a unique title and one to five bullets, each at most 120 characters. Cite [1], etc.",
+            "word": (
+                " Produce the COMPLETE Word report, not an outline or list of suggested sections. "
+                "Start at the first character with a Markdown heading (# or ##). "
+                "For EACH uniquely named section include at least one full explanatory prose "
+                "sentence grounded in the source and a literal source citation [1]. "
+                "Do not use bullet-only sections, introductory text before the first heading, "
+                "or unrelated Excel/checklist/slide content. "
+                "Example structure: ## Overview\\nThe source describes reserved domains for documentation. [1]\\n"
+                "## Categories\\nThe source identifies reserved domain categories. [1]"
+            ),
+            "slides": (
+                " Produce the COMPLETE slide bodies, not a slide agenda or titles alone. "
+                "Start with a unique Markdown slide heading (# or ##) for every slide. "
+                "Immediately below EACH heading write 1 to 5 factual bullet lines; "
+                "every bullet starts with '- ', is at most 120 characters, and at least "
+                "one bullet on EACH slide includes the literal citation [1]. "
+                "Do not add prose outside bullet lines, a top-level container title, "
+                "or unrelated Word/Excel/checklist content. "
+                "Example: ## Reserved domains\\n- IANA maintains reserved domains for documented uses. [1]"
+            ),
             "table": " Put rectangular literal CSV with populated rows inside the markdown field. No fences or prose.",
         }.get(kind, "")
         system = ("Draft only the requested task. The workflow context does not request additional outputs. "
