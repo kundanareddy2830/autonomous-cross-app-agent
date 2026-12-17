@@ -484,11 +484,11 @@ class DynamicRuntime(HorizonRuntime):
         generated = []
         synthesis = self.artifacts.synthesis is not None
         identities = {node.id for node in proposal.tasks}
-        synthesis_refs = {f"task:{node.id}.result" for node in proposal.tasks if node.tool == "ai-synthesize"}
+        synthesis_nodes = {f"task:{node.id}.result": node for node in proposal.tasks if node.tool == "ai-synthesize"}
         updated = []
+        replaced = set()
         for node in proposal.tasks:
-            if requires_synthesis(goal, node.tool) and node.inputs and not all(
-                    ref in synthesis_refs for ref in node.inputs):
+            if requires_synthesis(goal, node.tool) and node.inputs:
                 if not synthesis or re.search(r"\b(?:no|without) hosted synthesis\b", goal, re.I):
                     raise PlanValidationError("Source-based authoring needs hosted synthesis. Enable it or request a direct conversion.")
                 if node.arguments is not None:
@@ -497,11 +497,28 @@ class DynamicRuntime(HorizonRuntime):
                 while (identity := f"prepare-content-{number}") in identities:
                     number += 1
                 identities.add(identity)
+                inputs = []
+                for reference in node.inputs:
+                    producer = synthesis_nodes.get(reference)
+                    if producer is None:
+                        inputs.append(reference)
+                    else:
+                        if producer.arguments is not None or not producer.inputs or any(
+                                item in synthesis_nodes for item in producer.inputs):
+                            raise PlanValidationError("Bind synthesis directly to verified source references.")
+                        replaced.add(producer.id)
+                        inputs.extend(producer.inputs)
+                inputs = list(dict.fromkeys(inputs))
+                if len(inputs) > 4 or any(item.startswith("input:plan-") for item in inputs):
+                    raise PlanValidationError("Use up to four verified source references for each authored deliverable.")
                 generated.append(PlanNode(id=identity, tool="ai-synthesize",
                                           title=f"Prepare {AUTHORED_FORMATS[node.tool]} content",
-                                          inputs=node.inputs))
+                                          inputs=inputs))
                 node = node.model_copy(update={"inputs": [f"task:{identity}.result"]})
             updated.append(node)
+        required = {ref[5:-7] for task in updated + generated for ref in task.inputs
+                    if ref.startswith("task:") and ref.endswith(".result")}
+        updated = [task for task in updated if task.id not in replaced or task.id in required]
         if len(updated) + len(generated) > MAX_PLAN_TASKS:
             raise PlanValidationError("The workflow and its required synthesis stages exceed the task limit.")
         proposal = proposal.model_copy(update={"tasks": generated + updated})

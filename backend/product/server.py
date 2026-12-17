@@ -86,6 +86,13 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
         events.append(entry)
     details = dynamic.public_details(record) if dynamic else {}
     failures = details.get("retrieval_failures", {})
+    local_failures = {}
+    if dynamic:
+        for step in record["steps"]:
+            if step.get("dispatched") and step["status"] == "uncertain":
+                reason = dynamic.artifacts.local_precommit_failure(step["target"], f'{record["id"]}/{step["id"]}')
+                if reason:
+                    local_failures[step["id"]] = reason
     return {
         "id": record["id"], "mode": record["mode"], "remaining": record["remaining"],
         "execution_environment": "dynamic-product-runtime" if dynamic else record["mode"],
@@ -94,6 +101,7 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
         "paused": bool(record.get("paused")),
         "proposed": proposed,
         **details,
+        "local_precommit_failures": local_failures,
         **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
         "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"],
                    "status": "retrieval-failed" if s.get("id") in failures and s["status"] == "uncertain" else s["status"],

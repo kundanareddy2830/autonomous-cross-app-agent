@@ -57,13 +57,25 @@ for ($stage = 1; $stage -le 12; $stage++) {
     if (!$ApprovePublicContentAndLocalWrites -and (Read-Host 'Review this stage and type APPROVE') -cne 'APPROVE') { throw 'Stage declined' }
     $interrupt = !$interrupted -and @($run.steps | Where-Object { $_.app -eq 'extract-website' -and $_.status -eq 'verified' }).Count -gt 0 `
         -and @($run.writes | Where-Object { $_.tool -notin @('write-docx','write-pptx','write-xlsx','write-checklist','write-txt','export-csv') }).Count -eq 0
+    $verifiedBefore = @($run.steps | Where-Object { $_.status -eq 'verified' } | ForEach-Object id)
     Invoke-AcceptancePost '/api/approve' @{id=$run.id; digest=$run.approval_digest; authorize_operator=$true; authorize_content=$true} | Out-Null
     $run = Invoke-AcceptancePost '/api/advance' @{id=$run.id; interrupt=$interrupt}
     Save-AcceptanceRecord "stage-$stage" $run
     if ($interrupt) {
+        $boundary = @($run.events | Where-Object { $_.event -eq 'paused-after-dispatch' })
+        if ($boundary.Count -ne 1) { throw 'Requested interruption did not reach the post-dispatch boundary' }
+        $interruptedTask = $boundary[0].task
         $interrupted = $true
         $run = Invoke-AcceptancePost '/api/advance' @{id=$run.id}
         Save-AcceptanceRecord 'resumed' $run
+        if (!@($run.steps | Where-Object { $_.id -eq $interruptedTask -and $_.recovered }).Count) {
+            throw 'The interrupted task was not independently reconciled'
+        }
+        foreach ($task in $verifiedBefore) {
+            if (!@($run.steps | Where-Object { $_.id -eq $task -and $_.status -eq 'verified' -and $_.preserved }).Count) {
+                throw "Previously verified task was not preserved: $task"
+            }
+        }
     }
 }
 Save-AcceptanceRecord 'final' $run
@@ -76,3 +88,7 @@ foreach ($artifact in $run.artifacts) {
 }
 if (@($run.steps | Where-Object { $_.status -ne 'verified' }).Count -or $run.goal_checks) { throw 'Workflow remains incomplete' }
 if (!$interrupted -or !@($run.steps | Where-Object { $_.recovered }).Count) { throw 'Controlled recovery was not verified' }
+$dispatches = @($run.events | Where-Object { $_.event -eq 'charged' -and $_.role -eq 'mutation' })
+if ($dispatches.Count -ne $run.steps.Count -or @($dispatches | Group-Object task | Where-Object Count -ne 1).Count) {
+    throw 'Expected exactly one dispatched operation per task'
+}

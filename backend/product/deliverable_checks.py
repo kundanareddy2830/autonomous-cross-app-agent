@@ -72,6 +72,8 @@ def validate_synthesis(kind: str, value: str, sources: list[str]) -> None:
         if not citations or any(not 1 <= int(reference) <= len(sources) for reference in citations):
             raise ValueError("Every section needs a valid source citation")
         check_draft("write-docx", re.sub(r"\[[0-9]+\]", "", material), authored=True)
+        if kind == "word" and all(re.match(r"^(?:[-*]\s|\d+[.)]\s)", line) for line in body):
+            raise ValueError("Each report section needs explanatory prose, not only outline items")
         if kind == "slides" and (len(body) > 5 or any(not line.startswith("- ") or len(line) > 120 for line in body)):
             raise ValueError("Each slide needs at most five concise bullets")
 
@@ -121,8 +123,13 @@ def verify_document(tool: str, raw: bytes, observed: str, label: str, values: li
                              body is None or not body.text.strip() for slide, body in zip(slides, bodies, strict=True)):
             return False
         titles = {slide.shapes.title.text for slide in slides}
-        expected_titles = {m[1][:100] for line in rendered.splitlines()
-                           if (m := re.match(r"^#{1,6}\s+(.+)", line.strip()))}
+        expected_titles = set()
+        section = None
+        for line in filter(None, map(str.strip, rendered.splitlines())):
+            if heading := re.match(r"^#{1,6}\s+(.+)", line):
+                section = heading[1][:100]
+            elif section is not None:
+                expected_titles.add(section)
         if not expected_titles <= titles or not titles <= expected_titles | {label[:100]}:
             return False
         slide_body = "\n".join(body.text for body in bodies)

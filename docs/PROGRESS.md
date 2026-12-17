@@ -299,6 +299,20 @@ The [live product checkpoint](DYNAMIC_LIVE_CHECKPOINT.md) records both subsequen
 
 ### Source-based authoring
 
+Run `60bee78a10eb464bb3990478498edfb7` retained six durable intents and
+four local receipts. Replaying the two writer payloads in memory reproduced
+negative verification before either writer reached the file open. The writers
+retained checkbox markers that the comparison removed from the expected text.
+PowerPoint also expected a slide for a parent heading with no body. The original
+exception text was unavailable. The historical run and its uncertain intents
+remain preserved because current revision rules lock dispatched uncertain work.
+
+New authoring plans specialize shared report and deck synthesis by format.
+Future native pre-commit validation failures receive a durable adapter record
+bound to the exact operation and target. Existing reconciliation rules still
+require a matching receipt and independent read-back. The acceptance script
+requires evidence of the post-dispatch interruption and recovery of that same task.
+
 Source-based authoring plans can insert a separately approved synthesis dependency
 before native document generation. The product checks synthesized section
 structure, slide bullets, CSV shape and citation indexes. The UI requests content

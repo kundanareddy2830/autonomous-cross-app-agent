@@ -79,7 +79,8 @@ def write_document(suffix: str, title: str, text: str) -> bytes:
             if (heading := re.match(r"^(#{1,6})\s+(.+)", line)):
                 doc.add_heading(heading[2], min(len(heading[1]), 4))
             else:
-                doc.add_paragraph(line.removeprefix("- "), style="List Bullet" if line.startswith("- ") else None)
+                doc.add_paragraph(re.sub(r"^- (?:\[[ xX]\]\s+)?", "", line),
+                                  style="List Bullet" if line.startswith("- ") else None)
         doc.save(output)
     elif suffix == ".xlsx":
         from openpyxl import Workbook
@@ -129,9 +130,9 @@ def write_document(suffix: str, title: str, text: str) -> bytes:
                 sections.append((heading[1], []))
             else:
                 if line.startswith("- ") and sections[-1][0] != title:
-                    sections[-1][1].append(line.removeprefix("- "))
+                    sections[-1][1].append(re.sub(r"^- (?:\[[ xX]\]\s+)?", "", line))
                 else:
-                    sections[-1][1].extend(wrap(line.removeprefix("- "), 70))
+                    sections[-1][1].extend(wrap(re.sub(r"^- (?:\[[ xX]\]\s+)?", "", line), 70))
         for heading, bullets in sections:
             for i in range(0, len(bullets), 5):
                 slide = deck.slides.add_slide(deck.slide_layouts[1])

@@ -105,6 +105,8 @@ class LocalArtifacts:
             db.execute("CREATE TABLE IF NOT EXISTS receipts "
                        "(target TEXT PRIMARY KEY, operation TEXT UNIQUE, payload TEXT, digest TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS uploaded_inputs (name TEXT PRIMARY KEY)")
+            db.execute("CREATE TABLE IF NOT EXISTS local_precommit_failures "
+                       "(operation TEXT PRIMARY KEY, target TEXT NOT NULL, reason TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS plan_inputs (name TEXT PRIMARY KEY, text TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS retrieval_failures "
                        "(operation TEXT PRIMARY KEY, category TEXT NOT NULL, attempts INTEGER NOT NULL)")
@@ -341,6 +343,12 @@ class LocalArtifacts:
                     for operation, category, attempts in db.execute(
                         "SELECT operation,category,attempts FROM retrieval_failures WHERE operation LIKE ?", (run + "/%",))}
 
+    def local_precommit_failure(self, target: str, operation: str) -> str | None:
+        with closing(sqlite3.connect(self.database)) as db:
+            row = db.execute("SELECT reason FROM local_precommit_failures WHERE operation=? AND target=?",
+                             (operation, target)).fetchone()
+        return row[0] if row else None
+
     def read(self, target: str) -> Observation | None:
         if target.startswith("drive:"):
             return self.source(target.removeprefix("drive:"))
@@ -456,10 +464,18 @@ class LocalArtifacts:
                     raise ValueError("Binary result exceeds limit or has an unexpected format")
                 result = rendered
             elif path.suffix in FORMATS:
-                result = write_document(path.suffix, str(fields["label"]), rendered)
-                projected = extract_document(result, path.suffix)
-                if name in NAMED_OUTPUTS and not verify_document(name, result, projected, str(fields["label"]), values):
-                    raise ValueError("Native artifact does not match its approved input and format.")
+                try:
+                    result = write_document(path.suffix, str(fields["label"]), rendered)
+                    projected = extract_document(result, path.suffix)
+                    if name in NAMED_OUTPUTS and not verify_document(name, result, projected, str(fields["label"]), values):
+                        raise ValueError("Native artifact does not match its approved input and format.")
+                except (ValueError, csv.Error):
+                    # Only in-memory generation and validation ran. The output
+                    # file has not been opened and no provider effect was sent.
+                    with closing(sqlite3.connect(self.database)) as db, db:
+                        db.execute("INSERT INTO local_precommit_failures VALUES (?,?,?)",
+                                   (operation, target, "native-artifact-validation-failed"))
+                    raise
             else:
                 result = rendered.encode("utf-8")
             checked(self.outputs)
