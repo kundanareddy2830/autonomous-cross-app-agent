@@ -22,7 +22,9 @@ param(
     [switch]$Accounts,
     [string]$AccountIntegrations,
     [switch]$Voice,
-    [ValidateSet('whisper-large-v3-turbo','whisper-large-v3')][string]$VoiceModel = 'whisper-large-v3-turbo'
+    [ValidateSet('whisper-large-v3-turbo','whisper-large-v3')][string]$VoiceModel = 'whisper-large-v3-turbo',
+    [ValidateSet('Groq','Gemini')][string]$LLMProvider = 'Groq',
+    [string]$LLMModel
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,11 +105,16 @@ try {
         $oldKey = $env:PPAE_LLM_API_KEY
         $oldEndpoint = $env:PPAE_LLM_ENDPOINT
         $oldModel = $env:PPAE_LLM_MODEL
-        $secret = if (!$oldKey) { Read-Host 'Groq API key' -AsSecureString }
+        $secret = if (!$oldKey) { Read-Host "$LLMProvider API key" -AsSecureString }
         try {
             if ($secret) { $env:PPAE_LLM_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password }
-            $env:PPAE_LLM_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
-            $env:PPAE_LLM_MODEL = 'openai/gpt-oss-20b'
+            if ($LLMProvider -eq 'Gemini') {
+                $env:PPAE_LLM_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+                $env:PPAE_LLM_MODEL = if ($LLMModel) { $LLMModel } else { 'gemini-2.5-flash-lite' }
+            } else {
+                $env:PPAE_LLM_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
+                $env:PPAE_LLM_MODEL = if ($LLMModel) { $LLMModel } else { 'openai/gpt-oss-20b' }
+            }
             & $python @serverArgs
         } finally {
             $env:PPAE_LLM_API_KEY = $oldKey
