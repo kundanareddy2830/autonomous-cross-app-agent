@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 1 remains **open**. The latest hosted frontend attempts did not produce a verified complete eight-task workflow or a successful generalization workflow. No completion or independent-study claim is made. PR #28 remains unmerged.
+Phase 1 remains **open**. The latest hosted generalization workflow completed and its deliverables were verified. The eight-task objective and accessible-source equivalent have yet to complete. No independent-study claim is made. PR #28 remains unmerged.
 
 ## Product and architecture
 
@@ -21,6 +21,14 @@ The selected research mechanism and frozen baselines, manifests and historical r
 
 Evidence is local and ignored by Git under `results/phase1-stabilization-v2/`, including `live-original.json`, `live-generalization.json`, `live-equivalent.json`, `pytest-final-check.txt`, `dns-diagnostic.json` and `archived-placeholder-audit.json`. Original failed outputs remain under `results/phase1-live-acceptance/`. The existing application ledger is under `results/phase1-live-acceptance-v2/`; keep it private. The source and prior evidence checksum inventories in the stabilization directory precede the final clarification correction and are not a checksum of this final report.
 
+### Final authorized frontend attempts
+
+On the 8773 instance, the original preview returned an incorrect Google Drive clarification. The public-read correction missed that wording; it is now covered by a targeted offline regression. The separately labelled IANA equivalent returned `provider_unavailable` before execution. Its exact underlying cause was not established. No further hosted requests were made after the authorized three-request limit.
+
+The stock generalization generated a genuine three-task Groq plan and completed through the frontend and Enhanced PPAE. All three tasks verified, including the intermediate extraction. Independent inspection confirmed the workbook's exact headers and two source rows and the Word heading and values. Browser downloads matched the local files. SQLite integrity was `ok`, with three unique dispatches, 14 verification reads and 3,137 provider-reported tokens for the accepted plan. The initial acceptance harness rejected the extra valid extraction task; the saved plan was then resumed without another planning request. No Google writes, mail sends or external submissions occurred.
+
+New private evidence is under `results/phase1-final-evidence/`, including `live-original.json`, `live-generalization.json`, `generalization-resumed.json` and `live-equivalent.json`. Actual files and ledgers are in `results/phase1-final-acceptance/`. The resumed audit records file hashes. These local files are not included in Git.
+
 ## Phase 2
 
 Previously recorded live acceptance includes Drive JSON reads, reserved Sheets and Calendar effects, and a separately approved unsent Gmail draft with MIME read-back. See [live acceptance](docs/FINAL_LIVE_ACCEPTANCE.md), [Gmail acceptance](docs/BACKEND_LIVE_ACCEPTANCE.md), and [integrated release](docs/PRODUCT_RELEASE.md). These are historical scoped checks. The current isolated Phase 1 server has no Google connection. No new Google mutations, mail sends, browser submissions, audio disclosures or fresh OAuth consent were performed. Further live writes need exact destinations, payloads and separate approval. Account-specific read access requires a connected authorized session.
@@ -35,4 +43,4 @@ The [reviewer handoff](results/horizon-reviewer-handoff/START_HERE.md) provides 
 
 PR #28 is a draft. Checkpoint `ee2afaa9585eae0a4da039934991eab34ec041d9` passed [CI](https://github.com/kundanareddy2830/autonomous-cross-app-agent/actions/runs/49804718290). The subsequent targeted fix requires its own CI result after push. Do not merge before review.
 
-Phase 1 requires a restart on the new code, sufficient Groq quota and renewed authorization for bounded hosted requests after the earlier three were consumed. Verify the original or separately labelled accessible-source equivalent plus the generalization objective. Investigate the HTTP 500 using the new sanitized diagnostic if it recurs. Retain failed evidence. Independent study execution and any new live mutation require the separate authorizations described above. Publication readiness is limited to a qualified mechanism-level contribution and descriptive results; the comparator parity and evidence-capability differences must be disclosed.
+Phase 1 requires the updated code and renewed authorization for a bounded hosted attempt at the original or separately labelled accessible-source equivalent. The generalization workflow has passed and need not be repeated. The original source also has a documented Windows DNS failure. Retain failed evidence. Independent study execution and any new live mutation require the separate authorizations described above. Publication readiness is limited to a qualified mechanism-level contribution and descriptive results; comparator parity and evidence-capability differences must be disclosed.

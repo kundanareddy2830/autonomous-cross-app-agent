@@ -420,7 +420,7 @@ class DynamicRuntime(HorizonRuntime):
         urls = re.findall(r"https://[^\s<>\"']+", goal)
         text = reply.text.lower()
         if urls and any(word in text for word in ("permission to access", "permission to extract",
-                                                  "google connection", "connect google")) and any(
+                                                  "google connection", "google drive connection", "connect google")) and any(
                 url.rstrip(".,;)").lower() in text for url in urls):
             raise PlanValidationError("A supplied public HTTPS URL can be proposed with extract-website. "
                                       "No Google connection is needed; the application requests approval later.")

@@ -348,12 +348,15 @@ def test_hosted_planner_receives_objective_and_metadata_only(tmp_path):
     assert first_plan["events"][-1]["usage"]["total_tokens"] == 20
 
 
-def test_public_read_permission_clarification_is_corrected_once(tmp_path):
+@pytest.mark.parametrize("clarification", [
+    "Please provide a configured Google connection or permission to access https://example.com/",
+    "Please provide a configured Google Drive connection to extract https://example.com/.",
+])
+def test_public_read_permission_clarification_is_corrected_once(tmp_path, clarification):
     runtime, model = setup(tmp_path, [])
     runtime.artifacts.web = SimpleNamespace(brave_key=None)
     responses = iter([
-        {"tasks": [], "unsupported": [], "reply": {"kind": "clarification", "text":
-            "Please provide a configured Google connection or permission to access https://example.com/"}},
+        {"tasks": [], "unsupported": [], "reply": {"kind": "clarification", "text": clarification}},
         {"tasks": [dict(node("read", "extract-website"), arguments="https://example.com/")],
          "unsupported": [], "reply": None},
     ])
