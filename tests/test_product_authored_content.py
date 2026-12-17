@@ -24,9 +24,9 @@ def test_authored_deck_requires_approved_synthesis(tmp_path):
     runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, (), web=web), model)
     with pytest.raises(PlanValidationError, match="needs hosted synthesis"):
         runtime.preview(goal)
-    runtime.artifacts.synthesis = MockPlannerModel((json.dumps({
+    runtime.artifacts.synthesis = MockPlannerModel((json.dumps({"markdown": "Only an outline"}), json.dumps({
         "markdown": "## Findings\n- Verified example evidence. [1]"
-    }),))
+    })))
     run = runtime.preview(goal)
     assert [(s["app"], list(s["needs"])) for s in run["steps"]] == [
         ("extract-website", []), ("ai-synthesize", ["page"]), ("write-pptx", ["prepare-content-1"])]
@@ -34,9 +34,15 @@ def test_authored_deck_requires_approved_synthesis(tmp_path):
         details = runtime.public_details(run)
         runtime.approve_digest(run["id"], details["approval_digest"],
                                authorize_operator=index == 0, authorize_content=index == 1)
-        run = runtime.advance(run["id"])
+        run = runtime.advance(run["id"], interrupt=index == 2)
+    assert any(e["event"] == "paused-after-dispatch" for e in run["events"])
+    run = runtime.advance(run["id"])
     assert all(step["status"] == "verified" for step in run["steps"])
+    assert [step["recovered"] for step in run["steps"]] == [False, False, True]
+    assert len([e for e in run["events"] if e["event"] == "charged" and e.get("role") == "mutation"]) == 3
     assert runtime.public_details(run)["semantic_review_required"]
+    assert [x["outcome"] for x in runtime.artifacts.synthesis_attempts(run["id"])] == [
+        "invalid-synthesis-content", "validated"]
 
 
 def test_source_extraction_retains_inline_text_and_table():

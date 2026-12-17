@@ -1084,6 +1084,7 @@ function pendingActions(run) {
         from.startsWith("drive:") ? from.slice(6) + " · " + field : taskLabel(from, run));
       actions.push(actionCard("Share selected sources with the model", {
         destination: disclosure.destination, provider: disclosure.model, objective: disclosure.objective, sources,
+        maximum_requests: disclosure.max_attempts,
       }, {icon: "sparkle", consequence: "Leaves this device", risk: "risk-disclosure"}));
     }
     for (const write of run.writes || []) {
@@ -1349,6 +1350,7 @@ function artifactRow(run, artifact) {
 
 /* Execution Run View */
 function stepExplanation(step) {
+  if (step.local_precommit_failure) return "Stopped before a local file was committed. Failed check: " + step.local_precommit_failure.replaceAll("-", " ") + ".";
   if (step.status === "verified") return "Result independently verified against workspace receipts.";
   if (step.status === "needs-approval") return "Staged and waiting for your explicit review and approval.";
   if (step.status === "uncertain") return "Outcome could not be confirmed after dispatch; recheck state instead of blindly repeating.";

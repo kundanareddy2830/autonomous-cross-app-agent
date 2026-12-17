@@ -313,6 +313,22 @@ bound to the exact operation and target. Existing reconciliation rules still
 require a matching receipt and independent read-back. The acceptance script
 requires evidence of the post-dispatch interruption and recovery of that same task.
 
+Run `02384465906841bcbeeb43da203d86cc` retained five dispatch intents and three
+receipts. The two synthesis failures preceded any writer dispatch. Neither
+historical exception was retained, so the specific rejection cannot be inferred.
+New synthesis attempts are journaled separately from the logical intent. A
+new approval authorizes at most two attempts for the same inputs, provider and
+objective. The corrective attempt receives a validation rule rather than a raw
+provider error or previous model draft. Existing grants retain a one-attempt
+limit. Timeouts can consume provider resources even when no local artifact exists.
+
+Public reads already have bounded transport retry. Local format and render
+validation failures can prove the path was never opened. An error during file
+write or receipt persistence still requires reconciliation. Browser submissions,
+desktop actions and Google writes retain their existing verification contracts.
+An unresolved effect is held for intervention. The product does not infer
+retry safety from the absence of a destination file.
+
 Source-based authoring plans can insert a separately approved synthesis dependency
 before native document generation. The product checks synthesized section
 structure, slide bullets, CSV shape and citation indexes. The UI requests content

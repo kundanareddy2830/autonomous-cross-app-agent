@@ -92,3 +92,10 @@ $dispatches = @($run.events | Where-Object { $_.event -eq 'charged' -and $_.role
 if ($dispatches.Count -ne $run.steps.Count -or @($dispatches | Group-Object task | Where-Object Count -ne 1).Count) {
     throw 'Expected exactly one dispatched operation per task'
 }
+Save-AcceptanceRecord 'execution-counts' @{
+    logical_dispatches = $dispatches.Count
+    verified_task_outputs = @($run.steps | Where-Object status -eq 'verified').Count
+    measured_verification_calls = @($run.events | Where-Object { $_.event -eq 'charged' -and $_.role -eq 'verification' }).Count
+    synthesis_adapter_attempts = @($run.synthesis_attempts | Where-Object { $_ }).Count
+    synthesis_attempts = @($run.synthesis_attempts | Where-Object { $_ })
+}

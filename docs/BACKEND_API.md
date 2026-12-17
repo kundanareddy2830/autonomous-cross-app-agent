@@ -28,6 +28,15 @@ For a public-source demonstration with a controlled interruption and no Google c
 
 The script preserves the preview, stage responses, interruption and resume responses, final task statuses and downloaded artifacts. Review each approval prompt. The interruption takes place after verified public retrieval, during a later local writer stage. The script checks recovery and task states. Review the resulting files against the retrieved source for factual accuracy and coverage before accepting the objective. Use a fresh evidence directory for any separately authorized run.
 
+The synthesis approval includes the maximum number of generation attempts for
+the same source content. Corrective generation happens within the original
+logical operation before any artifact is opened. `synthesis_attempts` reports
+adapter invocations and validation outcomes separately from logical dispatches.
+An adapter invocation can be rejected by the configured request limit before
+reaching Groq. `local_precommit_failures` reports operation-bound proof that the
+local output path was not opened. It does not authorize redispatch or resolve
+older uncertain intents without a matching record.
+
 If Groq rejects the initial strict workflow request with HTTP 400, planning may use its second attempt in JSON object mode. Both attempts count against the hosted budget. The same local proposal, source, dependency and approval checks apply to either response. Hosted synthesis already uses JSON object mode and applies its own content checks.
 
 Use a fresh workspace and a synthetic native Google Doc already granted to the dedicated account. Start the app in one PowerShell window. Supply the Groq key locally at the masked prompt.

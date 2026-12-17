@@ -102,9 +102,11 @@ def public_run(record: dict, dynamic: DynamicRuntime | None = None) -> dict:
         "proposed": proposed,
         **details,
         "local_precommit_failures": local_failures,
+        **({"synthesis_attempts": dynamic.artifacts.synthesis_attempts(record["id"])} if dynamic else {}),
         **({"family": record["family"], "graph": record["graph"]} if horizon else {}),
         "steps": [{"app": s["app"], "needs": s["needs"], "fields": s["fields"],
                    "status": "retrieval-failed" if s.get("id") in failures and s["status"] == "uncertain" else s["status"],
+                   **({"local_precommit_failure": local_failures[s["id"]]} if s["id"] in local_failures else {}),
                    "dispatched": bool(s.get("dispatched")), "recovered": bool(s.get("recovered")),
                    **({"id": s["id"], "label": s["label"], "preserved": s.get("preserved", False)} if horizon else {})}
                   for s in record["steps"]],

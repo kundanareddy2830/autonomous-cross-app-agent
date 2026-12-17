@@ -17,6 +17,7 @@ from .horizon_catalog import Task
 from .connected_effects import REMOTE
 from .horizon_runtime import HorizonRuntime
 from .local_artifacts import ArtifactObservation, LocalArtifacts, NAMED_OUTPUTS, RESERVED, checked, output_filename
+from .local_artifacts import SYNTHESIS_ATTEMPT_LIMIT
 from .office import FORMATS, extract_document
 from .operator_tools import BROWSER, DESKTOP, OPERATOR_TOOLS
 from .research_web import public_url
@@ -32,10 +33,18 @@ MAX_PLAN_TASKS = 20
 AUTHORED_FORMATS = {"write-docx": "word", "write-pptx": "slides", "write-xlsx": "table",
                     "write-report": "word", "write-pdf": "word"}
 AUTHORING = re.compile(r"\b(?:report|presentation|slides|summari[sz]e|summary|analysis|analy[sz]e)\b", re.I)
+AUTHORED_GOAL_FORMATS = {
+    "write-docx": r"\b(?:word|docx|report)\b",
+    "write-pptx": r"\b(?:powerpoint|pptx|presentation|slides|deck)\b",
+    "write-xlsx": r"\b(?:excel|xlsx|spreadsheet|workbook)\b",
+    "write-report": r"\breport\b",
+    "write-pdf": r"\bpdf\b",
+}
 
 
 def requires_synthesis(goal: str, tool: str) -> bool:
     return (tool in AUTHORED_FORMATS and bool(AUTHORING.search(goal))
+            and bool(re.search(AUTHORED_GOAL_FORMATS[tool], goal, re.I))
             and bool(re.search(r"https://|\b(?:from|based on|using|summari[sz]e|analy[sz]e)\b", goal, re.I))
             and not re.search(r"\b(?:verbatim|direct conversion|without summarizing)\b", goal, re.I))
 
@@ -763,7 +772,8 @@ class DynamicRuntime(HorizonRuntime):
         return {step["target"]: {"task": step["id"], "model": self.artifacts.synthesis.name
                                  if self.artifacts.synthesis else None, "objective": run.get("goal", ""),
                                  "destination": getattr(self.artifacts.synthesis, "disclosure_destination", None),
-                                 "sources": step["bindings"], "input_digest": approval_hash(recipe)}
+                                 "sources": step["bindings"], "input_digest": approval_hash(recipe),
+                                 "max_attempts": SYNTHESIS_ATTEMPT_LIMIT}
                 for step in run["steps"] if step["app"] == "ai-synthesize"
                 and (recipe := run["proposed"].get(step["target"])) is not None}
 
@@ -809,7 +819,7 @@ class DynamicRuntime(HorizonRuntime):
                     or grant.get("objective") != run.get("goal", "")):
                 raise PermissionError("Hosted content consent is unavailable or stale")
             super()._claim(run, step, operation, payload)
-            self.artifacts.synthesis_context = (operation, grant["objective"])
+            self.artifacts.synthesis_context = (operation, grant["objective"], grant.get("max_attempts", 1))
             return
         if step["app"] in REMOTE:
             if not self.artifacts.effects or not self.artifacts.google.connected:
