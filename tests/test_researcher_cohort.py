@@ -21,3 +21,26 @@ def test_researcher_cohort_matrix_and_contract():
         (), ("after-commit",), ("interrupted",),
         ("missing-witness",), ("conflicting-witness",)
     }
+
+
+def test_researcher_cohort_full_four_arm_run(tmp_path):
+    """Execute the 128 simulator-policy trials with independent provider-state scoring.
+
+    Researcher-authored synthetic development study, NOT unseen independent evidence.
+    """
+    import json
+    import warnings
+
+    from experiments.horizon_evaluator import ARMS, evaluate
+    from experiments.researcher_cohort import summarise
+
+    dataset = cases()
+    export = evaluate(dataset, tmp_path / "scratch")
+    report = summarise(export)
+    assert len(export["captures"]) == 32 * len(ARMS)
+    assert set(report["arm_results"]) == set(ARMS)
+    assert report["independent_unseen"] is False
+    assert all(x["assigned"] == 32 for x in report["arm_results"].values())
+    # CI log carries the observed aggregates for a traceable test execution.
+    # Raw provider traces must be generated separately with --run and archived.
+    warnings.warn("RESEARCHER_SYNTHETIC_EVALUATION " + json.dumps(report, sort_keys=True), UserWarning)
