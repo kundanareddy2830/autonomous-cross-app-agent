@@ -72,3 +72,53 @@ def test_long_workflow_transport_keeps_bounded_reasoning_and_reports_truncation(
     assert failure.value.usage.total_tokens == 8192
     with pytest.raises(ProviderError, match="provider_unavailable"):
         model.generate_workflow(PlannerPrompt("JSON", "synthetic", 2), timeout=7)
+
+
+def test_groq_bad_request_diagnostics_do_not_echo_provider_text(monkeypatch):
+    from backend.product.dynamic import WorkspacePlannerPrompt
+
+    def handle(transport, request):
+        payload = json.loads(request.content)
+        assert payload["response_format"]["json_schema"]["schema"]["properties"]["reply"] == {"type": "null"}
+        assert not payload.get("stream")
+        return httpx.Response(400, json={"error": {"code": "invalid_value", "message":
+                               "Invalid response_format: PRIVATE SOURCE CONTENT"}})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    for name, value in {"ENDPOINT": ENDPOINT, "MODEL": "openai/gpt-oss-20b", "API_KEY": "offline-test"}.items():
+        monkeypatch.setenv("PPAE_LLM_" + name, value)
+    planner = hosted_planner(True, 1)
+    with pytest.raises(ProviderError, match="provider_invalid_request") as failure:
+        planner.generate_workflow(WorkspacePlannerPrompt("JSON", "PRIVATE GOAL", 1, True), timeout=7)
+    diagnostic = failure.value.upstream_diagnostics
+    assert failure.value.upstream_status == 400
+    assert diagnostic["error_code"] == "invalid_value"
+    assert diagnostic["request"]["reply_schema_type"] == "null"
+    assert "structured output" in diagnostic["message_summary"]
+    assert "PRIVATE" not in json.dumps(diagnostic) and "offline-test" not in json.dumps(diagnostic)
+
+
+def test_strict_groq_rejection_falls_back_once_and_validates_plan(monkeypatch, tmp_path):
+    from backend.product.dynamic import DynamicRuntime
+    from backend.product.local_artifacts import LocalArtifacts
+
+    formats = []
+
+    def handle(transport, request):
+        formats.append(json.loads(request.content)["response_format"]["type"])
+        if len(formats) == 1:
+            return httpx.Response(400, json={"error": {"message": "Invalid request"}})
+        proposal = {"tasks": [{"id": "note", "title": "Operations note", "tool": "write-txt",
+                               "inputs": [], "arguments": "Check the inventory before dispatch."}],
+                    "unsupported": [], "reply": None}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
+            "content": json.dumps(proposal)}}]})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    for name, value in {"ENDPOINT": ENDPOINT, "MODEL": "openai/gpt-oss-20b", "API_KEY": "offline-test"}.items():
+        monkeypatch.setenv("PPAE_LLM_" + name, value)
+    (tmp_path / "inputs").mkdir()
+    runtime = DynamicRuntime(tmp_path, LocalArtifacts(tmp_path, ()), hosted_planner(True, 2))
+    run = runtime.preview("Write a local operations note")
+    assert [step["status"] for step in run["steps"]] == ["needs-approval"]
+    assert formats == ["json_schema", "json_object"]

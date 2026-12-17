@@ -437,8 +437,11 @@ def serve(directory: Path, port: int, *, model: PlannerModel | None = None,
             except ProviderError as error:
                 status = getattr(error, "upstream_status", None)
                 detail = f" (upstream HTTP {status})" if status is not None else ""
-                self.result({"error": f"Planning failed: {error.code.value}{detail}",
-                             "category": error.code.value, "upstream_status": status}, 502)
+                result = {"error": f"Planning failed: {error.code.value}{detail}",
+                          "category": error.code.value, "upstream_status": status}
+                if diagnostics := getattr(error, "upstream_diagnostics", None):
+                    result["upstream_diagnostics"] = diagnostics
+                self.result(result, 502)
             except GoogleAccessDenied as error:
                 self.result({"error": str(error), "category": "google_access_denied",
                              "upstream_status": error.status, "reasons": error.reasons}, 403)

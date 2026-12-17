@@ -45,6 +45,7 @@ class WorkspacePlannerPrompt(PlannerPrompt):
     """Product-only schema constraint for explicitly requested public reads."""
 
     require_plan: bool = False
+    json_object_fallback: bool = False
 REMOTE_TEXT_ARGUMENTS = {
     "create-gmail-draft": ("recipient", "subject", "body"),
     "send-gmail-draft": (None, "recipient", "subject", "body"),
@@ -402,13 +403,21 @@ class DynamicRuntime(HorizonRuntime):
         if csv_sources:
             prompt_data["connected_csv_sources"] = sorted(csv_sources)
         generate = getattr(self.model, "generate_workflow", self.model.generate)
+        json_object_fallback = False
         for attempt in (1, 2):
             try:
                 reply = generate(WorkspacePlannerPrompt(instruction, encode(prompt_data), attempt,
-                                                        require_plan=bool(requested_urls)), timeout=45)
+                                                        require_plan=bool(requested_urls),
+                                                        json_object_fallback=json_object_fallback), timeout=45)
                 if len(reply.content) > 16_000:
                     raise ProviderError(ProviderErrorCode.INVALID_RESPONSE, reply.usage)
             except ProviderError as error:
+                diagnostics = getattr(error, "upstream_diagnostics", None) or {}
+                if (attempt == 1 and diagnostics.get("provider") == "groq"
+                        and diagnostics.get("request", {}).get("format") == "json_schema"
+                        and getattr(error, "upstream_status", None) == 400):
+                    json_object_fallback = True
+                    continue
                 if attempt == 2 or error.code not in {ProviderErrorCode.INVALID_RESPONSE, HostedErrorCode.OUTPUT_LIMIT}:
                     raise
                 prompt_data["previous_validation_error"] = "The previous completion was unusable. Keep every requested step but use concise arguments and return only the required JSON."

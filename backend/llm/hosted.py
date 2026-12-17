@@ -165,9 +165,10 @@ class HostedPlannerModel:
             "response_format": {"type": "json_object"},
             "max_completion_tokens": max_tokens,
         }
-        if max_tokens > 4096 and urlsplit(self._endpoint).hostname == "api.groq.com" and self._model in {
+        if (max_tokens > 4096 and not getattr(prompt, "json_object_fallback", False)
+                and urlsplit(self._endpoint).hostname == "api.groq.com" and self._model in {
             "openai/gpt-oss-20b", "openai/gpt-oss-120b"
-        }:
+        }):
             payload["reasoning_effort"] = "low"
             schema = _WORKFLOW_SCHEMA
             if getattr(prompt, "require_plan", False):

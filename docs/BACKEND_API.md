@@ -16,6 +16,20 @@ The server listens only on loopback. Use the same origin for API calls. POST req
 
 ## Source-based authoring acceptance
 
+For a public-source demonstration with a controlled interruption and no Google connection, use Windows PowerShell 5.1. Start the server in one terminal and enter the Groq key at the masked prompt. Run the acceptance script in a second terminal.
+
+```powershell
+.\start.ps1 -Dynamic -EnableWeb -Port 8778 -Workspace results/final-live-authoring -PlanLimit 4 -SynthesisLimit 4
+```
+
+```powershell
+.\scripts\accept-live-authoring.ps1 -Port 8778 -Evidence results/final-live-authoring-evidence
+```
+
+The script preserves the preview, stage responses, interruption and resume responses, final task statuses and downloaded artifacts. Review each approval prompt. The interruption takes place after verified public retrieval, during a later local writer stage. The script checks recovery and task states. Review the resulting files against the retrieved source for factual accuracy and coverage before accepting the objective. Use a fresh evidence directory for any separately authorized run.
+
+If Groq rejects the initial strict workflow request with HTTP 400, planning may use its second attempt in JSON object mode. Both attempts count against the hosted budget. The same local proposal, source, dependency and approval checks apply to either response. Hosted synthesis already uses JSON object mode and applies its own content checks.
+
 Use a fresh workspace and a synthetic native Google Doc already granted to the dedicated account. Start the app in one PowerShell window. Supply the Groq key locally at the masked prompt.
 
 ```powershell
