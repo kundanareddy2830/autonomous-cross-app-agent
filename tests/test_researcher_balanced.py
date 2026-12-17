@@ -33,3 +33,23 @@ def test_balanced_topology_strata():
                 if c.task_count == length and (c.faults[0].kind if c.faults else "none") == kind
             ]
             assert sorted(int(c.id.rsplit("-", 1)[-1]) for c in selected) == [0, 0, 1, 1]
+
+
+def test_balanced_full_four_policy_execution(tmp_path):
+    """Exercise 512 simulation policy runs; disclose public researcher-authored evidence."""
+    import json
+    import warnings
+
+    from experiments.horizon_evaluator import ARMS, evaluate
+    from experiments.researcher_balanced import summarise
+
+    data = cases()
+    captures = evaluate(data, tmp_path / "simulator")
+    assert len(captures["captures"]) == len(data) * len(ARMS) == 512
+    summary = summarise({"manifest": manifest(data), **captures})
+    assert summary["expected_policy_runs"] == 512
+    assert summary["independent_unseen"] is False
+    assert all(result["scored"] <= 128 for result in summary["methods"].values())
+    warnings.warn("BALANCED_RESEARCHER_STUDY " + json.dumps(
+        {k: v for k, v in summary.items() if k != "by_length_and_condition"}, sort_keys=True
+    ), UserWarning)
