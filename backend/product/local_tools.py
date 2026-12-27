@@ -65,12 +65,22 @@ def report(values: list[str]) -> str:
     return "\n\n".join(f"## Section {i}\n\n{value.strip()}" for i, value in enumerate(values, 1))
 
 
-def checklist(values: list[str]) -> str:
+def _checklist_rows(values: list[str]) -> list[str]:
     lines = [line.strip() for value in values for line in value.splitlines() if line.strip()]
     items = [line for line in lines if not re.match(r"^#{1,6}(?:\s|$)", line)]
     if not items:
         raise ValueError("Checklist requires at least one non-heading line")
-    return "\n".join(f"- [ ] {line}" for line in items[:24])
+    return items[:24]
+
+
+def checklist(values: list[str]) -> str:
+    items = []
+    for line in _checklist_rows(values):
+        body = re.sub(r"^[-*+]\s+", "", line)
+        if not re.fullmatch(r"\[[ xX]\]\s+.+", body):
+            body = "[ ] " + body
+        items.append("- " + body)
+    return "\n".join(items)
 
 
 def outline(values: list[str]) -> str:
@@ -87,10 +97,12 @@ def content_valid(tool: str, result: str, values: list[str]) -> bool:
         expected = [[spreadsheet_cell(value) for value in row] for row in csv_rows(values[0])]
         return csv_rows(result) == expected
     if tool == "write-checklist":
-        lines = [line.strip() for source in values for line in source.splitlines() if line.strip()]
-        expected = [line for line in lines if not re.match(r"^#{1,6}(?:\s|$)", line)][:24]
         items = result.splitlines()[2:]
-        return bool(expected) and items == ["- [ ] " + item for item in expected]
+        try:
+            # Existing digest-bound receipts can have the original prefixed rows.
+            return items == checklist(values).splitlines() or items == ["- [ ] " + item for item in _checklist_rows(values)]
+        except ValueError:
+            return False
     return True
 
 
