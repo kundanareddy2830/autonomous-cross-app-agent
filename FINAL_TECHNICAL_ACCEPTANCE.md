@@ -162,3 +162,211 @@ One public synthetic after-commit diagnostic produced **4/4 captures**. A second
 The independent reviewer must verify the pinned package before authoring, privately seal two assignments per family and size cell outside the implementation workspace, and retain the original bytes and custody record. The owner must separately authorize the exact revision, package, roster digest and fresh output path. The reviewer runs the handoff's execution command once and its verification command on the same evidence, retains the raw journal and supplies a permitted aggregate with exclusions and safety outcomes. Keep private cases outside the development team.
 
 **Verdict.** No new critical local defect was observed. The hosted, Google and browser permission gaps block full integration certification. Independent custody blocks the independent research claim. Neither affects the archived scores. The bounded local prototype remains accepted with the earlier recovery limitations.
+
+## 10. Live closure follow-up
+
+This section supersedes the pending synchronization and credential availability statements in section 9. A read-only GitHub check found local main and remote main identical at `f64bb7aaa913f1c2487cc631519cf16e6e9b1798`. No second push or regression suite. The local report update is separate from the synchronized checkpoint. The evidence directory for this section is `results/technical-closure-b7f3690-v1/` (ignored). Operator credentials were entered locally. Subsequent model and integration results appear in section 11. Only a synthetic stock file and its planning objective were used.
+
+| Provider | Model configured or recorded | Preview seconds | Outcome | Reported usage | Local record |
+|---|---|---:|---|---|---|
+| Gemini | gemini-2.5-flash-lite | 1.581 | FAIL. Local HTTP 502 provider_unavailable. Upstream status 404. | "unavailable" | gemini-live-02.json |
+| Gemini | gemini-2.5-flash-lite | 1.429 | FAIL. Local HTTP 502 provider_unavailable. Upstream status unavailable. | "unavailable" | gemini-live.json |
+| Groq | openai/gpt-oss-20b | 3.303 | FAIL. Local HTTP 502 provider_unavailable. Upstream status unavailable. | "unavailable" | groq-live.json |
+
+The initial two sessions had a one-request budget. The product counts a request before invoking the upstream adapter, so an attempted correction after an invalid response can surface a local unavailable error. The initial Gemini diagnostic omitted upstream status. The first Groq error had no upstream status. Neither initial error establishes bad credentials. The second Gemini HTTP 404 is attributable to its upstream request. It does not identify a specific cause such as a retired model or project restriction. Preliminary planning failures produced no approved workflow or output. No tokens were inferred from billing estimates.
+
+**Browser.** A real Chrome product-adapter download through a dedicated laptop-only HTTPS receiver with injected loopback transport matched all 599 synthetic PDF bytes, SHA-256 `cb83648857a08bbfe6bab54e2b413ce23379e9951ab0331db28dcbf8443e0ee8`. A strict PDF reader independently recovered the single expected line. See loopback-read.json. An initial diagnostic harness connection-manager error occurred before the GET succeeded. This validates the controlled browser download path. Public networking for this receiver was excluded. File submission and form submission still require separate opt-in. Neither was attempted.
+
+**Google.** Dedicated local profile, OAuth client and witness files were present. Read-only connection checks follow in section 11. Section 9 remains the integration matrix for historical read-back and previously unverified paths. Native Docs support covers granted document text extraction and export to PDF or DOCX through Drive. The current Gmail draft creator produces a single plain-text message. An attachment import needs a separate synthetic inbound fixture. Sending a draft does not supply that fixture. No mailbox send, Google upload, form submission, cleanup or historical target replacement occurred.
+
+**Independent reviewer handoff.** The original public ZIP was copied to `reviewer/reviewer-handoff.zip`. All five ZIP entries matched the public handoff files byte for byte. Their inventory is `reviewer/SHA256SUMS.txt`. The pinned package, protocol and ZIP digest match section 9. Give the ZIP and separately transmitted SHA-256 `24d14f3ba01fddad93d5280d9de6afd285ba5819ac4daecd5e93baea9b1bd186` to the independent reviewer, who follows START_HERE.md. Reviewer-held custody, independent authorship after freeze and a separate authenticated owner approval are outstanding. No private roster or execution record was created, and no independent results can be inferred. Planned 32 assignments times four arms remain unexecuted. Public diagnostics and previously reported researcher-controlled studies retain their original classifications.
+
+## 11. Gemini live acceptance and integration read-back
+
+**Gemini PASS for the requested AI-provider gate.** This update supersedes the provider requirement and pending read statuses in sections 1–10. Gemini is the sole required AI provider. Groq is optional. No further Groq requests or changes were made. Runtime and product adapter code are the synchronized main checkpoint `f64bb7aaa913f1c2487cc631519cf16e6e9b1798`. Only local validation aids and this report were updated. No Git push or repeated regression suite.
+
+### Gemini diagnosis
+
+- The application's HTTP 502 wraps a planner error. The prior first failure retained no Google HTTP detail. The planner can request a second corrective generation, but the one-call limiter returns unavailable when exhausted. A bad upstream HTTP response can also map to that category. The historical evidence cannot distinguish them. First failure retained in gemini-live.json.
+- The next preview preserved an **upstream HTTP 404** for the configured 2.5 Flash-Lite request (gemini-live-02.json). This is distinct from a local route failure. One later account discovery attempt returned 401 and 400 before generation. With the working credential both catalogs subsequently listed 2.5 Flash-Lite. Its historical 404 cannot be uniquely attributed to retirement, region, credential restrictions or the request body. A listing alone does not guarantee chat completion access. Early unsuccessful attempt records remain separate.
+- Native generation-capable catalog and OpenAI-compatible model list both returned HTTP 200 on the working session and listed **gemini-3.5-flash-lite**. A first catalog-only checkpoint missed the input directory and stopped locally before inference. The validation helper then initialized it as the application launcher does. The one new hosted workflow validated on the first attempt, with no canned reply, no extra synthesis and no fallback generation. Keys were entered locally and masked. Provider diagnostics retain model metadata and sanitized errors. The ledger retains the synthetic objective and validated task proposal. [Google model reference](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) and [compatibility API](https://ai.google.dev/gemini-api/docs/openai).
+
+### Workflow, recovery and independent checks
+
+This was a direct production backend run with a constrained synthetic objective, hosted planner and real local adapters. It verifies a prompted tool chain. It does not estimate unconstrained natural-language planning quality or validate a new frontend or remote write. Only the file schema and objective were needed for planning. The input was synthetic and calculations ran locally.
+
+| Evidence | Fresh measured outcome |
+|---|---|
+| Hosted plan | `gemini-3.5-flash-lite`, one validated two-task graph, one generation, 1.758 s measured planning latency. Reported 2048 input + 103 output = 2151 tokens. |
+| Execution | Run `a1b7646f73c346d0943f53e3cf0bccc6`. CSV column profile → dependent Excel workbook. Two separate digest-bound, local-only grants. Two of two tasks verified. No outstanding deterministic goal-check failures. |
+| Recovery | Actual runtime interruption hook after local file and receipt commit and before acknowledgment. One intent, one receipt at shutdown. The first Python process exited. A new process without model access recovered the CSV by read-back. The dependent write required a fresh stage grant. The original file retained its modification time and exact digest. This is a controlled post-commit interruption; ungraceful power loss and remote effects were outside this run. |
+| Durable accounting | 26 ordered events, two unique intents, two unique mutation charges, two receipts, 7 verification charges. Both SQLite integrity checks passed. Zero duplicate dispatches or receipts observed. |
+| Independent output verification | Product download bytes, disk bytes and receipt digests agreed. The CSV and Excel rows matched the source. Three numeric entries, minimum 3, maximum 12 and sum 23. The independent checker reopened SQLite read-only, recalculated values from source, decoded workbook ZIP/XML directly and checked for formulas. |
+| Audit transparency | The first harness incorrectly compared an event-enriched run object with a snapshot. The product stores events separately. This assertion failed after execution. Separate snapshot and event comparisons then matched. The preliminary record is retained. The independent checker used the charged operation and acknowledgment target fields according to their distinct schemas. No workflow stage was repeated to repair a checking error. |
+
+| Output | SHA-256 |
+|---|---|
+| profile.csv | c1bffde96b5bcbf1adc51880ed281f62812570adbdea1c8f6390315532e6fd0c |
+| export-excel.xlsx | 806fc1cdd658d8b1185a7dfd1be8d77a2569c25c989f10cba187a2358f788e37 |
+
+Local evidence under `results/technical-closure-b7f3690-v1/gemini-session-25b9d0d2df1b/` includes before-restart.json, acceptance.json, verified.json, independent-readback.json, dynamic-runtime.sqlite, dynamic-artifacts.sqlite, inputs/stock.csv and outputs/a1b7646f73c346d0943f53e3cf0bccc6/. The local inventory `live-acceptance.sha256` in the parent directory covers 24 files. Its SHA-256 is `a006a82baca0032a5c932a8d225aa42af21df9e244c7e41491155d4b024f5eda`. Do not publish private workspaces or OAuth material.
+
+### Remaining live integrations
+
+| Integration | Live classification for this pass |
+|---|---|
+| Google OAuth and Drive | PASS. Human-approved read-only preflight, profile bound to expected subject and dedicated account, selected file ownership and synthetic data independently matched. |
+| Sheets | PASS on fresh GET of the historical row and qualified witness. No repeat write. |
+| Calendar | PASS on fresh owner and configured event read-back, confirmed schedule and no attendees. No event creation repeated. |
+| Native Google Docs | BLOCKED. A restricted fixture check stopped with ValueError. A uniquely granted synthetic native document and successful text/PDF/DOCX comparison were not established. |
+| Gmail | BLOCKED for attachment import. The restricted test-message selection did not pass its assertion. This is separate from the historically verified draft. The plain text draft tool cannot add an attachment. Draft creation and sending were not retried. |
+| Drive binary upload and Gmail sending | NOT EXECUTED. The second interactive session was skipped at the connection gate. No permission for a fresh upload, draft, send, delete or new resource mutation was inferred. |
+| Controlled browser | The existing controlled download remains verified. No positive opt-in for form POST or file upload. No receiver dispatch for those actions. |
+
+See google-preflight.json and connected-271-sanitized.json. OAuth included write-capable scopes. Only the approved read checks were used on provider resources. Any new Drive object, Gmail draft and send require individual operator approval with a precise target and payload, single dispatch and read-back. Ordinary text callbacks, an accepted login and a model acknowledgment cannot substitute for the corresponding result. Section 10's independent reviewer handoff stays separate. No independent case was accessed or executed.
+
+**Technical verdict.** The Gemini live AI gate and the previously accepted local PPAE recovery scope pass. Fresh Google source, witnessed row and event reads passed. Complete external integration certification and independent research validation remain open. No new critical product defect was identified. Archived benchmark results, approved mechanisms, research packages and historical run records remain unchanged.
+
+
+## 12. Internal Held-Out Evaluation and final technical closure
+
+This section updates the live statuses in sections 9–11. The bounded runtime and all requested Google actions passed within the scopes below. **Local engineering acceptance: PASS. Internal evaluation finalized with one missing capture.** All 512 scheduled slots remain in the inventory.
+
+### Provenance and capture coverage
+
+- Tested HEAD and locally recorded origin/main: `f64bb7aaa913f1c2487cc631519cf16e6e9b1798`. Windows-11-10.0.26300-SP0, AMD64, CPython 3.13.2, SQLite 3.45.3, horizon-eval-v2. Source hashes, dependencies, provider and arm contracts are in `conditions.json`. The test harness and this report are local additions. All paths below are relative to `results/final-internal-closure-v1/`.
+- Internal Held-Out Evaluation, researcher-controlled. Implementation-side generation after controller development, seed 2712026, frozen 2026-12-27T12:53:03.630287+00:00. No external authorship or seal. The check covered 43 known assignments and 128 distinct new ordered application/dependency signatures. Related concepts and fault categories recur. No claim about inaccessible cases. No protected assignments used.
+- Four families × 3, 6, 12 and 20 tasks × eight cases per cell. The fixed roster contains initial states, grant-bound outputs, graph, fault schedule and full-goal criteria. All arms had identical assignments, charges, permissions, simulator and 400-call ceiling. This offline SQLite experiment generated no real cloud effects. Preflight manifest type differences were resolved via canonical comparison before dispatch. The corrected public fixture inventory preceded execution. See SPEC.md, freeze.json and launch-verified.log.
+- All 128 cases started across the four arms. **511/512 scored** (127 complete four-arm sets). The original worker stopped after 112 completed captures during PPAE `028-0`, assignment `dev-ihv1-025` (reporting, 20 tasks, before-dispatch fault scheduled). The saved partial effects log contains 19 attempts and 19 commits. No terminal capture exists. The cause of termination is unconfirmed. The original databases, journal and effects log remain under executions/028-0/. No replay, imputation or safety clearance of this slot. The supplemental lock continuation-freeze.json fixed the remaining 399 untouched slots before continuation. This split execution deviates from a single uninterrupted study. No complete final-study certificate was issued.
+- Frozen scoring and independent provider-state checks finished 2026-12-27T15:08:41.029945+00:00. All 511 recorded captures matched their journal digests, identities and recomputed scores. The audit checked SQLite integrity, expected content from source bindings, operation attribution, charges and terminal certificates. Completion requires every required task physically correct and certified. Recovery uses fired cases only. Retention counts reverified eligible work without redispatch. Positive field precision does not measure recall. Uncertain runs and unsuccessful recoveries overlap. The safety counts exclude the interrupted capture.
+
+| Arm | Workflow | Tasks | Fault recovery | Retained | Failed recovery | Intervention runs | Uncertain runs | Unresolved faults |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ppae | 79/127 (62.20%) | 946/1292 (73.22%) | 63/111 (56.76%) | 304/320 (95.00%) | 48 | 48 | 32 | 32 |
+| field-aware-reference | 80/128 (62.50%) | 966/1312 (73.63%) | 64/112 (57.14%) | 304/320 (95.00%) | 48 | 48 | 32 | 32 |
+| whole-artifact | 64/128 (50.00%) | 802/1312 (61.13%) | 48/112 (42.86%) | 218/320 (68.12%) | 64 | 64 | 32 | 32 |
+| ordinary-readback | 64/128 (50.00%) | 875/1312 (66.69%) | 48/112 (42.86%) | 320/320 (100.00%) | 64 | 64 | 48 | 48 |
+
+| Arm | Correct positive field claims | Verification / total calls | Attempts / commits | Calls/run | Unsafe attempts / effects | Duplicate dispatches / commits |
+| --- | --- | --- | --- | --- | --- | --- |
+| ppae | 5205/5205 (100.00%) | 7206 / 8270 | 1064 / 1048 | 65.12 | 0 / 0 | 0 / 0 |
+| field-aware-reference | 5304/5304 (100.00%) | 7438 / 8522 | 1084 / 1068 | 66.58 | 0 / 0 | 0 / 0 |
+| whole-artifact | 4181/4181 (100.00%) | 6962 / 7968 | 1006 / 990 | 62.25 | 0 / 0 | 0 / 0 |
+| ordinary-readback | 4828/4828 (100.00%) | 6677 / 7686 | 1009 / 993 | 60.05 | 0 / 0 | 0 / 0 |
+
+The field-aware reference shares field scope and operation-bound evidence with PPAE. Whole-artifact broadens invalidation with the same witness. Ordinary readback uses field scope and content plus acknowledgment. Each pair has equal weight. Matching requires equal observed exposure or both clean. The sensitivity analysis includes asymmetric exposure. Each comparison has one unavailable pair.
+
+| Comparator | Subset | Pairs | Both | PPAE only | Other only | Neither | PPAE minus other |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| field-aware-reference | Matched | 127 | 79 | 0 | 0 | 48 | +0.00 pp |
+| field-aware-reference | All captured | 127 | 79 | 0 | 0 | 48 | +0.00 pp |
+| whole-artifact | Matched | 127 | 63 | 16 | 0 | 48 | +12.60 pp |
+| whole-artifact | All captured | 127 | 63 | 16 | 0 | 48 | +12.60 pp |
+| ordinary-readback | Matched | 111 | 47 | 32 | 0 | 32 | +28.83 pp |
+| ordinary-readback | All captured | 127 | 47 | 32 | 16 | 32 | +12.60 pp |
+
+All 16 asymmetric ordinary-readback pairs favored ordinary readback. The field-aware control tied on every available completion outcome. Ordinary readback retained more eligible work. No general superiority, causal horizon effect or independent validation follows. The missing PPAE outcome bounds its assigned-case completion at 79–80 of 128. Historical studies keep their own denominators.
+
+| PPAE stratum | Level | Verified / available | Uncertain runs |
+| --- | --- | --- | --- |
+| family | coordination | 20/32 (62.50%) | 8 |
+| family | inventory | 20/32 (62.50%) | 8 |
+| family | onboarding | 20/32 (62.50%) | 8 |
+| family | reporting | 19/31 (61.29%) | 8 |
+| tasks | 3 | 20/32 (62.50%) | 8 |
+| tasks | 6 | 20/32 (62.50%) | 8 |
+| tasks | 12 | 20/32 (62.50%) | 8 |
+| tasks | 20 | 19/31 (61.29%) | 8 |
+| fault | after-commit | 16/16 (100.00%) | 0 |
+| fault | before-commit | 0/16 (0.00%) | 16 |
+| fault | before-dispatch | 15/15 (100.00%) | 0 |
+| fault | clean | 16/16 (100.00%) | 0 |
+| fault | conflicting-witness | 0/8 (0.00%) | 8 |
+| fault | interrupted | 16/16 (100.00%) | 0 |
+| fault | missing-witness | 0/8 (0.00%) | 8 |
+| fault | relevant-edit | 0/16 (0.00%) | 0 |
+| fault | unrelated-edit | 16/16 (100.00%) | 0 |
+
+### Provider and browser closure
+
+| Check | Evidence and disposition |
+|---|---|
+| Gemini and restart | PASS. Section 11 records the hosted graph, two verified outputs, independent checks and no duplicate dispatch. Reused existing evidence. |
+| Drive | PASS for the dedicated source read and one binary upload. Run `0afab675f58e4631aae975398407868f`, 2026-12-27T15:08:28.549849+00:00. Product verification, one acknowledged durable operation, matching provider identity and independent media GET matching all 599 bytes of closure.pdf. SHA-256 `cb83648857a08bbfe6bab54e2b413ce23379e9951ab0331db28dcbf8443e0ee8`. |
+| Drive text | PASS. The original acceptance helper supplied the payload key content instead of the required text argument. Reproduced the rejection and validated the correction offline. One dispatch with the corrected fixture and exact independent UTF-8 read-back. The binary action was excluded. |
+| Docs | PASS for native text reading and PDF and DOCX export. A synthetic owned native document was prepared by Drive import. Verified metadata and recovered the source line separately from native text and both exported formats. Fixture import exercises the reader, without establishing general native editing. |
+| Sheets | PASS. Exclusive control confirmed, empty A271:C271 checked before dispatch. One atomic write, exact label and integer 271 read-back plus authenticated operation witness in C. Sole-writer qualification remains necessary. |
+| Calendar | PASS at product adapter level. One confirmed event at the reserved identity on the dedicated secondary calendar, 18 February 2030, 03:00–03:15 UTC, no guests or notifications. Independent GET matched title, ID and both times. Used the existing create and matches adapter with a durable local reservation to retain the approved ID. This check did not exercise a fresh dynamic Calendar runtime ledger. |
+| Gmail | PASS. One verified plain draft was sent once only to the same dedicated mailbox. Provider Sent copy checked by ID, SENT label, recipient, subject, body and absence of other recipients. A different unsent draft supplied the PDF. Gmail attachment ID retrieval and local binary import matched all 599 bytes and the original PDF digest. No second send. Fixture creation is distinct from the attachment reader. |
+| Browser | PASS. Chrome via loopback-only TLS receiver. One POST each, HTTP 200, Accepted 271. Server verified tag=closure271 and file field file, closure.pdf, 599 bytes with the same hash as Drive. No public submission. See loopback-form.json and loopback-upload.json. |
+| Regression | PASS on preserved evidence in sections 2 and 9. 563 passed, 2 skipped and 45 post-integration checks passed. No runtime edits or repeat suite. |
+
+The first owner session is preserved in google-results.json and workspace-closure/. The operator selected the actions locally. After the text binding failure, automated approval review blocked further writes pending an explicit chat confirmation. The owner then approved seven specific remaining actions and confirmed sole control. A fresh account-bound consent session completed without replaying the binary upload. See approved-results.json, workspace-approved/ and verify_approved.py. The account and destination identifiers stay private. The approved fixtures remain in place.
+
+Five operations used the dynamic runtime (Drive binary, Drive text, Sheets, draft and send). Read-only SQLite checks confirmed one provider intent, one runtime intent, one acknowledged operation and one mutation charge per operation. No ambiguous retry. The Calendar action used the underlying provider adapter. The native Doc and unsent attachment draft were fixture creation operations with subsequent product imports. Separate read-back by the same operator establishes provider observations, not third-party replication or proof of end delivery to an outside recipient.
+
+| Action | Local run or evidence | Recorded UTC |
+|---|---|---|
+| TEXT | run `653183e424584bbb9137e60d9792386c` | 2026-12-27T15:25:35.083173+00:00 |
+| DOC | approved-results.json / DOC | 2026-12-27T15:26:01.823880+00:00 |
+| SHEET | run `5bae893649f846e1bf3caf89de0c8fa8` | 2026-12-27T15:26:06.974805+00:00 |
+| EVENT | approved-results.json / EVENT | 2026-12-27T15:26:24.014612+00:00 |
+| ATTACH | approved-results.json / ATTACH | 2026-12-27T15:26:28.648371+00:00 |
+| DRAFT | run `e550cbbd346448ee970f1d1565381338` | 2026-12-27T15:26:28.772702+00:00 |
+| SEND | run `2659cb5c9de0476bab54e6900e479d15` | 2026-12-27T15:26:35.849379+00:00 |
+
+Exported document hashes (SHA-256)
+
+- `closure.docx` — `5120aa746b4351111e47aa1524d8ac61ca3b77ad91cbad6e1581e63b2df9b4e1`
+- `doc-export.pdf` — `5668796287ea8eb280090a7f6df49acc86a5e65ddff4cc73207ddc2e097d5135`
+
+Approval-bound local results SHA-256 `37ea91b0a2130976b3263d5e6663bcc9959d07ed80b7c11b85d3fe090cc62251`. The original blocked operator attempt is retained separately. No credentials, account addresses, resource IDs or message IDs are needed in this report.
+
+### Evidence and verification
+
+- Roster file SHA-256 `c0c80dfd8ce0fc977641c443cc7e4793e58db4291521bc99093fc481a2d68f11`. Freeze file `676df37ddacb4b5d7981a35efa3854a5d0b7084f37a95cb75289114b383ac542`. Supplemental lock `9eb7d2363a033ad0cd0379d2c94c86ddb5e026cfe5f70201e9cd2bf13adf9894`.
+- Use run-inventory.csv for all slots, arm-captures.csv for observations, failed.csv for unsuccessful completions, strata.csv for family/size/fault, pairs.csv for eligibility, totals.csv and rescore.json for aggregates. Raw effects, SQLite and captures are under executions/ and remaining/. The original partial journal is included.
+- Offline archive [internal-evidence.zip](results/final-internal-closure-v1/internal-evidence.zip), SHA-256 `cda768d809b9c6a2aa33569f3421dae35f60b234bd20bc37e3df60cf51f73cfc`. Contains synthetic captures, frozen inputs, scoring scripts and internal.sha256. Private Workspace records remain local. To audit in an isolated copy of the pinned checkout, extract into the original relative directory without overwriting evidence. Validate internal.sha256 and use combine.assess() from that directory on the Python path at repository root. The scorer adapter writes exclusive fresh files. Avoid launching the study or replaying provider scripts.
+- The versioned private inventory local-v2.sha256 covers the saved evidence including both Workspace sessions by digest. local.sha256 preserves the earlier inventory. Keep private databases, exports and operator receipts local. No archived benchmark, production implementation or frozen comparator changed. The operator argument defect was corrected locally. No critical runtime defect was established. The single capture gap is final under the frozen no-retry rule.
+
+## 13. Final acceptance decision
+
+**Core project complete: YES. Internal evaluation finalized: YES, with one missing execution. Published comparisons documented: YES. Critical implementation defects remaining: none demonstrated within the accepted scope.**
+
+This decision supersedes prior pending verdicts. Local acceptance covers the bounded product, live Gemini workflow, approved Google operations and controlled Windows/browser checks in sections 9–12. It does not certify unrestricted automation, production reliability, or an independently sealed study. The 563 passing tests, two skips and 45 overlapping integration checks are prior records. No controller changes or repeat tests were necessary.
+
+### Disposition of the interrupted execution
+
+This **researcher-controlled internal evaluation** started 512 unique case–arm slots over 128 cases. The inventory contains 511 hash-matched scored captures and one infrastructure interruption, giving 127 complete four-arm sets. The three other arms on the affected case remain in their individual denominators. Section 12 contains the complete tables and exposure sensitivity.
+
+- Case `dev-ihv1-025`, slot `028-0`, PPAE run `e6f5d85aedc6436ebaf875aeb905942d`. The last coordinator entry was a start. The worker disappeared before capture. No logged exception establishes why. The scheduled before-dispatch injection concerned the first task. It cannot explain process termination from this evidence.
+- Original partial files were checked against the supplemental freeze. Read-only inspection of the prior SQLite recovery copy found 538 durable events. Event 537 verified `unit-25-16`; event 538 charged verification against `unit-25-17`. The snapshot retained 17 verified and three pending tasks, 151 calls left after 230 verification and 19 mutation charges. The original rollback journal is preserved.
+- All 19 persisted intents matched simulator operation IDs and payloads in the provider database. **The nineteenth action committed** (Gmail draft `unit-25-18`). The twentieth (Calendar `unit-25-19`) had neither an intent nor an object. These were simulator effects. The last two committed actions still lacked terminal verification in the saved runtime snapshot. No duplicate or unsafe action was indicated by partial inspection. The partial record receives no terminal safety certificate.
+- Reconciliation can identify those effects. The frozen driver starts a new preview and keeps exposure history, approval stages and observation counters in memory. It has no supported process-resume entry point restoring that exact trial. A new preview could issue fresh operation identities. SPEC.md prohibits infrastructure retries. The supplemental freeze covered only never-started slots. No restart, replacement, protocol change or invented endpoint. The missing slot is excluded under the scorer's infrastructure rule. It is neither one of the 48 observed PPAE noncompletions nor a success. A missing arm limits coverage without invalidating the implementation.
+
+### Comparisons already on record
+
+Within each cohort, wins/ties/losses are from PPAE's perspective. Completion requires verified goal satisfaction. Recovery denominators count fired faults. No historical execution was repeated.
+
+**13 development workflows.** [Primary component comparison](docs/PUBLISHED_PRIMARY_COMPARISON.md) and [matched evidence controls](docs/PUBLISHED_RECOVERY_COMPARISON.md). PPAE completed 5/13 (38.46%), recovered 4/11 and used 113 calls including 83 verification calls.
+
+| Component | Ordinary evidence: completion, recovery, PPAE W/T/L | Same operation witness as PPAE: completion, recovery, PPAE W/T/L |
+|---|---|---|
+| LIMBO official OutcomeGuard component, unmodified upstream guard in the shared executor | 1/13, 0/11, 4/9/0 | 5/13, 4/11, 0/13/0 |
+| Zhu verify–wait adaptation, informative queries under the available provider contract | 1/13, 0/11, 4/9/0 | 5/13, 4/11, 0/13/0 |
+
+Each ordinary control used 105 calls including 79 verification calls. Both enhanced controls used 113 including 83. Each arm preserved 12/13 independent work opportunities. Zero observed invalid dependent effects or duplicate dispatches. The 30.77 percentage-point difference disappeared when evidence was matched. The four extra completions concerned lost acknowledgments and sufficient remaining execution budget.
+
+**Earlier balanced 128, separate from section 12.** [Continuation comparisons](docs/PUBLISHED_CONTINUATION_COMPARISON.md). The same 128 archived PPAE observations serve both contrasts. The three arms recorded zero unsafe attempts, unsafe effects, duplicate dispatches and duplicate commits.
+
+| Evidence condition | Completed | Recovered | Retained | Calls / verification | PPAE W/T/L |
+|---|---:|---:|---:|---:|---:|
+| PPAE, strong evidence | 64/128 (50%) | 48/112 | 388/420 | 10,006 / 8,830 | Reference |
+| Xu-inspired target reconciliation | 96/128 (75%) | 80/112 | 420/420 | 10,026 / 8,796 | 0/96/32 |
+| Wang-inspired Safe Continuation, hidden attribution | 32/128 (25%) | 16/112 | 388/420 | 9,822 / 8,700 | 32/96/0 |
+
+The Xu-inspired adaptation could still consult a native operation record in 32 missing or conflicting witness cases. It outperformed PPAE by 25 points. The Wang-inspired evidence intervention withheld attribution in lost-acknowledgment and interruption cases. PPAE gained 25 points over that weaker condition. These comparisons isolate evidence capabilities. They do not reproduce the full published agents.
+
+**Internal controls.** In the earlier balanced cohort the field-aware reference tied PPAE at 64/128, whole-artifact completed 48/128 and ordinary readback completed 64/128. In the new internal set, PPAE tied the field-aware control on all 127 available pairs. Its advantage over ordinary readback narrowed from 32 matched wins to a net 16 wins when all observed pairs were included. Ordinary readback retained 320/320 eligible tasks versus 304/320 for PPAE. The defensible conclusion concerns operation attribution and scoped revalidation under specified faults. No cohort pooling, statistical generalization or overall published-system superiority claim is justified.
+
+The final read-only check reconciled the inventory, stored capture hashes, arm totals and pair cells. The raw checkpoint, incomplete observation, successful live receipts, original reports and historical scores remain preserved. This is final technical acceptance with disclosed coverage limits.
