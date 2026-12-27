@@ -115,3 +115,50 @@ Run from the project root in the existing virtual environment. Use fresh workspa
 ```
 
 The local evidence directory includes `fixture.py`, `ui_run.py`, `review.py`, `confirm.py`, individual artifact hashes, ledgers, and both complete suite logs. The 63-entry inventory `validation.sha256` has SHA-256 `0de18d811144499c52c7fa3038ae5a00b15ae7703aeedc0dc1ab01e2e7d8e939`. It covers the validation directory's top-level files and selected application sessions at checkpoint time. Early diagnostic attempts are retained. Final results use the passing logs and explicit independent checks. The raw application files remain private and outside Git.
+
+## 9. Technical closure on integrated main
+
+**Local product acceptance passed. External acceptance remains partial.** The exact integrated code and acceptance record are at `b7f3690be9e39bd21907aecc9fd2ec73a6a62c93`. A clean linked checkout fast-forwarded local main from `c5da6c8c8775716fa04beab1c449c9ad0c407a5a` to that checkpoint. The only subsequent change in this handoff is this report. Use `git log -1 --format=%H main -- FINAL_TECHNICAL_ACCEPTANCE.md` for the enclosing report commit. The original checkout retained both unstaged files with the section 1 digests. The complete outgoing path list is `FINAL_TECHNICAL_ACCEPTANCE.md`, `backend/product/local_tools.py`, `tests/test_product_checklist_acceptance.py`. No results, grants, keys, or unrelated edits are included.
+
+**GitHub is pending approval.** The last read of remote main and codex/dynamic-local-product returned the starting revision. Proposed action after owner approval is a normal fast-forward `git push origin main:main` from the reviewed local main. Check the remote tip again first and stop on divergence. No force, PR merge, update to the stacked product branch, or new hosted CI result is implied.
+
+The clean checkout passed **45 tests, zero failures** in 34.57 seconds using `python -m pytest -q tests/test_product_checklist_acceptance.py tests/test_product_dynamic.py tests/test_product_runtime.py tests/test_horizon_final_study.py`. These overlap the previous suite. The only product defect fixed in this integration was the duplicate checkbox in section 2. No additional runtime edits were needed. New local logs are under `results/technical-closure-b7f3690-v1/` and excluded from the push.
+
+### Live checks and approval boundary
+
+| Contract | Disposition | Evidence or missing condition |
+|---|---|---|
+| Gemini, Groq | NOT LIVE-VALIDATED this pass, separately | No accessible configured key or listening provider session. Zero new requests to either service. Tokens, latency and dependent artifacts unavailable. Prior records in section 4 remain historical. |
+| Chrome navigation and extraction | PASS, fresh | Product BrowserTool opened the public IANA reserved-domains page. Both RFC 2606 and example.org were present. Independent read-only retrieval from the earlier acceptance agrees on both facts. Text digest and observation are in browser.txt. |
+| Browser download | PASS, historical | Verified Edge receipt and earlier Chrome checklist download with independent digest comparison. No new file transfer to another site. |
+| Browser upload and external form submission | NOT LIVE-VALIDATED | A target, exact request and separate approval are needed. The earlier uncertain observation stays unresolved. |
+| Windows Notepad | PASS on isolated retry | First launch returned ConnectionError. The next attempt used a separately acquired, trusted empty editor. The set and separate inspect digests matched, clear returned the empty digest, and only the empty test window closed. See desktop.txt and desktop-isolated.txt. Initial acquisition remains a reliability limitation. |
+| Drive source read, Sheets witness, Calendar insert | PASS, historical only | Prior audit and saved evidence in section 6. All 10 pilot and 7 product checksum entries matched, including four pilot references in the preparation folder. Provider state today is unconfirmed. |
+| Drive binary upload and native Docs import/export | NOT LIVE-VALIDATED | Require a dedicated file grant, private destination and approval for each new object. |
+| Gmail draft and read-back | PASS, historical only | Prior unsent draft audit only. No fresh mailbox access. |
+| Gmail send and attachment import | NOT LIVE-VALIDATED | No approved recipient, message or synthetic attachment selected. No send or mailbox action performed. |
+
+For fresh planning, in two local PowerShell windows run the following from the repository root with unused paths. Enter the respective keys only into the masked prompts. The launcher binds the budget to each local server. Use a synthetic CSV with item and quantity columns, profile it, then export the profile to a workbook. Retain the plan event, metering, verified tool ledger and independently reopened cell values. A schema rejection or provider error consumes the request and stays in evidence.
+
+~~~powershell
+.\start.ps1 -Dynamic -LLMProvider Gemini -LLMModel gemini-2.5-flash-lite -PlanLimit 1 -Port 8796 -Workspace results/closure-gemini-01
+.\start.ps1 -Dynamic -LLMProvider Groq -LLMModel openai/gpt-oss-20b -PlanLimit 1 -Port 8797 -Workspace results/closure-groq-01
+~~~
+
+For the remaining provider checks, connect the dedicated test account locally. Select an empty private Drive folder, a synthetic native Doc, and a controlled test inbox. Before any write, present the exact IDs, filenames, bytes and digests, draft body, single recipient, and form origin and request for approval. Use a fresh synthetic message and leave the historical draft and prior Google targets untouched. Keep ambiguous actions blocked until independent read-back. The reviewer study requires separate custody regardless of integration status.
+
+### Independent study disposition
+
+The public handoff in `results/horizon-reviewer-handoff/START_HERE.md` identifies `bebbe8f1aa322daf0a595a99c18999bc7536f406`. A clean detached checkout passed `python -m experiments.horizon_final_study --verify-package` and `--public-self-check <fresh-directory>`. The handoff manifest matched the frozen package and its protocol hash matched the supplied document.
+
+- Package SHA-256 `54daa5f728bb0fcc04c370cd6576da42989723f1390b06b3430ab3d3e5ac270a`
+- Protocol SHA-256 `c97eb499cce08cbd9362dee0e0051d174f295b8dfa51fc60de0fdac9e4ab3afe`
+- Reviewer ZIP SHA-256 `24d14f3ba01fddad93d5280d9de6afd285ba5819ac4daecd5e93baea9b1bd186`
+
+One public synthetic after-commit diagnostic produced **4/4 captures**. A second offline pass of verify_results reconstructed its configuration and reproduced the saved summary exactly. See package.txt, public-smoke/, public.txt and rescore.txt. The archived 63 acceptance, 519 developer, and 3 continuation inventory entries also matched. The Google pilot inventory references its adjacent preparation folder for four records. All ten digests matched within the results tree. See recheck.txt and archives-detail.txt.
+
+**Independent executions 0 of 128 planned.** No independently attested freeze, post-freeze sealed roster digest, private custody record or authenticated execution grant was supplied. Independence, absence of development exposure and provenance cannot be inferred from a checksum. No withheld cases were accessed. Eligible pairs, exposure, outcomes and paired differences remain unmeasured. The existing four studies are preserved.
+
+The independent reviewer must verify the pinned package before authoring, privately seal two assignments per family and size cell outside the implementation workspace, and retain the original bytes and custody record. The owner must separately authorize the exact revision, package, roster digest and fresh output path. The reviewer runs the handoff's execution command once and its verification command on the same evidence, retains the raw journal and supplies a permitted aggregate with exclusions and safety outcomes. Keep private cases outside the development team.
+
+**Verdict.** No new critical local defect was observed. The hosted, Google and browser permission gaps block full integration certification. Independent custody blocks the independent research claim. Neither affects the archived scores. The bounded local prototype remains accepted with the earlier recovery limitations.
